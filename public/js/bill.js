@@ -1,11 +1,7 @@
-import { db } from './firebase.js?v=s2p-2f2417669e1d';
+import { db } from './firebase.js?v=s2p-3a1f39ae1dea';
 import {
-  collection,
   doc,
-  getDoc,
-  getDocs,
-  query,
-  where
+  getDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   qs,
@@ -15,7 +11,8 @@ import {
   escapeHtml,
   calculateOrderTotals,
   billDisplayNumber
-} from './common.js?v=s2p-2f2417669e1d';
+} from './common.js?v=s2p-3a1f39ae1dea';
+import { ownDocId, trackOrder } from './public-orders.js?v=s2p-3a1f39ae1dea';
 
 const billRoot = qs('#billRoot');
 const orderId = getParam('orderId');
@@ -200,28 +197,33 @@ async function load() {
   try {
     billRoot.innerHTML = '<p class="notice">Loading bill...</p>';
 
-    let orderDoc = null;
+    let order = null;
 
     // 1. First try direct Firestore doc id
-    if (docId) {
-      const snap = await getDoc(doc(db, 'orders', docId));
-      if (snap.exists()) {
-        orderDoc = snap;
+    const directId = docId || ownDocId(orderId);
+    if (directId) {
+      try {
+        const snap = await getDoc(doc(db, 'orders', directId));
+        if (snap.exists()) order = snap.data();
+      } catch (error) {
+        devLog('Direct bill lookup failed', error?.code || error);
       }
     }
 
-    // 2. Fallback: search by public orderId
-    if (!orderDoc && orderId) {
-      const orderSnap = await getDocs(query(collection(db, 'orders'), where('orderId', '==', orderId)));
-      orderDoc = orderSnap.docs[0] || null;
+    // 2. Fallback: ask the order service. An order ID is easy to guess, so this
+    //    copy of the bill leaves out the customer's name and phone.
+    if (!order && orderId) {
+      try {
+        order = await trackOrder(orderId);
+      } catch (error) {
+        if (error.code !== 'not_found') throw error;
+      }
     }
 
-    if (!orderDoc) {
+    if (!order) {
       billRoot.innerHTML = '<p class="notice">Order not found.</p>';
       return;
     }
-
-    const order = orderDoc.data();
 
     const scoped = order.restaurantId
       ? await getDoc(doc(db, 'restaurants', order.restaurantId, 'settings', 'general'))

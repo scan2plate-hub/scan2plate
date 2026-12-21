@@ -15,7 +15,7 @@ function chunk(array, size) {
 // the page's own already-initialized Firebase app (getApp()) and its
 // existing auth session - the sync executor never handles credentials
 // itself and never touches Firebase Admin.
-function buildCheckExistingScript(offlineIds) {
+function buildCheckExistingScript(offlineIds, restaurantId) {
   const idsJson = JSON.stringify(offlineIds);
   return `
     (async () => {
@@ -24,10 +24,11 @@ function buildCheckExistingScript(offlineIds) {
         const { getFirestore, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
         const db = getFirestore(getApp());
         const ids = ${idsJson};
+        const restaurantId = ${JSON.stringify(String(restaurantId || ""))};
         const found = [];
         for (let i = 0; i < ids.length; i += 10) {
           const batch = ids.slice(i, i + 10);
-          const snap = await getDocs(query(collection(db, "orders"), where("offlineId", "in", batch)));
+          const snap = await getDocs(query(collection(db, "orders"), where("restaurantId", "==", restaurantId), where("offlineId", "in", batch)));
           snap.docs.forEach(d => found.push(d.data().offlineId));
         }
         return { ok: true, existing: found };
@@ -89,7 +90,7 @@ async function runSyncPass(webContents, offlineDb, restaurantId) {
 
   let existingIds = [];
   try {
-    const checkResult = await webContents.executeJavaScript(buildCheckExistingScript(pending.map(o => o.offlineId)));
+    const checkResult = await webContents.executeJavaScript(buildCheckExistingScript(pending.map(o => o.offlineId), restaurantId));
     if (checkResult && checkResult.ok) existingIds = checkResult.existing;
   } catch {
     // Couldn't even check - treat everything as still needing upload; the

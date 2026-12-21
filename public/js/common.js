@@ -610,6 +610,13 @@ export function getRestaurantIdFromUrlOrStorage() {
 
 export async function notifyBackend(payload) {
   try {
+    // Imported here rather than at the top so this shared file stays free of
+    // Firebase for the pages and tests that only want its helpers.
+    const { auth } = await import("./firebase.js?v=s2p-3a1f39ae1dea");
+    const token = await auth.currentUser?.getIdToken();
+    // Only staff may send WhatsApp updates in the restaurant's name.
+    if (!token) return null;
+
     const saved =
       localStorage.getItem("scan2plate_settings") ||
       localStorage.getItem("scan2serve_settings");
@@ -629,7 +636,8 @@ export async function notifyBackend(payload) {
     const res = await fetch(`${backendUrl}/notify-order`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
       },
       body: JSON.stringify(payload)
     });

@@ -152,7 +152,7 @@ Copy it somewhere first if you want a way back.
 
 ```bash
 npm install
-npm run test:rules     # 36 tests against the emulator, on this same project id
+npm run test:rules     # all rules tests against the emulator, on this same project id
 npx firebase deploy --only firestore:rules --project scan2serve-23bf6
 ```
 

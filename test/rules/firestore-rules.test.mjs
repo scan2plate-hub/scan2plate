@@ -1,5 +1,5 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where } from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ const RID2 = "RST007";               // a different restaurant
 // Seed with rules disabled, the way real data already exists.
 await env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore();
-  await setDoc(doc(db, "restaurants", RID), { restaurantName: "Old Monk Cafe", adminUid: OWNER_UID, status: "active", businessType: "cafe" });
+  await setDoc(doc(db, "restaurants", RID), { restaurantName: "Old Monk Cafe", adminUid: OWNER_UID, status: "active", businessType: "cafe", plan: "basic", planExpiryDate: "2026-01-01" });
   await setDoc(doc(db, "restaurants", RID, "private", "profile"), { ownerName: "A Person", adminEmail: "owner@example.com", phone: "+919876543210", gstNumber: "10ABCDE1234F1Z5" });
   await setDoc(doc(db, "restaurants", RID, "menu", "item1"), { name: "Masala Chai", price: 30 });
   await setDoc(doc(db, "restaurants", RID, "settings", "general"), { upiId: "x@ybl", taxPercent: 5 });
@@ -35,11 +35,12 @@ await env.withSecurityRulesDisabled(async ctx => {
   await setDoc(doc(db, "restaurants", RID2), { restaurantName: "Other Cafe", adminUid: "someone-else", status: "active" });
   await setDoc(doc(db, "restaurants", RID2, "staff", "s9"), { name: "Their Staff", salary: 20000 });
   await setDoc(doc(db, "orders", "ORD1"), { restaurantId: RID, grandTotal: 500, paymentStatus: "unpaid" });
+  await setDoc(doc(db, "orders", "ORD2"), { restaurantId: RID2, grandTotal: 900, paymentStatus: "unpaid", offlineId: "off-9" });
   await setDoc(doc(db, "superAdmins", SUPER_UID), { role: "super_admin", status: "active" });
   await setDoc(doc(db, "subscriptionPlans", "p1"), { name: "Starter", monthlyPrice: 499 });
   await setDoc(doc(db, "offers", "o1"), { code: "FREE100", discountValue: 100 });
-  await setDoc(doc(db, "subscriptions", "sub1"), { restaurantId: RID, status: "active" });
-  await setDoc(doc(db, "auditLogs", "log1"), { action: "staff_login" });
+  await setDoc(doc(db, "subscriptions", "sub1"), { businessId: RID, status: "active", customer: { email: "owner@example.com" } });
+  await setDoc(doc(db, "auditLogs", "log1"), { action: "staff_login", restaurantId: RID });
 
   // A hotel, its own records, and a SECOND hotel to prove isolation.
   await setDoc(doc(db, "restaurants", RID, "hotel_rooms", "101"), { roomNumber: "101", status: "AVAILABLE" });
@@ -253,6 +254,101 @@ test("a collection nobody wrote a rule for is closed", async () => {
   await assertFails(setDoc(doc(anon, "someFutureCollection", "x"), { a: 1 }));
 });
 
+/* ================= orders belong to one business ================= */
+
+const ordersOf = (db, rid) => query(collection(db, "orders"), where("restaurantId", "==", rid));
+
+// IF THIS FAILS, DO NOT DEPLOY. It is the query every dashboard and kitchen
+// screen opens on; a rule that breaks it stops service everywhere.
+test("staff and owners can list their own restaurant's orders", async () => {
+  await assertSucceeds(getDocs(ordersOf(owner, RID)));
+  await assertSucceeds(getDocs(ordersOf(staff, RID)));
+  await assertSucceeds(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID), where("offlineId", "in", ["off-1", "off-2"]))));
+});
+
+test("a super admin can still list every order", async () => {
+  await assertSucceeds(getDocs(collection(sup, "orders")));
+});
+
+test("nobody outside the restaurant can list its orders", async () => {
+  await assertFails(getDocs(collection(anon, "orders")));
+  await assertFails(getDocs(ordersOf(anon, RID)));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("customerPhone", "==", "+919876543210"))));
+  await assertFails(getDocs(ordersOf(other, RID)));
+  await assertFails(getDocs(ordersOf(staff, RID2)));
+  await assertFails(getDocs(collection(owner, "orders")), "an unfiltered query could return other businesses");
+});
+
+test("one restaurant's staff cannot change another restaurant's bill", async () => {
+  await assertFails(updateDoc(doc(staff, "orders", "ORD2"), { paymentStatus: "paid" }));
+  await assertFails(deleteDoc(doc(staff, "orders", "ORD2")));
+  await assertFails(updateDoc(doc(other, "orders", "ORD1"), { grandTotal: 1 }));
+  await assertSucceeds(updateDoc(doc(staff, "orders", "ORD1"), { status: "preparing" }));
+  await assertFails(updateDoc(doc(staff, "orders", "ORD1"), { restaurantId: RID2 }), "an order cannot be moved");
+});
+
+test("a customer cannot place an order that says it is already paid", async () => {
+  const order = extra => addDoc(collection(anon, "orders"), { restaurantId: RID, items: [], grandTotal: 500, ...extra });
+  await assertFails(order({ paymentStatus: "paid" }));
+  await assertFails(order({ paymentStatus: "partially_paid", amountPaid: 125 }));
+  await assertFails(order({ paidAmount: 500 }));
+  await assertFails(order({ status: "completed" }));
+  await assertFails(order({ billClosed: true }));
+  await assertSucceeds(order({ paymentStatus: "unpaid", amountPaid: 0, paidAmount: 0, billClosed: false, status: "pending" }));
+  await assertSucceeds(order({ paymentStatus: "unpaid", status: "confirmed" }));
+});
+
+test("staff can record a finished cash sale, but only for their own restaurant", async () => {
+  await assertSucceeds(addDoc(collection(staff, "orders"), { restaurantId: RID, items: [], paymentStatus: "paid", status: "completed" }));
+  await assertFails(addDoc(collection(staff, "orders"), { restaurantId: RID2, items: [], paymentStatus: "paid", status: "completed" }));
+});
+
+/* ================= owners cannot give themselves a plan ================= */
+
+test("an owner CANNOT change their own plan, expiry, status or ownership", async () => {
+  const root = doc(owner, "restaurants", RID);
+  await assertFails(updateDoc(root, { plan: "advance" }));
+  await assertFails(updateDoc(root, { planExpiryDate: "2099-01-01" }));
+  await assertFails(updateDoc(root, { subscriptionStatus: "active" }));
+  await assertFails(updateDoc(root, { adminUid: OTHER_UID }));
+  await assertFails(deleteDoc(root), "the catch-all used to allow this");
+  await assertFails(setDoc(doc(owner, "restaurants", RID, "settings", "general"), { planExpiryDate: "2099-01-01" }, { merge: true }));
+});
+
+test("an owner CAN still save their ordinary settings", async () => {
+  await assertSucceeds(setDoc(doc(owner, "restaurants", RID), { tableCount: 12, logoUrl: "x", businessType: "cafe" }, { merge: true }));
+  await assertSucceeds(setDoc(doc(owner, "restaurants", RID, "settings", "general"), { upiId: "new@ybl", taxPercent: 5 }, { merge: true }));
+  await assertSucceeds(setDoc(doc(owner, "restaurants", RID, "resetLogs", "r1"), { actionType: "orders" }));
+});
+
+test("a super admin CAN renew a plan", async () => {
+  await assertSucceeds(updateDoc(doc(sup, "restaurants", RID), { plan: "advance", planExpiryDate: "2027-01-01", status: "active" }));
+});
+
+/* ================= subscriptions and audit log are private to a business ================= */
+
+test("a business reads its own subscription and nobody else's", async () => {
+  await assertSucceeds(getDocs(query(collection(owner, "subscriptions"), where("businessId", "==", RID))));
+  await assertSucceeds(getDocs(query(collection(staff, "subscriptions"), where("businessId", "==", RID))));
+  await assertFails(getDocs(collection(other, "subscriptions")));
+  await assertFails(getDocs(query(collection(other, "subscriptions"), where("businessId", "==", RID))));
+  await assertSucceeds(getDocs(collection(sup, "subscriptions")));
+});
+
+test("a signed-in stranger cannot read the audit log", async () => {
+  await assertFails(getDocs(collection(other, "auditLogs")));
+  await assertSucceeds(getDocs(query(collection(owner, "auditLogs"), where("restaurantId", "==", RID))));
+});
+
+test("a customer at a token counter can take the next token", async () => {
+  await assertSucceeds(setDoc(doc(anon, "restaurants", RID, "token_counters", "2026-12-22"), { lastNumber: 1 }, { merge: true }));
+  await assertFails(deleteDoc(doc(anon, "restaurants", RID, "token_counters", "2026-12-22")));
+});
+
+test("staff can list a hotel folio's payments", async () => {
+  await assertSucceeds(getDocs(query(collection(staff, "hotelPayments"), where("restaurantId", "==", RID), where("folioId", "==", "f1"))));
+});
+
 test.after(async () => { await env.cleanup(); });
 
 /* ================= hotel PMS =================
@@ -348,13 +444,11 @@ test("adding hotel collections did not open anything for restaurants", async () 
   await assertSucceeds(getDoc(doc(anon, "restaurants", RID, "menu", "item1")));
 });
 
-test("room night locks are readable publicly but writable only by the hotel's staff", async () => {
-  // The public booking engine needs to show what is free without a login.
-  await assertSucceeds(getDoc(doc(anon, "restaurants", RID, "hotel_room_nights", "101__2026-10-01")));
-  await assertSucceeds(getDocs(collection(anon, "restaurants", RID, "hotel_room_nights")));
-  // But nobody outside the hotel may take, move or release a hold — that
-  // would let a stranger block every room in the property, or free a night
-  // a paying guest is standing in.
+test("room night locks name the guest, so only the hotel's staff can read them", async () => {
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "hotel_room_nights", "101__2026-10-01")));
+  await assertFails(getDocs(collection(anon, "restaurants", RID, "hotel_room_nights")));
+  await assertFails(getDocs(collection(other, "restaurants", RID, "hotel_room_nights")));
+  await assertSucceeds(getDocs(collection(staff, "restaurants", RID, "hotel_room_nights")));
   await assertFails(setDoc(doc(anon, "restaurants", RID, "hotel_room_nights", "101__2026-11-01"), { roomId: "101" }));
   await assertFails(deleteDoc(doc(anon, "restaurants", RID, "hotel_room_nights", "101__2026-10-01")));
   await assertFails(deleteDoc(doc(other, "restaurants", RID, "hotel_room_nights", "101__2026-10-01")));

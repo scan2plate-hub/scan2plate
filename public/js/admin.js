@@ -1,4 +1,4 @@
-import { app, db, auth } from "./firebase.js?v=s2p-2f2417669e1d";
+import { app, db, auth } from "./firebase.js?v=s2p-3a1f39ae1dea";
 import {
   collection,
   doc,
@@ -16,17 +16,17 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { signOut, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-import { mountSafeReset } from "./safe-reset.js?v=s2p-2f2417669e1d";
-import { extractTextFromPdf, parseSupplierBillText, renderPdfFirstPage } from "./bill-import-service.js?v=s2p-2f2417669e1d";
-import { canAccessModule, resolveAllowedModules, getBackendBaseUrl, calculateOrderTotals, taxPercentFromSettings, getBusinessDate, normalizeResetTime, installAppSafety, registerCleanup, guardedAction, closeStaleOverlays, readValidatedLocal, debounce, setHtmlIfChanged, formatBillSerial, billDisplayNumber, allocateFromCounter, currencyFormatter, takeWindow, resetWindow, openWindowFully, showMoreMarkup, bindShowMore, reconcileKeyedList, resetKeyedList, resolveActiveRestaurantId } from "./common.js?v=s2p-2f2417669e1d";
-import { subscribeOrders, refreshOrders, getLoadedOrders } from "./orders-store.js?v=s2p-2f2417669e1d";
-import { applyBusinessTypeUi, typeSpecificSettingFields } from "./business-type-ui.js?v=s2p-2f2417669e1d";
-import { resolveBusinessType } from "./business-types.js?v=s2p-2f2417669e1d";
-import { loadPlanLimits, checkLimit, checkLimitFor } from "./plan-limits.js?v=s2p-2f2417669e1d";
-import { normalizeOrderType, orderTypeLabel, orderTypeOf, needsTable, needsDeliveryAddress, deliveryFeeFor, formatDeliveryAddress, orderDestinationText, validateOrderTypeDetails } from "./order-types.js?v=s2p-2f2417669e1d";
-import { CLOSED_WORKFLOW_STATUSES, openBillForTable, tableSelectionPlan } from "./table-bills.js?v=s2p-2f2417669e1d";
-import { ALL_CATEGORIES, categoryListModel, resolveSelectedCategory, itemMatches } from "./menu-categories.js?v=s2p-2f2417669e1d";
-import { PAYMENT_METHODS, billActionState, paymentMethodLabel } from "./billing-actions.js?v=s2p-2f2417669e1d";
+import { mountSafeReset } from "./safe-reset.js?v=s2p-3a1f39ae1dea";
+import { extractTextFromPdf, parseSupplierBillText, renderPdfFirstPage } from "./bill-import-service.js?v=s2p-3a1f39ae1dea";
+import { canAccessModule, resolveAllowedModules, getBackendBaseUrl, calculateOrderTotals, taxPercentFromSettings, getBusinessDate, normalizeResetTime, installAppSafety, registerCleanup, guardedAction, closeStaleOverlays, readValidatedLocal, debounce, setHtmlIfChanged, formatBillSerial, billDisplayNumber, allocateFromCounter, currencyFormatter, takeWindow, resetWindow, openWindowFully, showMoreMarkup, bindShowMore, reconcileKeyedList, resetKeyedList, resolveActiveRestaurantId } from "./common.js?v=s2p-3a1f39ae1dea";
+import { subscribeOrders, refreshOrders, getLoadedOrders } from "./orders-store.js?v=s2p-3a1f39ae1dea";
+import { applyBusinessTypeUi, typeSpecificSettingFields } from "./business-type-ui.js?v=s2p-3a1f39ae1dea";
+import { resolveBusinessType } from "./business-types.js?v=s2p-3a1f39ae1dea";
+import { loadPlanLimits, checkLimit, checkLimitFor } from "./plan-limits.js?v=s2p-3a1f39ae1dea";
+import { normalizeOrderType, orderTypeLabel, orderTypeOf, needsTable, needsDeliveryAddress, deliveryFeeFor, formatDeliveryAddress, orderDestinationText, validateOrderTypeDetails } from "./order-types.js?v=s2p-3a1f39ae1dea";
+import { CLOSED_WORKFLOW_STATUSES, openBillForTable, tableSelectionPlan } from "./table-bills.js?v=s2p-3a1f39ae1dea";
+import { ALL_CATEGORIES, categoryListModel, resolveSelectedCategory, itemMatches } from "./menu-categories.js?v=s2p-3a1f39ae1dea";
+import { PAYMENT_METHODS, billActionState, paymentMethodLabel } from "./billing-actions.js?v=s2p-3a1f39ae1dea";
 
 installAppSafety({ pageName: "Admin Dashboard", stuckTimeoutMs: 18000 });
 
@@ -7392,7 +7392,7 @@ async function askAiHelp(messageText) {
     const backendUrl = purchaseBackendUrl();
     const response = await withTimeout(fetch(`${backendUrl}/api/ai/help`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser?.getIdToken() || ""}` },
       body: JSON.stringify({
         restaurantId,
         pageName: currentAiPageName(),
@@ -7541,7 +7541,7 @@ try {
     // Subscription panel, the plans for THIS business type, and the offer
     // popup. Imported lazily and not awaited, so a slow plan read can never
     // delay the dashboard itself.
-    import("./business-subscription.js?v=s2p-2f2417669e1d").then(module => module.mountBusinessSubscription({
+    import("./business-subscription.js?v=s2p-3a1f39ae1dea").then(module => module.mountBusinessSubscription({
       businessId: restaurantId,
       businessType: restaurantSettings.businessType || currentUser.businessType || "restaurant",
       businessName: restaurantSettings.restaurantName || "",

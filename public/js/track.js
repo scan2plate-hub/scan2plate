@@ -1,14 +1,11 @@
-import { db } from "./firebase.js?v=s2p-2f2417669e1d";
+import { db } from "./firebase.js?v=s2p-3a1f39ae1dea";
 import {
-  collection,
   doc,
   getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  where
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-2f2417669e1d";
+import { calculateOrderTotals, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-3a1f39ae1dea";
+import { ownDocId, trackOrder } from "./public-orders.js?v=s2p-3a1f39ae1dea";
 
 installAppSafety({ pageName: "Track Order", stuckTimeoutMs: 15000 });
 
@@ -18,7 +15,12 @@ const resultWrap = document.getElementById("trackResult");
 const stickyRefreshBtn = document.getElementById("stickyRefreshBtn");
 const stickyHelpBtn = document.getElementById("stickyHelpBtn");
 
+const POLL_MS = 15000;
+const FINISHED = new Set(["completed", "served", "delivered", "cancelled", "rejected"]);
+
 let unsubscribeOrder = null;
+let pollTimer = null;
+let trackingRun = 0;
 let currentOrder = null;
 let restaurantDetails = { id: null, name: "Restaurant", phone: "", taxPercent: 0 };
 
@@ -43,10 +45,6 @@ function formatDate(timestamp) {
   if (!timestamp) return "Waiting for an update";
   const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
   return Number.isNaN(date.getTime()) ? "Waiting for an update" : date.toLocaleString();
-}
-
-function normalizePhone(value = "") {
-  return String(value).replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
 }
 
 function preferredRestaurantContact(data = {}) {
@@ -197,7 +195,7 @@ function render(order) {
         <section class="track-section">
           <h2>Order Summary</h2>
           <dl class="summary-list">
-            <div><dt>Customer</dt><dd>${escapeHtml(order.customerName || "-")}</dd></div>
+            ${order.customerName ? `<div><dt>Customer</dt><dd>${escapeHtml(order.customerName)}</dd></div>` : ""}
             <div><dt>Order type</dt><dd>${escapeHtml(String(order.orderType || order.orderMode || "dine_in").replaceAll("_", " "))}</dd></div>
             <div><dt>Confirmation</dt><dd>${escapeHtml(String(order.restaurantConfirmationStatus || "pending").replaceAll("_", " "))}</dd></div>
             ${order.expectedArrivalTime ? `<div><dt>Expected time</dt><dd>${escapeHtml(order.expectedArrivalTime)}</dd></div>` : ""}
@@ -234,7 +232,7 @@ function render(order) {
         <p>${contact}</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
           ${orderIsActiveForAddon(order) ? `<a class="btn btn-primary" href="${escapeHtml(orderMenuUrl(order))}">Add More Items</a>` : ""}
-          <a class="btn btn-outline" href="./bill.html?orderId=${encodeURIComponent(order.orderId || "")}">View Bill</a>
+          <a class="btn btn-outline" href="./bill.html?orderId=${encodeURIComponent(order.orderId || "")}${order.id ? `&docId=${encodeURIComponent(order.id)}` : ""}">View Bill</a>
           ${restaurantDetails.phone ? `<a class="btn btn-outline" href="tel:${encodeURIComponent(restaurantDetails.phone)}">Call Staff</a>` : ""}
         </div>
       </section>
@@ -251,6 +249,9 @@ function showError(message) {
 }
 
 function stopTracking() {
+  trackingRun += 1;
+  clearTimeout(pollTimer);
+  pollTimer = null;
   if (unsubscribeOrder) {
     unsubscribeOrder();
     unsubscribeOrder = null;
@@ -280,31 +281,51 @@ async function loadRestaurantDetails(restaurantId) {
   }
 }
 
-function latestOrder(docs) {
-  return docs
-    .map(snapshot => ({ id: snapshot.id, ...snapshot.data() }))
-    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))[0] || null;
+/* The phone that placed the order holds its document reference, so it gets
+   true live updates and works without the order service. */
+function followOwnOrder(docId, run) {
+  return new Promise(resolve => {
+    unsubscribeOrder = registerCleanup(onSnapshot(doc(db, "orders", docId), async snapshot => {
+      if (run !== trackingRun) return;
+      if (!snapshot.exists()) { resolve(false); return; }
+      const order = { id: snapshot.id, ...snapshot.data() };
+      await loadRestaurantDetails(order.restaurantId);
+      if (run !== trackingRun) return;
+      render(order);
+      resolve(true);
+    }, error => {
+      console.warn("Live tracking unavailable:", error?.code || error);
+      resolve(false);
+    }));
+  });
 }
 
-async function findOrder(searchTerm) {
-  const value = String(searchTerm || "").trim();
-  if (!value) return null;
-  const orders = collection(db, "orders");
+/* Everybody else sees the same order without the customer's details. */
+async function followByLookup(value, run) {
+  const order = await trackOrder(value);
+  if (run !== trackingRun) return;
+  await loadRestaurantDetails(order.restaurantId);
+  if (run !== trackingRun) return;
+  render(order);
+  scheduleLookup(order.orderId || value, run, order.status);
+}
 
-  if (/^ORD/i.test(value)) {
-    const results = await withTimeout(getDocs(query(orders, where("orderId", "==", value))), 12000, "Order lookup timed out.");
-    return latestOrder(results.docs);
-  }
-
-  const normalized = normalizePhone(value);
-  if (!normalized) return null;
-  const values = [...new Set([value, normalized, `91${normalized}`, `+91${normalized}`])];
-  const snapshots = await withTimeout(Promise.all(values.map(phone =>
-    getDocs(query(orders, where("customerPhone", "==", phone)))
-  )), 15000, "Phone lookup timed out.");
-  const unique = new Map();
-  snapshots.flatMap(snapshot => snapshot.docs).forEach(snapshot => unique.set(snapshot.id, snapshot));
-  return latestOrder([...unique.values()]);
+function scheduleLookup(value, run, status) {
+  if (FINISHED.has(String(status || "").toLowerCase())) return;
+  pollTimer = setTimeout(async () => {
+    if (run !== trackingRun) return;
+    if (document.hidden) { scheduleLookup(value, run, status); return; }
+    try {
+      const order = await trackOrder(value);
+      if (run !== trackingRun) return;
+      render(order);
+      scheduleLookup(value, run, order.status);
+    } catch (error) {
+      // One missed refresh is not worth replacing a readable order with an error.
+      console.warn("Order refresh skipped:", error.message);
+      scheduleLookup(value, run, status);
+    }
+  }, POLL_MS);
 }
 
 async function beginTracking(searchTerm) {
@@ -315,33 +336,18 @@ async function beginTracking(searchTerm) {
   }
 
   stopTracking();
-  showLoading();
+  const run = trackingRun;
+  showLoading("Finding your order… The first search can take up to a minute.");
   trackBtn.disabled = true;
 
   try {
-    // Search once to resolve the public order ID / phone number to its document ID.
-    const foundOrder = await findOrder(value);
-    if (!foundOrder) {
-      showError("Order not found. Check the Order ID or phone number and try again.");
-      return;
-    }
-
-    await loadRestaurantDetails(foundOrder.restaurantId);
-    const orderRef = doc(db, "orders", foundOrder.id);
-    unsubscribeOrder = registerCleanup(onSnapshot(orderRef, snapshot => {
-      if (!snapshot.exists()) {
-        stopTracking();
-        showError("This order is no longer available. Search again to track another order.");
-        return;
-      }
-      render({ id: snapshot.id, ...snapshot.data() });
-    }, error => {
-      console.error("Live tracking error:", error);
-      showError("Live updates could not load. Check your connection and try again.");
-    }));
+    const docId = ownDocId(value);
+    if (docId && await followOwnOrder(docId, run)) return;
+    if (run !== trackingRun) return;
+    await followByLookup(value, run);
   } catch (error) {
-    console.error("Order lookup error:", error);
-    showError("Unable to find this order right now. Please try again.");
+    if (run !== trackingRun) return;
+    showError(error?.message || "Unable to find this order right now. Please try again.");
   } finally {
     trackBtn.disabled = false;
   }
@@ -349,13 +355,13 @@ async function beginTracking(searchTerm) {
 
 trackBtn.addEventListener("click", () => guardedAction(trackBtn, () => beginTracking(searchInput.value), {
   loadingText: "Tracking...",
-  timeoutMs: 25000,
+  timeoutMs: 75000,
   errorMessage: false
 }));
 searchInput.addEventListener("keydown", event => {
   if (event.key === "Enter") guardedAction(trackBtn, () => beginTracking(searchInput.value), {
     loadingText: "Tracking...",
-    timeoutMs: 25000,
+    timeoutMs: 75000,
     errorMessage: false
   });
 });

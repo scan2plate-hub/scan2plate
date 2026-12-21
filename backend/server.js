@@ -23,6 +23,7 @@ import { findCouponOffer, normalizeCouponCode, discountAmount, isCouponOffer } f
 // authenticates with device API keys rather than Firebase ID tokens, so it
 // shares none of this file's auth middleware and would only tangle with it.
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
+import { clientKey, createLimiter, createPublicOrdersRouter } from "./public-orders.js";
 
 dotenv.config();
 const app = express();
@@ -408,6 +409,22 @@ async function verifyAdmin(req, res, next) {
   } catch { res.status(401).json({ error: "Admin authentication required." }); }
 }
 
+/* Anyone who works at the business, whatever their role: owner, manager,
+   cashier, kitchen or waiter. assertRestaurantAccess() above is stricter
+   (managers and up), which would stop a kitchen login from telling a
+   customer that their food is ready. */
+async function assertBusinessStaff(user, restaurantId) {
+  const id = String(restaurantId || "").trim();
+  if (!id || id.includes("/")) throw accessDeniedError({ reason: "restaurant_missing" });
+  const members = await getFirestore().collection(`restaurants/${id}/users`).where("uid", "==", user.uid).limit(1).get();
+  const member = members.docs[0]?.data();
+  if (member) {
+    if (["disabled", "suspended", "inactive", "removed"].includes(String(member.status || "active").toLowerCase())) throw accessDeniedError({ reason: "staff_inactive" });
+    return;
+  }
+  await assertRestaurantAccess(user.uid, id, user);
+}
+
 function accessDeniedError(debug = {}) {
   const error = new Error("Not permitted for this restaurant");
   error.status = 403;
@@ -509,10 +526,14 @@ app.get("/api/health", (_, res) => res.json({
   menuImageProvider: String(process.env.AI_IMAGE_PROVIDER || process.env.AI_PROVIDER || "openai").toLowerCase(),
   time: new Date().toISOString()
 }));
-app.post("/api/ai/help", async (req, res) => {
+app.post("/api/ai/help", verifyAdmin, async (req, res) => {
   const { restaurantId = "", pageName = "", userMessage = "", recentError = "", appContext = {}, diagnostics = {} } = req.body || {};
   const cleanMessage = safeString(userMessage, 1500);
   if (!cleanMessage) return res.status(400).json({ success: false, answer: fallbackHelpAnswer(""), error: "userMessage is required" });
+  // The daily allowance belongs to a business, so the caller must work there.
+  // Otherwise a made-up restaurantId is a fresh allowance on our AI bill.
+  try { await assertBusinessStaff(req.user, restaurantId || appContext.restaurantId); }
+  catch (error) { return res.status(error.status || 403).json({ success: false, error: "You do not have access to this business." }); }
   const backendDiagnostics = {
     backendHealth: true,
     firebaseAdminReady: adminReady,
@@ -1898,8 +1919,10 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
    from the client. Payment success is decided by server-side
    signature verification, not the Razorpay checkout callback alone.
 ========================================================= */
+const signupLimiter = createLimiter({ windowMs: 10 * 60_000, max: 20 });
 app.post("/api/subscriptions/create-order", async (req, res) => {
   try {
+    if (!signupLimiter.hit(clientKey(req))) return res.status(429).json({ success: false, error: "Too many attempts. Please wait a few minutes." });
     if (!razorpayReady) return res.status(503).json({ success: false, error: "Payments are temporarily unavailable. Please try again shortly." });
     if (!adminReady) return res.status(503).json({ success: false, error: firebaseAdminError });
 
@@ -2059,15 +2082,36 @@ app.post("/api/ocr/parse", verifyAdmin, express.json({ limit: "1mb" }), async (r
     res.json({ ...parsed, billNo: parsed.billNumber, date: parsed.billDate, total: parsed.grandTotal });
   } catch (error) { res.status(422).json({ error: error.message || "OCR parse failed." }); }
 });
-app.post("/notify-order", async (req, res) => {
+// WhatsApp updates cost money and arrive in the business's name, so the
+// browser no longer decides who receives one or what it says. It names an
+// order; the recipients and the text come from that order in Firestore.
+const notifyLimiter = createLimiter({ windowMs: 60 * 60_000, max: 12 });
+app.post("/notify-order", verifyAdmin, async (req, res) => {
   try {
-    const { customerPhone, customerName, kitchenPhone, orderId, tableNo, tokenNumber, items, grandTotal, status, etaMinutes, restaurantName, billUrl } = req.body || {};
-    const itemLine = Array.isArray(items) ? items.map(item => `${item.name} x ${item.qty}`).join(", ") : "";
-    const location = tokenNumber ? `Token: #${tokenNumber}` : `Table: ${tableNo || "-"}`;
-    const body = ["🍽️ Order Update", restaurantName && `Restaurant: ${restaurantName}`, `Order: ${orderId || "-"}`, location, `Customer: ${customerName || "Guest"}`, itemLine && `Items: ${itemLine}`, grandTotal != null && `Total: ₹${Number(grandTotal).toFixed(2)}`, etaMinutes != null && `ETA: ${etaMinutes} min`, billUrl && `Bill: ${billUrl}`].filter(Boolean).join("\n");
-    res.json({ success: true, results: { kitchen: await sendMessage(kitchenPhone, body), customer: await sendMessage(customerPhone, body) } });
-  } catch (error) { res.status(500).json({ success: false, error: error.message }); }
+    const { restaurantId = "", orderId = "", status = "", etaMinutes } = req.body || {};
+    await assertBusinessStaff(req.user, restaurantId);
+    const cleanRestaurantId = String(restaurantId).trim();
+    const cleanOrderId = safeString(orderId, 80);
+    const db = getFirestore();
+    const found = await db.collection("orders").where("orderId", "==", cleanOrderId).where("restaurantId", "==", cleanRestaurantId).limit(1).get();
+    if (!cleanOrderId || found.empty) return res.status(404).json({ success: false, error: "Order not found." });
+    const orderSnap = found.docs[0];
+    const order = orderSnap.data();
+    if (!notifyLimiter.hit(orderSnap.id)) return res.status(429).json({ success: false, error: "Too many updates for this order." });
+
+    const settingsSnap = await db.doc(`restaurants/${cleanRestaurantId}/settings/general`).get();
+    const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
+    const itemLine = (Array.isArray(order.items) ? order.items : []).map(item => `${item.name} x ${item.qty}`).join(", ");
+    const location = order.tokenNumber ? `Token: #${order.tokenNumber}` : `Table: ${order.tableNo || "-"}`;
+    const eta = Number(etaMinutes ?? order.etaMinutes);
+    const billUrl = `https://scan2plate.com/public/bill.html?orderId=${encodeURIComponent(cleanOrderId)}&docId=${encodeURIComponent(orderSnap.id)}`;
+    const body = ["🍽️ Order Update", `Restaurant: ${settings.restaurantName || order.restaurantName || "Restaurant"}`, `Order: ${cleanOrderId}`, location, `Customer: ${order.customerName || "Guest"}`, itemLine && `Items: ${itemLine}`, order.grandTotal != null && `Total: ₹${Number(order.grandTotal).toFixed(2)}`, status && `Status: ${safeString(status, 40).replaceAll("_", " ")}`, Number.isFinite(eta) && `ETA: ${eta} min`, `Bill: ${billUrl}`].filter(Boolean).join("\n");
+    const customerPhone = order.whatsappConsent === false ? "" : order.customerPhone;
+    res.json({ success: true, results: { kitchen: await sendMessage(settings.kitchenWhatsApp, body), customer: await sendMessage(customerPhone, body) } });
+  } catch (error) { res.status(error.status || 500).json({ success: false, error: error.message }); }
 });
+
+app.use("/api/public/orders", createPublicOrdersRouter({ isReady: () => adminReady, notReadyMessage: () => "Order lookup is temporarily unavailable." }));
 
 app.post("/api/restaurants/:restaurantId/logo", verifyAdmin, (req, res, next) => {
   logoUpload.fields([{ name: "logo", maxCount: 1 }, { name: "file", maxCount: 1 }, { name: "image", maxCount: 1 }])(req, res, error => {

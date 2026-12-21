@@ -23,7 +23,7 @@
   <meta name="twitter:description" content="Run billing, QR ordering and KOT from one screen. Flat ₹499 a month per restaurant, every feature included, and it keeps billing when the internet drops." />
   <meta name="twitter:image" content="https://scan2plate.com/assets/scan2plate-hero.jpg" />
   <link rel="preload" as="image" href="/assets/scan2plate-hero.webp" type="image/webp" fetchpriority="high" />
-  <link rel="stylesheet" href="./css/style.css?v=s2p-2f2417669e1d" />
+  <link rel="stylesheet" href="./css/style.css?v=s2p-3a1f39ae1dea" />
   <link rel="stylesheet" href="./css/seo.css" />
   <style>
     :root{
@@ -985,7 +985,7 @@
       .browser-steps{grid-template-columns:repeat(3,1fr);padding:12px}.browser-step{font-size:9px}.table-confirm{right:16px;bottom:16px}.step-card::after{display:none}
     }
   </style>
-  <link rel="stylesheet" href="./css/landing-redesign.css?v=s2p-2f2417669e1d" />
+  <link rel="stylesheet" href="./css/landing-redesign.css?v=s2p-3a1f39ae1dea" />
   <link rel="stylesheet" href="./css/downloads.css" />
   <script type="application/ld+json">
 {
@@ -1144,7 +1144,7 @@
       </nav>
 
       <div class="nav-actions">
-        <a href="./admin-login.html?v=s2p-2f2417669e1d" class="btn btn-outline">Admin Login</a>
+        <a href="./admin-login.html?v=s2p-3a1f39ae1dea" class="btn btn-outline">Admin Login</a>
         <a href="/contact" class="btn btn-primary">Book a Demo</a>
       </div>
     </div>
@@ -1163,7 +1163,7 @@
             <button type="button" class="btn btn-primary" data-open-checkout>Start for ₹499/month</button>
             <a href="/contact" class="btn btn-outline">Book Free Demo</a>
             <a href="/download" class="btn btn-outline" data-open-download-modal>Download App</a>
-            <a href="./admin-login.html?v=s2p-2f2417669e1d" class="text-link">Restaurant Admin</a>
+            <a href="./admin-login.html?v=s2p-3a1f39ae1dea" class="text-link">Restaurant Admin</a>
           </div>
           <p class="hero-reassurance">Everything included • No feature-based plans</p>
           <div class="hero-proof" aria-label="Scan2Plate core capabilities">
@@ -1317,7 +1317,7 @@
             <ul class="preorder-list">
               <li>Choose location and restaurant</li>
               <li>Browse menu and select table</li>
-              <li>Pay 25% advance or full amount</li>
+              <li>See the advance your restaurant asks for before you confirm</li>
               <li>Restaurant confirms and prepares before arrival</li>
             </ul>
             <div class="hero-cta">
@@ -1332,7 +1332,7 @@
                 <div class="order-progress">
                   <div class="progress-row"><span class="progress-dot">1</span><div><strong>Location selected</strong><span>Darbhanga, Bihar</span></div></div>
                   <div class="progress-row"><span class="progress-dot">2</span><div><strong>Menu added</strong><span>4 items in cart</span></div></div>
-                  <div class="progress-row"><span class="progress-dot">3</span><div><strong>Advance paid</strong><span>25% payment received</span></div></div>
+                  <div class="progress-row"><span class="progress-dot">3</span><div><strong>Restaurant confirms</strong><span>Advance settled directly with the restaurant</span></div></div>
                   <div class="progress-row"><span class="progress-dot">4</span><div><strong>Restaurant confirms</strong><span>Food prepared before arrival</span></div></div>
                 </div>
                 <div class="pay-box"><div><span>Total</span><strong>₹560</strong></div><div><span>Pay now</span><strong>₹140</strong></div></div>
@@ -1532,7 +1532,7 @@
           <li>Kitchen display system and KOT workflow for preparation visibility.</li>
           <li>Restaurant inventory software with stock, supplier bills, and low-stock alerts.</li>
           <li>Restaurant analytics for sales, orders, payments, and menu performance.</li>
-          <li>Pre-order support with advance or full payment and table selection.</li>
+          <li>Pre-order support with table selection and restaurant confirmation.</li>
         </ul>
 
         <h2>Pricing</h2>
@@ -1570,7 +1570,7 @@
         <p>Manage ordering, billing, kitchen operations and pre-orders from one connected platform.</p>
         <div class="hero-cta" style="justify-content:center">
           <a href="/contact" class="btn btn-primary">Book a Free Demo</a>
-          <a href="./admin-login.html?v=s2p-2f2417669e1d" class="btn btn-outline">Admin Login</a>
+          <a href="./admin-login.html?v=s2p-3a1f39ae1dea" class="btn btn-outline">Admin Login</a>
         </div>
       </div>
     </section>
@@ -1626,7 +1626,7 @@
         "Pre-Order": {
           title: "Pre-Order",
           copy: "Customers choose a restaurant, menu, table and payment option before arriving at the venue.",
-          tiles: ["Location|Restaurant discovery", "Advance|25% or full payment", "Table|Selection before arrival", "Confirm|Restaurant preparation flow"]
+          tiles: ["Location|Restaurant discovery", "Advance|Settled with the restaurant", "Table|Selection before arrival", "Confirm|Restaurant preparation flow"]
         }
       };
 
@@ -1734,7 +1734,8 @@
   </main>
 
   <script type="module">
-  import { db } from "./js/firebase.js?v=s2p-2f2417669e1d";
+  import { db } from "./js/firebase.js?v=s2p-3a1f39ae1dea";
+  import { addItemsToBill, rememberOrder, tableStatus, wakeOrderService } from "./js/public-orders.js?v=s2p-3a1f39ae1dea";
 
 import {
   collection,
@@ -1743,7 +1744,6 @@ import {
   getDoc,
   doc,
   addDoc,
-  updateDoc,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -1788,14 +1788,6 @@ import {
     if (digits.length > 10 && digits.startsWith("91")) digits = digits.slice(2);
     while (digits.length > 10 && digits.startsWith("0")) digits = digits.slice(1);
     return digits.slice(-10);
-  }
-
-  function isActiveUnpaidOrder(order = {}) {
-    const status = String(order.status || "pending").toLowerCase();
-    const payment = String(order.paymentStatus || "unpaid").toLowerCase();
-    const active = new Set(["pending", "accepted", "preparing", "ready"]);
-    if (order.billClosed === true || payment === "paid") return false;
-    return active.has(status);
   }
 
   function normalizedResetTime(value = "04:00") {
@@ -1897,13 +1889,15 @@ import {
     }
 
     tableNoText.textContent = table;
+    wakeOrderService();
 
     let menu = [];
     let activeCategory = "All";
     let cart = [];
     let taxPercent = 0;
     let tokenMode = false;
-    let activeOpenOrderDoc = null;
+    let activeOpenBill = null;
+    let addRequest = null;
     let addMoreMode = false;
     let phoneCheckTimer = null;
     let restaurantPlanData = {};
@@ -1915,39 +1909,24 @@ import {
       locationProtectionEnabled: false
     };
 
-    async function findActiveTableOrderForPhone(phone = "") {
-      if (tokenMode) return { orderDoc: null, blocked: false };
-      const submittedPhone = normalizeCustomerPhone(phone);
-      const snap = await getDocs(collection(db, "orders"));
-      const activeOrders = snap.docs
-        .filter(d => String(d.data().restaurantId || "") === restaurantId)
-        .filter(d => String(d.data().tableNo || d.data().tableNumber || "").padStart(2, "0") === String(table).padStart(2, "0"))
-        .filter(d => isActiveUnpaidOrder(d.data()))
-        .sort((a, b) => (b.data().updatedAt?.seconds || b.data().createdAt?.seconds || 0) - (a.data().updatedAt?.seconds || a.data().createdAt?.seconds || 0));
-      const active = activeOrders[0] || null;
-      if (!active) return { orderDoc: null, blocked: false };
-      const existingPhone = normalizeCustomerPhone(active.data().customerPhone || "");
-      if (!existingPhone) return { orderDoc: active, blocked: true, noPhone: true, message: "This table has an open bill. Please contact staff to add more items." };
-      if (submittedPhone && submittedPhone === existingPhone) return { orderDoc: active, blocked: false };
-      return { orderDoc: active, blocked: true, message: "This table already has an open bill. Please choose another table or contact staff." };
+    const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
+    // The table's bill is looked up by the order service, which answers with a
+    // total and an item count but never whose bill it is. This used to download
+    // the whole orders collection, every business included, on each scan.
+    async function findOpenBillForPhone(phone = "", timeoutMs = 12000) {
+      if (tokenMode) return { bill: null, blocked: false };
+      const result = await tableStatus({ restaurantId, table, phone: normalizeCustomerPhone(phone) }, timeoutMs);
+      if (!result.open) return { bill: null, blocked: false };
+      if (result.staffOnly) return { bill: result.order, blocked: true, noPhone: true, message: "This table has an open bill. Please contact staff to add more items." };
+      if (result.samePhone === true) return { bill: result.order, blocked: false };
+      return { bill: result.order, blocked: true, message: "This table already has an open bill. Please choose another table or contact staff." };
     }
 
-    async function findActiveTableOrder() {
+    async function findOpenTableBill() {
       if (tokenMode) return null;
-      const snap = await getDocs(collection(db, "orders"));
-      return snap.docs
-        .filter(d => String(d.data().restaurantId || "") === restaurantId)
-        .filter(d => String(d.data().tableNo || d.data().tableNumber || "").padStart(2, "0") === String(table).padStart(2, "0"))
-        .filter(d => isActiveUnpaidOrder(d.data()))
-        .sort((a, b) => (b.data().updatedAt?.seconds || b.data().createdAt?.seconds || 0) - (a.data().updatedAt?.seconds || a.data().createdAt?.seconds || 0))[0] || null;
-    }
-
-    async function findActiveOrderByPublicId(publicOrderId = "") {
-      const clean = String(publicOrderId || "").trim();
-      if (!clean) return null;
-      const active = await findActiveTableOrder();
-      if (active && (active.id === clean || String(active.data().orderId || "") === clean)) return active;
-      return active || null;
+      const result = await tableStatus({ restaurantId, table }, 60000);
+      return result.open ? result.order : null;
     }
 
     function showOrderGrid() {
@@ -1955,10 +1934,8 @@ import {
       orderGrid?.classList.remove("hidden");
     }
 
-    function showOpenBillChoice(orderDoc) {
-      const order = orderDoc.data();
-      const itemCount = (order.items || []).reduce((sum, item) => sum + Number(item.qty || item.quantity || 0), 0);
-      activeOpenOrderDoc = orderDoc;
+    function showOpenBillChoice(bill) {
+      activeOpenBill = bill;
       addMoreMode = false;
       placeOrderBtn.textContent = "Place Order";
       orderGrid?.classList.add("hidden");
@@ -1967,30 +1944,26 @@ import {
         <h2 style="margin:0 0 8px">Order already active on this table</h2>
         <p class="muted" style="line-height:1.6;margin:0 0 18px">You can track your order or add more items to the same bill.</p>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 auto 16px;max-width:420px;text-align:left">
-          <div><span class="muted small">Table</span><br><strong>${table}</strong></div>
-          <div><span class="muted small">Items</span><br><strong>${itemCount}</strong></div>
-          <div><span class="muted small">Current bill</span><br><strong>${money(order.grandTotal || 0)}</strong></div>
-          <div><span class="muted small">Status</span><br><strong>${String(order.status || "pending")}</strong></div>
+          <div><span class="muted small">Table</span><br><strong>${esc(table)}</strong></div>
+          <div><span class="muted small">Items</span><br><strong>${esc(bill.itemCount)}</strong></div>
+          <div><span class="muted small">Current bill</span><br><strong>${money(bill.grandTotal)}</strong></div>
+          <div><span class="muted small">Status</span><br><strong>${esc(bill.status || "pending")}</strong></div>
         </div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-          <a class="btn btn-outline" href="./track.html?orderId=${encodeURIComponent(order.orderId || orderDoc.id)}">Track My Order</a>
-          <a id="startAddMoreBtn" class="btn btn-dark" href="./index.html?restaurantId=${encodeURIComponent(restaurantId)}&table=${encodeURIComponent(table)}&addToOrder=${encodeURIComponent(order.orderId || orderDoc.id)}">Add More Items</a>
+          <a class="btn btn-outline" href="./track.html?orderId=${encodeURIComponent(bill.orderId)}">Track My Order</a>
+          <button id="startAddMoreBtn" class="btn btn-dark" type="button">Add More Items</button>
         </div>
-        <p class="muted small" style="margin:14px 0 0">New items will be added to your current bill.</p>
+        <p class="muted small" style="margin:14px 0 0">New items will be added to your current bill. Use the same phone number as your first order.</p>
       `;
       document.getElementById("startAddMoreBtn")?.addEventListener("click", () => {
         addMoreMode = true;
-        if (order.customerName && !customerName.value.trim()) customerName.value = order.customerName;
         placeOrderBtn.textContent = "Add to Existing Bill";
-        cart = [];
-        renderCart();
         showOrderGrid();
-        document.body.classList.add("cart-open");
       });
     }
 
     function showBlockedTable(message, noPhone = false) {
-      activeOpenOrderDoc = null;
+      activeOpenBill = null;
       addMoreMode = false;
       orderGrid?.classList.add("hidden");
       openBillPanel.classList.remove("hidden");
@@ -2008,11 +1981,13 @@ import {
       const phone = normalizeCustomerPhone(customerPhone.value);
       if (tokenMode || phone.length !== 10) return;
       try {
-        const result = await findActiveTableOrderForPhone(phone);
+        const result = await findOpenBillForPhone(phone);
         if (result.blocked) showBlockedTable(result.message, result.noPhone);
-        else if (result.orderDoc) showOpenBillChoice(result.orderDoc);
-        else {
-          activeOpenOrderDoc = null;
+        else if (result.bill) {
+          activeOpenBill = result.bill;
+          if (!addMoreMode) showOpenBillChoice(result.bill);
+        } else {
+          activeOpenBill = null;
           addMoreMode = false;
           placeOrderBtn.textContent = "Place Order";
           showOrderGrid();
@@ -2076,13 +2051,18 @@ import {
         if (tokenMode) {
           tableNoText.textContent = "Pickup Token";
           tableNoText.parentElement.firstChild.textContent = "Order: ";
-        } else if (addToOrderParam) {
-          activeOpenOrderDoc = await findActiveOrderByPublicId(addToOrderParam);
-          addMoreMode = Boolean(activeOpenOrderDoc);
-          if (activeOpenOrderDoc) placeOrderBtn.textContent = "Add to Existing Bill";
         } else {
-          const activeOrder = await findActiveTableOrder();
-          if (activeOrder) showOpenBillChoice(activeOrder);
+          // Not awaited: the menu must appear at once even when the order
+          // service is still starting up. If the answer arrives after the
+          // customer has begun choosing, their basket is left alone and the
+          // same check runs again when they press the button.
+          findOpenTableBill().then(bill => {
+            if (addToOrderParam) {
+              activeOpenBill = bill;
+              addMoreMode = Boolean(bill);
+              if (bill) placeOrderBtn.textContent = "Add to Existing Bill";
+            } else if (bill && !cart.length) showOpenBillChoice(bill);
+          }).catch(error => console.warn("Open bill check skipped", error.message));
         }
       } catch (e) {
         restaurantTitle.textContent = "Restaurant Menu";
@@ -2377,42 +2357,6 @@ import {
       return `ADDON${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
     }
 
-    function addonItemsFromCart(items = [], addedFrom = "customer") {
-      const batchId = addonBatchId();
-      const addedAt = new Date().toISOString();
-      const addedByPhone = normalizeCustomerPhone(customerPhone.value);
-      return items.map(item => ({
-        ...item,
-        itemId: item.itemId || item.menuItemId || item.id || "",
-        quantity: Number(item.quantity || item.qty || 0),
-        qty: Number(item.qty || item.quantity || 0),
-        total: itemTotal(item),
-        isAddon: true,
-        isNewAddon: true,
-        addonBatchId: batchId,
-        seenByKitchen: false,
-        kotPrinted: false,
-        kotPrintedAt: null,
-        addedAt,
-        addedFrom,
-        addedByPhone
-      }));
-    }
-
-    function totalsForItems(items = [], existingOrder = {}) {
-      const itemsTotal = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || item.quantity || 0), 0);
-      const rawType = String(existingOrder.discountType || "").toLowerCase();
-      const rawValue = Number(existingOrder.discountValue || 0);
-      let discountAmount = Number(existingOrder.discountAmount || 0);
-      if (rawType === "flat") discountAmount = Math.min(itemsTotal, Math.max(0, rawValue));
-      if (rawType === "percent") discountAmount = itemsTotal * Math.min(100, Math.max(0, rawValue)) / 100;
-      discountAmount = Math.min(itemsTotal, Math.max(0, discountAmount));
-      const taxableAmount = Math.max(0, itemsTotal - discountAmount);
-      const taxPercentForOrder = Number.isFinite(Number(existingOrder.taxPercentSnapshot)) ? Number(existingOrder.taxPercentSnapshot) : Number(taxPercent || 0);
-      const tax = taxableAmount * (taxPercentForOrder / 100);
-      return { itemsTotal, subtotal: itemsTotal, discountAmount, taxableAmount, tax, grandTotal: taxableAmount + tax, taxPercent: taxPercentForOrder };
-    }
-
     clearCartBtn.onclick = () => {
       cart = [];
       renderCart();
@@ -2527,60 +2471,48 @@ import {
         if (!locationCheck.ok) return;
 
         const { ok, ...locationProof } = locationCheck;
-        let openBill = tokenMode ? { orderDoc: null, blocked: false } : await findActiveTableOrderForPhone(customerPhone.value);
-        if (!openBill.orderDoc && addMoreMode) {
-          activeOpenOrderDoc = activeOpenOrderDoc || await findActiveOrderByPublicId(addToOrderParam) || await findActiveTableOrder();
-          openBill = { orderDoc: activeOpenOrderDoc, blocked: false };
+        let openBill = { bill: null, blocked: false };
+        try {
+          openBill = await findOpenBillForPhone(customerPhone.value, addMoreMode ? 60000 : 12000);
+        } catch (error) {
+          // "No answer" is not "no open bill". Adding to a bill needs the
+          // service, so say so. A first order does not, and a hungry customer
+          // should not be turned away because a server was asleep.
+          if (addMoreMode || !error.unreachable) throw error;
+          console.warn("Open bill check unavailable, placing a new order", error.message);
         }
         if (openBill.blocked) {
           showBlockedTable(openBill.message, openBill.noPhone);
           return;
         }
 
-        if (openBill.orderDoc || (addMoreMode && activeOpenOrderDoc)) {
-          const orderDoc = openBill.orderDoc || activeOpenOrderDoc;
-          const current = orderDoc.data();
-          const addonItems = addonItemsFromCart(cart, "customer");
-          const items = [...(current.items || []), ...addonItems];
-          const totals = totalsForItems(items, current);
-          const taxPercentSnapshot = Number.isFinite(Number(current.taxPercentSnapshot)) ? Number(current.taxPercentSnapshot) : Number(totals.taxPercent || taxPercent || 0);
-          const newlyAddedItemsText = addonItems.map(item => `${itemDisplayName(item)} x${Number(item.qty || item.quantity || 0)}`).join(", ");
-          const orderId = current.orderId || orderDoc.id;
-
-          await updateDoc(doc(db, "orders", orderDoc.id), {
-            customerName: customerName.value.trim() || current.customerName || "",
-            customerPhone: `+91${customerPhone.value.trim()}`,
+        if (openBill.bill) {
+          const lines = cart.map(item => ({ menuItemId: item.menuItemId || item.id, variantName: item.variantName || "", qty: Number(item.qty || item.quantity || 0) }));
+          // Pressing the button again after a dropped connection re-sends the
+          // same request id, so the kitchen never receives the items twice.
+          const fingerprint = JSON.stringify([openBill.bill.orderId, lines]);
+          if (addRequest?.fingerprint !== fingerprint) addRequest = { fingerprint, id: addonBatchId() };
+          placeOrderBtn.textContent = "Adding items…";
+          const { order: bill } = await addItemsToBill({
+            restaurantId, table,
+            phone: customerPhone.value.trim(),
             note: customerNote.value.trim(),
-            items,
-            itemsTotal: totals.itemsTotal,
-            subtotal: totals.subtotal,
-            discountAmount: totals.discountAmount,
-            taxableAmount: totals.taxableAmount,
-            tax: totals.tax,
-            grandTotal: totals.grandTotal,
-            taxPercentSnapshot,
-            status: current.status || "pending",
-            paymentStatus: current.paymentStatus || "unpaid",
-            hasNewItems: true,
-            newlyAddedItems: addonItems,
-            newlyAddedItemsText,
-            newlyAddedNote: "Add on order received",
-            kitchenAlertAt: serverTimestamp(),
-            lastAddedAt: serverTimestamp(),
-            ...locationProof,
-            updatedAt: serverTimestamp()
+            requestId: addRequest.id,
+            items: lines,
+            location: locationProof
           });
+          addRequest = null;
 
           orderSuccess.classList.remove("hidden");
           orderSuccess.innerHTML = `
             Items added to your existing bill.<br>
-            <strong>Order No:</strong> ${current.displayOrderNo || current.dailyOrderNo || "-"}<br>
-            <a href="./track.html?orderId=${encodeURIComponent(orderId)}">Track order</a>
+            <strong>Order No:</strong> ${esc(bill.displayOrderNo || "-")}<br>
+            <a href="./track.html?orderId=${encodeURIComponent(bill.orderId)}">Track order</a>
           `;
 
           cart = [];
           renderCart();
-          window.location.href = `./track.html?orderId=${encodeURIComponent(orderId)}`;
+          window.location.href = `./track.html?orderId=${encodeURIComponent(bill.orderId)}`;
           return;
         }
 
@@ -2602,7 +2534,7 @@ import {
           tokenNo = `T-${String(tokenNumber).padStart(3, "0")}`;
         }
 
-        await addDoc(collection(db, "orders"), {
+        const orderRef = await addDoc(collection(db, "orders"), {
           orderId,
           ...dailyOrder,
           restaurantId,
@@ -2635,6 +2567,7 @@ import {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
+        rememberOrder(orderId, orderRef.id);
 
         orderSuccess.classList.remove("hidden");
         orderSuccess.innerHTML = `
@@ -2651,6 +2584,7 @@ import {
         alert(error?.message || "Failed to place order. Please try again.");
       } finally {
         placeOrderBtn.disabled = false;
+        placeOrderBtn.textContent = addMoreMode ? "Add to Existing Bill" : "Place Order";
       }
     };
 
@@ -2721,7 +2655,7 @@ import {
 <!-- Renders the pricing section from the live subscriptionPlans catalogue.
      The static card above stays as the fallback: if this cannot load, a
      visitor still sees pricing rather than an empty section. -->
-<script type="module" src="/js/landing-pricing.js?v=s2p-2f2417669e1d"></script>
+<script type="module" src="/js/landing-pricing.js?v=s2p-3a1f39ae1dea"></script>
 <script src="/js/checkout.js" defer></script>
 <script src="/js/downloads-config.js"></script>
 <script src="/js/download-modal.js"></script>

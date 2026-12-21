@@ -24,24 +24,24 @@
 
    Nothing here calls location.reload().
 ========================================================= */
-import { db, auth } from "./firebase.js?v=s2p-2f2417669e1d";
+import { db, auth } from "./firebase.js?v=s2p-3a1f39ae1dea";
 import {
   collection, doc, getDoc, getDocs, onSnapshot, query, where, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   installAppSafety, registerCleanup, readValidatedLocal, getBusinessDate,
   resolveActiveRestaurantId, devError
-} from "./common.js?v=s2p-2f2417669e1d";
+} from "./common.js?v=s2p-3a1f39ae1dea";
 import {
   ROOM_STATUS, RESERVATION_STATUS, BOOKING_SOURCES, normalizeReservationStatus,
   propertyToday, nightsOf, addDays, asStayDate, validateStayDates, quoteStay,
   hotelKpis, frontDeskSnapshot, availableRooms, validateRoomAssignment
-} from "./hotel-core.js?v=s2p-2f2417669e1d";
-import { createHotelStore, roomGrid, todayLists, calendarGrid } from "./hotel-store.js?v=s2p-2f2417669e1d";
-import { createReservationService, ReservationError } from "./hotel-reservations.js?v=s2p-2f2417669e1d";
+} from "./hotel-core.js?v=s2p-3a1f39ae1dea";
+import { createHotelStore, roomGrid, todayLists, calendarGrid } from "./hotel-store.js?v=s2p-3a1f39ae1dea";
+import { createReservationService, ReservationError } from "./hotel-reservations.js?v=s2p-3a1f39ae1dea";
 import {
   createFolioService, checkoutSummary, PAYMENT_METHODS, FolioError
-} from "./hotel-folio.js?v=s2p-2f2417669e1d";
+} from "./hotel-folio.js?v=s2p-3a1f39ae1dea";
 
 installAppSafety({ pageName: "Hotel Front Desk", stuckTimeoutMs: 16000 });
 
@@ -666,7 +666,7 @@ async function openCheckoutDialog(reservationId) {
     // one screen looks at once.
     const [items, paid] = await Promise.all([
       getDocs(query(collection(db, "restaurants", restaurantId, "hotel_folio_items"), where("folioId", "==", folioId))),
-      getDocs(query(collection(db, "hotelPayments"), where("folioId", "==", folioId)))
+      getDocs(query(collection(db, "hotelPayments"), where("restaurantId", "==", restaurantId), where("folioId", "==", folioId)))
     ]);
     const charges = items.docs.map(item => ({ id: item.id, ...item.data() }));
     const payments = paid.docs.map(item => ({ id: item.id, ...item.data() }));
@@ -732,7 +732,7 @@ async function handleCheckoutClick(event) {
         folioId, paymentId, outcome: received, actor,
         failureReason: received ? "" : "Not received at the desk"
       });
-      const paid = await getDocs(query(collection(db, "hotelPayments"), where("folioId", "==", folioId)));
+      const paid = await getDocs(query(collection(db, "hotelPayments"), where("restaurantId", "==", restaurantId), where("folioId", "==", folioId)));
       checkoutContext.payments = paid.docs.map(item => ({ id: item.id, ...item.data() }));
       renderCheckout();
     });

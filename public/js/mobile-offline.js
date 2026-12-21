@@ -12,11 +12,11 @@
 // OfflineNav plugin (see mobile/android/.../OfflineNavPlugin.java) - the
 // Android equivalent of the desktop app's "Continue Billing Offline" window
 // switch.
-import { db } from "./firebase.js?v=s2p-2f2417669e1d";
+import { db } from "./firebase.js?v=s2p-3a1f39ae1dea";
 import { collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { registerCleanup, devError } from "./common.js?v=s2p-2f2417669e1d";
-import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-2f2417669e1d";
-import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-2f2417669e1d";
+import { registerCleanup, devError } from "./common.js?v=s2p-3a1f39ae1dea";
+import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-3a1f39ae1dea";
+import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-3a1f39ae1dea";
 
 function isCapacitorNative() {
   return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -114,7 +114,7 @@ if (isCapacitorNative()) {
         const offlineIds = pending.map(o => o.offlineId);
         for (let i = 0; i < offlineIds.length; i += SYNC_BATCH_SIZE) {
           const batch = offlineIds.slice(i, i + SYNC_BATCH_SIZE);
-          const snap = await getDocs(query(collection(db, "orders"), where("offlineId", "in", batch)));
+          const snap = await getDocs(query(collection(db, "orders"), where("restaurantId", "==", restaurantId), where("offlineId", "in", batch)));
           snap.docs.forEach(d => existingIds.push(d.data().offlineId));
         }
       } catch (error) {

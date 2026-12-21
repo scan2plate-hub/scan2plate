@@ -1,4 +1,5 @@
-import { db } from "./firebase.js?v=s2p-2f2417669e1d";
+import { rememberOrder } from "./public-orders.js?v=s2p-3a1f39ae1dea";
+import { db } from "./firebase.js?v=s2p-3a1f39ae1dea";
 import {
   collection,
   getDocs,
@@ -7,7 +8,7 @@ import {
   addDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, normalizeCustomerPhone, installAppSafety, guardedAction } from "./common.js?v=s2p-2f2417669e1d";
+import { calculateOrderTotals, normalizeCustomerPhone, installAppSafety, guardedAction } from "./common.js?v=s2p-3a1f39ae1dea";
 
 installAppSafety({ pageName: "Customer Order Workflow", stuckTimeoutMs: 18000 });
 
@@ -48,7 +49,9 @@ function canonicalCity(data = {}) { return text(data.district || data.city || da
 function canonicalState(data = {}) { return text(data.state || data.locationState || ""); }
 function canonicalCountry(data = {}) { return text(data.country || data.locationCountry || "India"); }
 function settingNumber(data = {}, key, fallback = 0) {
-  const value = Number(data[key]);
+  // null until a restaurant is chosen, and a default parameter only covers
+  // undefined. That one gap stopped this page before it listed anything.
+  const value = Number(data?.[key]);
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -378,9 +381,12 @@ function renderTables() {
 
 function advanceOptions() {
   const min = Math.max(0, settingNumber(selectedRestaurant, "preorderAdvancePercentage", settingNumber(selectedRestaurant, "minimumAdvancePercentage", 25)));
-  const options = [{ label: `Pay ${min}% advance`, value: min, method: "advance" }];
-  if (boolSetting(selectedRestaurant?.allowHalfAdvance, false) || boolSetting(selectedRestaurant?.allow50Advance, false)) options.push({ label: "Pay 50% advance", value: 50, method: "advance_50" });
-  if (boolSetting(selectedRestaurant?.allowFullPayment, true)) options.push({ label: "Pay full amount", value: 100, method: "full" });
+  /* This page has no payment gateway. It used to offer "Pay full amount" and
+     then save the order as paid without taking any money, so the restaurant
+     cooked for customers who had paid nothing. Until a real online payment is
+     verified by the backend, the customer is shown the advance the restaurant
+     asks for, settles it with the restaurant, and the order starts unpaid. */
+  const options = [{ label: "Pay the restaurant after it confirms", value: min, method: "pay_after_confirmation" }];
   if (boolSetting(selectedRestaurant?.allowPayAtRestaurant, false) && selectedDiningType() !== "delivery") options.push({ label: "Pay at restaurant", value: 0, method: "pay_at_restaurant" });
   if (selectedDiningType() === "delivery" && boolSetting(selectedRestaurant?.cashOnDeliveryEnabled, false)) options.push({ label: "Cash on delivery", value: 0, method: "cod" });
   return options;
@@ -388,7 +394,7 @@ function advanceOptions() {
 
 function updatePaymentOptions() {
   const options = advanceOptions();
-  $("paymentOptions").innerHTML = options.map((option, index) => `<label><input type="radio" name="paymentOption" value="${option.value}" data-method="${option.method}" ${index === 0 ? "checked" : ""} /> ${escapeHtml(option.label)}<span>${option.value ? "Advance is recorded now; online gateway remains the existing restaurant payment setup." : "No online amount collected now."}</span></label>`).join("");
+  $("paymentOptions").innerHTML = options.map((option, index) => `<label><input type="radio" name="paymentOption" value="${option.value}" data-method="${option.method}" ${index === 0 ? "checked" : ""} /> ${escapeHtml(option.label)}<span>${option.value ? `Nothing is charged now. The restaurant asks for a ${option.value}% advance and will tell you how to pay it.` : "Nothing is charged now."}</span></label>`).join("");
   renderFinalSummary();
 }
 
@@ -398,10 +404,10 @@ function renderFinalSummary() {
   const total = Number(summary.grandTotal || 0) + fee;
   const selected = document.querySelector('input[name="paymentOption"]:checked');
   const pct = Number(selected?.value || 0);
-  const amountPaid = Math.round(total * pct / 100);
+  const advanceDue = Math.round(total * pct / 100);
   $("finalSummary").innerHTML = `${summaryHtml(summary, fee)}
-    <div class="summary-row"><span>Advance payable now</span><strong>${money(amountPaid)}</strong></div>
-    <div class="summary-row"><span>Remaining balance</span><strong>${money(Math.max(0, total - amountPaid))}</strong></div>
+    <div class="summary-row"><span>Advance the restaurant will ask for</span><strong>${money(advanceDue)}</strong></div>
+    <div class="summary-row"><span>Paid now</span><strong>${money(0)}</strong></div>
     <div class="summary-row"><span>Confirmation status</span><strong>Pending</strong></div>`;
 }
 
@@ -435,7 +441,7 @@ async function confirmOrder() {
   const total = Number(summary.grandTotal || 0) + fee;
   const payment = document.querySelector('input[name="paymentOption"]:checked');
   const advancePercentage = Number(payment?.value || 0);
-  const amountPaid = Math.round(total * advancePercentage / 100);
+  const advanceDue = Math.round(total * advancePercentage / 100);
   const orderId = `ORD${Date.now()}`;
   const statusFields = publicOrderStatusFor(type);
   const payload = {
@@ -456,11 +462,13 @@ async function confirmOrder() {
     grandTotal: total,
     total,
     advancePercentage,
-    amountPaid,
-    paidAmount: amountPaid,
-    remainingAmount: Math.max(0, total - amountPaid),
-    paymentMethod: payment?.dataset.method || "advance",
-    paymentStatus: amountPaid >= total && total > 0 ? "paid" : amountPaid > 0 ? "partially_paid" : "unpaid",
+    advanceDue,
+    // Only staff, or a payment the backend has verified, may change these.
+    amountPaid: 0,
+    paidAmount: 0,
+    remainingAmount: total,
+    paymentMethod: payment?.dataset.method || "pay_after_confirmation",
+    paymentStatus: "unpaid",
     ...statusFields,
     customerName: $("customerName").value.trim(),
     customerPhone: `+91${normalizeCustomerPhone($("customerPhone").value)}`,
@@ -487,7 +495,8 @@ async function confirmOrder() {
     updatedAt: serverTimestamp()
   };
   status("Creating your order...");
-  await addDoc(collection(db, "orders"), payload);
+  const orderRef = await addDoc(collection(db, "orders"), payload);
+  rememberOrder(orderId, orderRef.id);
   location.href = `./track.html?orderId=${encodeURIComponent(orderId)}`;
 }
 

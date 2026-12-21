@@ -78,6 +78,18 @@ service cloud.firestore {
       return isOwnerOf(rid) || hasStaffRecord(rid);
     }
 
+    // What a business has paid for, and who owns it. The owner can change
+    // everything else about their business, but these are written only by a
+    // super admin or by the backend after Razorpay confirms a payment.
+    function touchesProtectedFields() {
+      return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny([
+        'plan', 'planId', 'planName', 'planType', 'planStatus', 'planStartDate', 'planExpiryDate',
+        'expiryDate', 'status', 'subscriptionStatus', 'subscriptionPlanId', 'subscriptionPlanName',
+        'trialEndsAt', 'gracePeriodDays', 'amount', 'billingType',
+        'adminUid', 'ownerUid', 'uid', 'userId', 'adminUserId', 'createdByUid'
+      ]);
+    }
+
     /* ---------------- restaurants ---------------- */
 
     match /restaurants/{rid} {
@@ -89,7 +101,7 @@ service cloud.firestore {
 
       // Only the restaurant's own admin, or a super admin, may change it.
       allow create: if isSuperAdmin();
-      allow update: if isOwnerOf(rid);
+      allow update: if isSuperAdmin() || (isOwnerOf(rid) && !touchesProtectedFields());
       allow delete: if isSuperAdmin();
 
       // -- owner contact details, billing identifiers, anything that
@@ -116,7 +128,10 @@ service cloud.firestore {
       // without them, so this stays readable.
       match /settings/{docId} {
         allow get, list: if true;
-        allow write: if isOwnerOf(rid);
+        // The dashboard lays this document over the business record, so a plan
+        // or expiry date written here would win. Same protection, same reason.
+        allow create, update: if isSuperAdmin() || (isOwnerOf(rid) && !touchesProtectedFields());
+        allow delete: if isOwnerOf(rid);
       }
 
       match /table_qrs/{qrId} {
@@ -148,6 +163,15 @@ service cloud.firestore {
       // one, so creating and incrementing stays open; deleting does not,
       // because that would let someone reset a restaurant's bill numbers.
       match /counters/{docId} {
+        allow get: if true;
+        allow create, update: if true;
+        allow list, delete: if isStaffOf(rid);
+      }
+
+      // Counter-service token numbers, allocated by the customer's own order
+      // exactly like the serials above. Without this, a customer at a token
+      // counter could not order at all.
+      match /token_counters/{docId} {
         allow get: if true;
         allow create, update: if true;
         allow list, delete: if isStaffOf(rid);
@@ -187,16 +211,12 @@ service cloud.firestore {
          and Firestore permits only one document per id, so two receptionists
          racing for the same night are two writes to the same path.
 
-         Staff-level, because taking and releasing a hold is the front desk's
-         job. Readable without signing in, because the booking engine in
-         section 20 must show a public calendar of what is free; a lock
-         carries only the booking reference and the guest's name for the
-         desk's own display, never contact details or payment information.
+         Staff-level, reads included. A lock carries the guest's NAME beside
+         a room number and a date, which tells a stranger who is sleeping
+         where. When a public booking page is built it needs its own
+         availability document that holds dates and nothing else.
       */
-      match /hotel_room_nights/{docId} {
-        allow get, list: if true;
-        allow write: if isStaffOf(rid);
-      }
+      match /hotel_room_nights/{docId} { allow read, write: if isStaffOf(rid); }
 
       match /hotel_rooms/{docId}         { allow read, write: if isStaffOf(rid); }
       match /hotel_room_types/{docId}    { allow read, write: if isStaffOf(rid); }
@@ -241,23 +261,55 @@ service cloud.firestore {
       // live in TOP-LEVEL collections keyed by restaurantId, alongside the
       // existing auditLogs and orders, which is the only place a rule that
       // denies everyone can actually hold. A rules test asserts it.
-      match /{document=**} {
-        allow read, write: if isOwnerOf(rid);
+      // THE PATH NAMES A SUBCOLLECTION ON PURPOSE. In rules version 2 a bare
+      // `{document=**}` also matches ZERO segments, meaning restaurants/{rid}
+      // itself. That quietly gave the owner full write and delete on their
+      // business record, whatever the rule at the top of this block said.
+      // settings is left out for the same reason: this grant would override
+      // the protected fields there.
+      match /{subcollection}/{document=**} {
+        allow read, write: if subcollection != 'settings' && isOwnerOf(rid);
       }
     }
 
     /* ---------------- orders ---------------- */
 
-    match /orders/{orderId} {
-      // A customer creates their own order and then watches it on the
-      // tracking page, neither of which involves signing in.
-      allow get, list: if true;
-      allow create: if true;
+    // A customer places an order without signing in, so the order arrives
+    // unpaid and unfinished whatever the browser says. Marking money as
+    // received is a job for staff or for the backend.
+    function isPlainCustomerOrder() {
+      let order = request.resource.data;
+      return order.restaurantId is string
+        && order.items is list
+        && order.items.size() <= 100
+        && order.get('paymentStatus', 'unpaid') == 'unpaid'
+        && order.get('amountPaid', 0) == 0
+        && order.get('paidAmount', 0) == 0
+        && order.get('billClosed', false) == false
+        && order.get('status', 'pending') in ['pending', 'confirmed'];
+    }
 
-      // Updating an order is how a bill gets marked paid, items get
-      // added and totals change. Staff only — this was wide open.
-      allow update: if signedIn();
-      allow delete: if signedIn();
+    match /orders/{orderId} {
+      // GET one order by its document id: open. The id is 20 random
+      // characters known only to the phone that placed the order and to the
+      // links the restaurant sends that customer.
+      allow get: if true;
+
+      // LIST is what exposed every customer of every business, so it is staff
+      // of that business only. Every dashboard query already filters on
+      // restaurantId, and must: Firestore refuses a query that could return
+      // another business's orders. Customers look orders up through the
+      // backend (/api/public/orders), which removes the personal details.
+      allow list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.restaurantId));
+
+      allow create: if isPlainCustomerOrder()
+        || (signedIn() && isStaffOf(request.resource.data.restaurantId));
+
+      // Being signed in SOMEWHERE is not enough: one restaurant's cashier
+      // could edit another restaurant's bills. An order cannot change hands.
+      allow update: if signedIn() && isStaffOf(resource.data.restaurantId)
+        && request.resource.data.restaurantId == resource.data.restaurantId;
+      allow delete: if signedIn() && isStaffOf(resource.data.restaurantId);
     }
 
     /* ---------------- audit log ---------------- */
@@ -315,7 +367,7 @@ service cloud.firestore {
       // Append-only. The customer app writes login and order events.
       // Nothing may edit or erase history, including staff.
       allow create: if true;
-      allow get, list: if signedIn();
+      allow get, list: if isSuperAdmin() || (signedIn() && isOwnerOf(resource.data.restaurantId));
       allow update, delete: if false;
     }
 
@@ -337,7 +389,8 @@ service cloud.firestore {
     // A business's own subscription record. Written by the backend with
     // the Admin SDK, which bypasses these rules entirely.
     match /subscriptions/{subId} {
-      allow get, list: if signedIn();
+      // It names the owner's email and phone, so only that business reads it.
+      allow get, list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.businessId));
       allow write: if isSuperAdmin();
     }
 
