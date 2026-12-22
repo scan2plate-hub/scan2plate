@@ -262,3 +262,15 @@ e-mails in its business list.
 is several hundred megabytes. Run `npm install` once before `npm run test:rules`.
 
 Nothing in the customer-facing app depends on these; they are test tooling only.
+
+## Phase 1.5 hardening (cross-tenant access)
+
+- `orders` update/delete: staff of the order's own restaurant (or super admin) only. Previously any signed-in account.
+- `subscriptions` get/list: staff of that `businessId`, or super admin. Previously any signed-in account.
+- `auditLogs` get/list: staff of that `restaurantId`, or super admin.
+- `restaurants/{rid}/users/{id}` get: the owner, or the caller's own e-mail-derived record.
+- Backend: `/api/ai/help` requires a Firebase ID token; `/notify-order` derives recipients from the stored order and restaurant settings (not the request body); public checkout and notify routes are rate limited; Razorpay signature compare is constant-time; `staffEmails` no longer grants owner-level API access.
+
+**Still open (phase 1.5b):** `orders` get/list remain public because the customer table flow and `track.html` query orders without signing in. Closing this needs backend lookup endpoints first. `counters`, `auditLogs`/`supportTickets` create remain open for the customer app.
+
+**Rollback:** revert the commit and re-run the "Deploy Firestore rules" workflow. No data is changed by any of this.

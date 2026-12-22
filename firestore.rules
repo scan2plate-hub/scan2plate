@@ -129,7 +129,10 @@ service cloud.firestore {
       match /users/{userId} {
         // A staff member may read their own record so the app can
         // resolve their role at login; the rest is owner-only.
-        allow get: if signedIn();
+        // Own record only (the document id is derived from the caller's
+        // e-mail, exactly as login.js reads it). Before, any signed-in account
+        // could read any restaurant's staff e-mails and roles.
+        allow get: if signedIn() && (isOwnerOf(rid) || (request.auth.token.email != null && userId == staffDocId()));
         allow list, write: if isOwnerOf(rid);
       }
 
@@ -255,9 +258,16 @@ service cloud.firestore {
       allow create: if true;
 
       // Updating an order is how a bill gets marked paid, items get
-      // added and totals change. Staff only — this was wide open.
-      allow update: if signedIn();
-      allow delete: if signedIn();
+      // added and totals change. Staff of THAT restaurant only. It used to be
+      // `signedIn()`, which let any account edit or delete any restaurant's
+      // orders.
+      //
+      // KNOWN REMAINING GAP (phase 1.5b): get/list above stay public because
+      // customer.js lists a restaurant's orders to detect an open table order
+      // and track.js looks orders up by id or phone, both without signing in.
+      // Closing them needs backend lookup endpoints first, otherwise
+      // customer tracking breaks.
+      allow update, delete: if signedIn() && isStaffOf(resource.data.restaurantId);
     }
 
     /* ---------------- audit log ---------------- */
@@ -315,7 +325,7 @@ service cloud.firestore {
       // Append-only. The customer app writes login and order events.
       // Nothing may edit or erase history, including staff.
       allow create: if true;
-      allow get, list: if signedIn();
+      allow get, list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.restaurantId));
       allow update, delete: if false;
     }
 
@@ -337,7 +347,9 @@ service cloud.firestore {
     // A business's own subscription record. Written by the backend with
     // the Admin SDK, which bypasses these rules entirely.
     match /subscriptions/{subId} {
-      allow get, list: if signedIn();
+      // Own business only (clients always query by businessId); was any
+      // signed-in account, which exposed every tenant's billing state.
+      allow get, list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.businessId));
       allow write: if isSuperAdmin();
     }
 

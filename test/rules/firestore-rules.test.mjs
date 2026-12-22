@@ -38,8 +38,9 @@ await env.withSecurityRulesDisabled(async ctx => {
   await setDoc(doc(db, "superAdmins", SUPER_UID), { role: "super_admin", status: "active" });
   await setDoc(doc(db, "subscriptionPlans", "p1"), { name: "Starter", monthlyPrice: 499 });
   await setDoc(doc(db, "offers", "o1"), { code: "FREE100", discountValue: 100 });
-  await setDoc(doc(db, "subscriptions", "sub1"), { restaurantId: RID, status: "active" });
-  await setDoc(doc(db, "auditLogs", "log1"), { action: "staff_login" });
+  await setDoc(doc(db, "subscriptions", "sub1"), { restaurantId: RID, businessId: RID, status: "active" });
+  await setDoc(doc(db, "subscriptions", "sub2"), { restaurantId: RID2, businessId: RID2, status: "active" });
+  await setDoc(doc(db, "auditLogs", "log1"), { action: "staff_login", restaurantId: RID });
 
   // A hotel, its own records, and a SECOND hotel to prove isolation.
   await setDoc(doc(db, "restaurants", RID, "hotel_rooms", "101"), { roomNumber: "101", status: "AVAILABLE" });
@@ -416,4 +417,44 @@ test("SECTION 25: a closed day is created once and can never be rewritten", asyn
   // Staff may read the day that was closed; another property may not.
   await assertSucceeds(getDoc(doc(staff, "hotelNightAudits", `${RID}_2026-10-05`)));
   await assertFails(setDoc(doc(staff, "hotelNightAudits", "forged"), { restaurantId: RID2, businessDate: "2026-10-05" }));
+});
+
+/* ================= phase 1.5 hardening: cross-tenant access ================= */
+
+test("a signed-in account of ANOTHER business cannot edit or delete this restaurant's orders", async () => {
+  await assertFails(updateDoc(doc(other, "orders", "ORD1"), { paymentStatus: "paid" }));
+  await assertFails(deleteDoc(doc(other, "orders", "ORD1")));
+});
+
+test("the restaurant's owner and staff can still update an order", async () => {
+  await assertSucceeds(updateDoc(doc(owner, "orders", "ORD1"), { status: "preparing" }));
+  await assertSucceeds(updateDoc(doc(staff, "orders", "ORD1"), { status: "ready" }));
+});
+
+test("a signed-in stranger cannot read another business's subscription", async () => {
+  await assertFails(getDoc(doc(other, "subscriptions", "sub1")));
+  await assertFails(getDocs(collection(other, "subscriptions")));
+});
+
+test("staff and owner read their own subscription by businessId; not another business's", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDocs(query(collection(owner, "subscriptions"), where("businessId", "==", RID))));
+  await assertSucceeds(getDocs(query(collection(staff, "subscriptions"), where("businessId", "==", RID))));
+  await assertFails(getDocs(query(collection(owner, "subscriptions"), where("businessId", "==", RID2))));
+  await assertSucceeds(getDocs(collection(sup, "subscriptions")));
+});
+
+test("a signed-in stranger cannot list or read audit logs", async () => {
+  await assertFails(getDoc(doc(other, "auditLogs", "log1")));
+  await assertFails(getDocs(collection(other, "auditLogs")));
+  await assertSucceeds(getDoc(doc(staff, "auditLogs", "log1")));
+  await assertSucceeds(getDocs(collection(sup, "auditLogs")));
+});
+
+test("a signed-in stranger cannot read a restaurant's staff records; staff can read their own", async () => {
+  await assertFails(getDoc(doc(other, "restaurants", RID, "users", "manager_example_com")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "users", "owner_example_com")));
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "users", "manager_example_com")));
+  await assertFails(getDoc(doc(staff, "restaurants", RID, "users", "owner_example_com")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "users", "manager_example_com")));
 });
