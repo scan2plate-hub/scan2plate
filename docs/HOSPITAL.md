@@ -27,17 +27,21 @@ ABDM/ABHA-integrated, or as NABH/HIPAA/DPDP compliant: none of that is built.
 | Screens | Queue (per doctor and day, KPIs, call in / done / no-show / cancel / collect), patients (**search-only: the full list is never shown**), receipts with daily totals, doctors |
 
 ## Privacy measures built in
-- Audit entries record **ids only**, never a patient's name or phone (tested).
-- Patient list is hidden until a search of 2+ characters.
-- Firestore rules: only staff of that hospital can read; nobody can write from a browser; strangers and signed-out users are denied (rules test).
-- The queue loads only the chosen day's visits.
+- **Patient data cannot be read from a browser at all.** Patients, visits, receipts and token counters are stored under `hospitalData/{businessId}/…`, which the Firestore rules close to every browser, owners included. (They are not under `restaurants/{id}/` because the owner's wildcard grant there cannot be cancelled by a deny.) Only the doctor list, which holds no personal data, is still readable by staff.
+- Every read goes through `/api/hospital/:businessId`, limited by role: patient search and the day's queue need front-desk access or above; receipts need cashier or above; export and erase need manager or above.
+- **Every read is audited, by id only** (never a name, phone or the search text): `patient_search` (result ids), `patient_viewed`, `queue_viewed` and `receipts_viewed` (once per person and day or session window, not per refresh), `patient_exported`, `patient_erased`.
+- Search needs 2+ characters, matches the start of a name, a phone number or a UHID, and returns at most 20 results. The full list is never sent.
+- **Consent**: registering a new patient requires the front desk to confirm the patient (or guardian) was told how details are stored and agrees. Who confirmed it, when and which wording version (`v1`) are recorded. The wording itself is yours to review with a lawyer.
+- **Export** (manager+): one patient's registration data, visits and receipts as a JSON file. It holds no clinical data because the system stores none.
+- **Erase** (manager+, reason required, cannot be undone): name, phone, date of birth, age, gender, guardian and address are removed; the patient, their visits and their receipts then show "Erased patient". UHID, token and receipt numbers and amounts stay because receipts are accounting records. The consent record stays as proof. It is refused while a visit is still open. An erased patient cannot be edited or booked.
+- The queue loads only the chosen day's visits and refreshes every 20 seconds.
 
-## Privacy gaps you must decide on before real patients use it
-- **Any staff member can read all patient documents** (reception, cashier alike): Firestore rules cannot hide a field from a role. Narrowing it needs reads to go through the API.
-- **Reads are not audited**: only writes are logged. Who looked at a patient is not recorded.
-- No consent capture, retention or deletion workflow, no data-export for patients.
-- Data sits in the existing Firebase project with the rest of the platform, region and processor terms unchecked.
+## Still your decision before real patients use it
+- **Retention**: nothing is deleted automatically. How long registration and receipt data must be kept (tax law, clinical-establishment rules) is for you and your accountant or lawyer. Erase is manual, per patient.
+- Erase does not touch backups, and audit logs keep record ids and UHIDs only.
+- Data sits in the existing Firebase project with the rest of the platform; region and processor terms are unchecked.
 - Get legal advice on India's DPDP Act and your state's clinical-establishment rules before storing real patient data.
+- Patients registered before this change stay where they were (`restaurants/{id}/hospital_*`) and are **not visible** in the new screens. See "Existing data" in `docs/RELEASE.md`. Nothing is deleted.
 
 ## Where the rules live
 `public/js/hospital-core.js` -> `backend/hospital.js`
@@ -47,17 +51,16 @@ Permissions: `hospital.register` (all staff, cashier, manager, admin, owner),
 Locked subscription returns 402.
 
 ## Tests
-`test/hospital-core.test.mjs` (3), `test/hospital-api.test.mjs` (11, real
-backend with stubbed Firebase), 1 rules test, headless-browser smoke run for
-front-desk staff and a cashier (tabs by permission, queue actions, search-only
-patients, visit and payment payloads, receipt, no HTML injection).
+`test/hospital-core.test.mjs` (3), `test/hospital-api.test.mjs` (19, real
+backend with stubbed Firebase: consent, search, role limits, audit by id, export, erase), 1 rules test (patient data closed to every browser, owner included), headless-browser smoke run for
+the owner and front-desk staff (the page reads only the doctor list from Firestore, search-only patients, consent required, export and erase buttons only for managers, no HTML injection).
 
 ## Staging checklist (not done yet)
 1. Deploy backend, then rules.
 2. Create a hospital through the portal; add doctors; register patients; book visits; run the queue; collect, concede, void.
 3. **Two front desks booking the last token of the same doctor at the same moment: exactly one succeeds and tokens are never duplicated.** The in-memory test stub cannot prove this.
 4. **Two cashiers collecting the same visit at once: one receipt only.**
-5. Front-desk staff get 403 on billing and doctors; a stranger's token cannot read any `hospital_*` document.
+5. Front-desk staff get 403 on billing and doctors; a stranger's token gets 404 from every read route; **a signed-in owner opening the Firestore console path `hospitalData/…` from the web SDK is denied**.
 6. Privacy and legal sign-off (above) before real patient data.
 
 ## Not built yet

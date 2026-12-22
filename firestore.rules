@@ -189,12 +189,10 @@ service cloud.firestore {
       match /photo_payments/{docId}    { allow read: if isStaffOf(rid); }
       match /photo_locks/{docId}       { allow read: if isStaffOf(rid); }
 
-      // Hospital front office: staff read; the backend writes. Holds no clinical data.
+      // Hospital front office. Holds no clinical data, but does hold patients' names and phone numbers.
+      // Only the doctor list (no personal data) is readable from a browser. Patients, visits, receipts and token
+      // counters live under /hospitalData/{id}/ (see below), not here.
       match /hospital_doctors/{docId}  { allow read: if isStaffOf(rid); }
-      match /hospital_patients/{docId} { allow read: if isStaffOf(rid); }
-      match /hospital_visits/{docId}   { allow read: if isStaffOf(rid); }
-      match /hospital_bills/{docId}    { allow read: if isStaffOf(rid); }
-      match /hospital_tokens/{docId}   { allow read: if isStaffOf(rid); }
 
       // Laboratory front office. Staff read; the backend writes.
       match /lab_tests/{docId}         { allow read: if isStaffOf(rid); }
@@ -317,6 +315,15 @@ service cloud.firestore {
       match /{document=**} {
         allow read, write: if isOwnerOf(rid);
       }
+    }
+
+    /* ---------------- hospital personal data ---------------- */
+    // Patients, visits, receipts and token counters (hospitalData/{businessId}/hospital_*). Closed to every
+    // browser, owners included: they are read and written only by /api/hospital, which limits each read to a
+    // role and logs it. They are NOT under restaurants/{id}/ because the owner's wildcard grant there cannot
+    // be cancelled by a deny.
+    match /hospitalData/{document=**} {
+      allow read, write: if false;
     }
 
     /* ---------------- orders ---------------- */

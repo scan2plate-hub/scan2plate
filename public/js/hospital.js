@@ -1,17 +1,19 @@
-import { auth, db } from "./firebase.js?v=s2p-1eeb456a3343";
+import { auth, db } from "./firebase.js?v=s2p-726866b2fdc9";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, onSnapshot, query, orderBy, limit, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-1eeb456a3343";
-import { can } from "./rbac.js?v=s2p-1eeb456a3343";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-1eeb456a3343";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-1eeb456a3343";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-1eeb456a3343";
+import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getBackendBaseUrl } from "./common.js?v=s2p-726866b2fdc9";
+import { can } from "./rbac.js?v=s2p-726866b2fdc9";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-726866b2fdc9";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-726866b2fdc9";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-726866b2fdc9";
 
-const state = { businessId: "", role: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, visitsUnsub: null };
+const state = { businessId: "", role: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 
+// POST when a body is given, otherwise GET. Patients, visits and receipts are only ever read through the API
+// (limited by role and logged); the browser has no direct access to them.
 async function api(path, body) {
   const token = await auth.currentUser.getIdToken();
-  const response = await fetch(`${getBackendBaseUrl()}/api/hospital/${encodeURIComponent(state.businessId)}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  const response = await fetch(`${getBackendBaseUrl()}/api/hospital/${encodeURIComponent(state.businessId)}${path}`, body === undefined ? { headers: { Authorization: `Bearer ${token}` } } : { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
@@ -19,9 +21,11 @@ async function api(path, body) {
 async function guarded(button, work) {
   if (state.busy) return;
   state.busy = true; if (button) button.disabled = true;
-  try { await work(); } catch (error) { notify(error.message); }
+  try { await work(); await refresh(); } catch (error) { notify(error.message); }
   finally { state.busy = false; if (button) button.disabled = false; }
 }
+// Reload what is on screen after a change (there are no live listeners on patient data any more).
+async function refresh() { await Promise.all([loadVisits(), loadBills(), runSearch()]).catch(() => {}); }
 
 onAuthStateChanged(auth, async user => {
   if (!user) return location.replace("./my-businesses.html");
@@ -41,19 +45,28 @@ onAuthStateChanged(auth, async user => {
 });
 
 function subscribe() {
-  const base = `restaurants/${state.businessId}`;
   const fail = what => error => notify(`Could not load ${what}: ${error.code === "permission-denied" ? "you do not have access." : error.message}`);
-  const rows = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
-  onSnapshot(collection(db, `${base}/hospital_doctors`), s => { state.doctors = rows(s).sort((a, b) => a.name.localeCompare(b.name)); renderDoctors(); renderDoctorPickers(); }, fail("doctors"));
-  onSnapshot(collection(db, `${base}/hospital_patients`), s => { state.patients = rows(s); renderPatients(); }, fail("patients"));
-  watchVisits();
-  if (can(state.role, "hospital.bill")) onSnapshot(query(collection(db, `${base}/hospital_bills`), orderBy("createdAt", "desc"), limit(100)), s => { state.bills = rows(s); renderReceipts(); }, fail("receipts"));
+  // Doctors hold no personal data, so they can still be read live.
+  onSnapshot(collection(db, `restaurants/${state.businessId}/hospital_doctors`), s => { state.doctors = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); renderDoctors(); renderDoctorPickers(); }, fail("doctors"));
+  loadVisits(); loadBills();
+  // The queue is refreshed every 20 seconds; the server logs one "queue viewed" line per person and day, not one per refresh.
+  setInterval(() => { if (!document.hidden && !state.busy) loadVisits(); }, 20_000);
 }
-// Only the chosen day's visits are loaded, not every visit ever booked.
-function watchVisits() {
-  state.visitsUnsub?.();
-  const date = $("qDate").value || todayIST();
-  state.visitsUnsub = onSnapshot(query(collection(db, `restaurants/${state.businessId}/hospital_visits`), where("date", "==", date)), s => { state.visits = s.docs.map(d => ({ id: d.id, ...d.data() })); renderQueue(); }, error => notify(`Could not load the queue: ${error.message}`));
+async function loadVisits() {
+  try { state.visits = (await api(`/visits?date=${encodeURIComponent($("qDate").value || todayIST())}`)).visits; renderQueue(); }
+  catch (error) { notify(`Could not load the queue: ${error.message}`); }
+}
+async function loadBills() {
+  if (!can(state.role, "hospital.bill")) return;
+  try { state.bills = (await api("/bills")).bills; renderReceipts(); }
+  catch (error) { notify(`Could not load receipts: ${error.message}`); }
+}
+// Patients are found by searching; the browser never receives the full list.
+async function runSearch() {
+  const q = $("pFilter").value.trim(), seq = ++state.searchSeq;
+  if (q.length < 2) { state.patients = []; renderPatients(); return; }
+  try { const r = await api(`/patients?q=${encodeURIComponent(q)}`); if (seq === state.searchSeq) { state.patients = r.patients; renderPatients(); } }
+  catch (error) { if (seq === state.searchSeq) notify(error.message); }
 }
 
 function showTab(name) {
@@ -80,7 +93,7 @@ function renderQueue() {
       <td><div class="ph-actions" style="margin:0">${v.status === "waiting" ? btn("in-consult", "Call in", false) + btn("no-show", "No-show") + btn("cancelled", "Cancel") : ""}${v.status === "in-consult" ? btn("done", "Done", false) : ""}${canBill && !v.billId && !["cancelled", "no-show"].includes(v.status) && v.fee > 0 ? btn("pay", "Collect fee", false) : ""}</div></td></tr>`;
   }).join("") || '<tr><td colspan="5" class="ph-muted">No visits for this day.</td></tr>';
 }
-$("qDoctor").addEventListener("change", renderQueue); $("qDate").addEventListener("change", watchVisits);
+$("qDoctor").addEventListener("change", renderQueue); $("qDate").addEventListener("change", loadVisits);
 $("qRows").addEventListener("click", event => {
   const b = event.target.closest("[data-act]"); if (!b) return;
   const v = state.visits.find(x => x.id === b.dataset.id), enc = encodeURIComponent(v.id);
@@ -119,25 +132,35 @@ function showReceipt(b) {
 
 /* ================= patients ================= */
 function renderPatients() {
-  const q = $("pFilter").value.trim().toLowerCase();
-  if (q.length < 2) { $("pRows").innerHTML = '<tr><td colspan="4" class="ph-muted">Search to find a patient. The full list is not shown on screen.</td></tr>'; return; }
-  const list = state.patients.filter(p => `${p.name} ${p.phone} ${p.uhid}`.toLowerCase().includes(q)).slice(0, 50);
-  $("pRows").innerHTML = list.map(p => `<tr><td><strong>${esc(p.name)}</strong> <small>${esc(p.uhid)}</small></td><td>${esc(p.age !== "" && p.age != null ? `${p.age} y` : p.dob ? dmy(p.dob) : "—")} · ${esc(p.gender)}</td><td>${esc(p.phone)}</td><td><button class="ph-btn small" type="button" data-visit="${esc(p.id)}">Book visit</button> <button class="ph-btn ghost small" type="button" data-edit="${esc(p.id)}">Edit</button></td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No match.</td></tr>';
+  if ($("pFilter").value.trim().length < 2) { $("pRows").innerHTML = '<tr><td colspan="4" class="ph-muted">Search to find a patient. The full list is never loaded. Each search is recorded.</td></tr>'; return; }
+  const canManage = can(state.role, "hospital.manage");
+  $("pRows").innerHTML = state.patients.map(p => `<tr><td><strong>${esc(p.name)}</strong> <small>${esc(p.uhid)}</small></td><td>${esc(p.age !== "" && p.age != null ? `${p.age} y` : p.dob ? dmy(p.dob) : "—")} · ${esc(p.gender)}</td><td>${esc(p.phone)}</td><td><button class="ph-btn small" type="button" data-visit="${esc(p.id)}">Book visit</button> <button class="ph-btn ghost small" type="button" data-edit="${esc(p.id)}">Edit</button>${canManage ? ` <button class="ph-btn ghost small" type="button" data-export="${esc(p.id)}">Export</button> <button class="ph-btn danger small" type="button" data-erase="${esc(p.id)}">Erase details</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No match. Search finds the start of a name, a phone number or a UHID.</td></tr>';
 }
-$("pFilter").addEventListener("input", renderPatients);
+$("pFilter").addEventListener("input", () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(runSearch, 350); });
 $("pRows").addEventListener("click", event => {
-  const v = event.target.closest("[data-visit]"), e = event.target.closest("[data-edit]");
+  const v = event.target.closest("[data-visit]"), e = event.target.closest("[data-edit]"), ex = event.target.closest("[data-export]"), er = event.target.closest("[data-erase]");
+  if (ex) return guarded(ex, async () => {
+    const { export: data } = await api(`/patients/${encodeURIComponent(ex.dataset.export)}/export`);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = `patient-${data.patient.uhid || "data"}.json`; a.click(); URL.revokeObjectURL(a.href);
+    notify("Export downloaded. It is a record of what this hospital holds; keep it private.", true);
+  });
+  if (er) {
+    const p = state.patients.find(x => x.id === er.dataset.erase);
+    if (!confirm(`Erase the personal details of ${p?.name || "this patient"} (${p?.uhid || ""})?\n\nTheir name, phone, address, date of birth and guardian are removed for good. Visit and receipt numbers and amounts stay, because receipts are accounting records. This cannot be undone.`)) return;
+    const reason = prompt("Reason for erasing (for example: patient request)?") || ""; if (!reason.trim()) return;
+    return guarded(er, async () => { const r = await api(`/patients/${encodeURIComponent(er.dataset.erase)}/erase`, { reason }); notify(`Details erased. ${r.visitsUpdated} visit(s) and ${r.receiptsUpdated} receipt(s) now show "Erased patient".`, true); });
+  }
   if (v) { const p = state.patients.find(x => x.id === v.dataset.visit); $("vForm").hidden = false; $("pForm").hidden = true; $("vPatient").value = p.id; $("vTitle").textContent = `Book OPD visit for ${p.name} (${p.uhid})`; $("vDate").value = todayIST(); $("vDate").min = todayIST(); $("vForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
   if (e) openPatient(state.patients.find(x => x.id === e.dataset.edit));
 });
 function openPatient(p) {
   $("pForm").hidden = false; $("vForm").hidden = true; $("pId").value = p?.id || ""; $("pFormTitle").textContent = p ? `Edit ${p.name}` : "Register patient";
-  $("pName").value = p?.name || ""; $("pPhone").value = p?.phone || ""; $("pGender").value = p?.gender || ""; $("pAge").value = p?.age ?? ""; $("pDob").value = p?.dob || ""; $("pGuardian").value = p?.guardianName || ""; $("pAddr").value = p?.address || "";
+  $("pConsentWrap").hidden = Boolean(p); $("pConsent").checked = false; $("pName").value = p?.name || ""; $("pPhone").value = p?.phone || ""; $("pGender").value = p?.gender || ""; $("pAge").value = p?.age ?? ""; $("pDob").value = p?.dob || ""; $("pGuardian").value = p?.guardianName || ""; $("pAddr").value = p?.address || "";
   $("pForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 $("pNew").addEventListener("click", () => openPatient(null)); $("pCancel").addEventListener("click", () => { $("pForm").hidden = true; }); $("vCancel").addEventListener("click", () => { $("vForm").hidden = true; });
 $("pForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
-  const r = await api("/patients", { id: $("pId").value, name: $("pName").value, phone: $("pPhone").value, gender: $("pGender").value, age: $("pAge").value, dob: $("pDob").value, guardianName: $("pGuardian").value, address: $("pAddr").value });
+  const r = await api("/patients", { id: $("pId").value, name: $("pName").value, phone: $("pPhone").value, gender: $("pGender").value, age: $("pAge").value, dob: $("pDob").value, guardianName: $("pGuardian").value, address: $("pAddr").value, consent: $("pConsent").checked });
   $("pForm").hidden = true; notify(r.uhid ? `Patient registered. UHID ${r.uhid}.` : "Patient saved.", true);
 }); });
 $("vForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {

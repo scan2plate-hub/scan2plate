@@ -68,7 +68,7 @@ Only when a checklist passes should anyone change that product to `launched: tru
 | Backend dependencies | High-severity advisories fixed in this PR. 8 moderate remain, all one `uuid` issue inside `firebase-admin`; fixing needs a major upgrade (14.x) that should be tried on staging, not blind. `npm audit` is in CI at `--audit-level=high` |
 | Open CORS | Still the default until `CORS_STRICT=true` |
 | Secrets | A scan of tracked files found no keys or tokens. The Twilio token rotation and a scan of **git history** (not just current files) are still your action |
-| Hospital | Front office only. No clinical data. Known privacy gaps in `docs/HOSPITAL.md` (all staff can read patient records; reads unaudited; no consent/retention workflow) must be closed before real patients |
+| Hospital | Front office only. No clinical data. Patient data is API-only, role-limited and audited, with consent, export and erase (`docs/HOSPITAL.md`); retention, data region and legal sign-off are still yours before real patients |
 | Bridge | Software tested against a simulated printer only |
 | Laboratory: the platform has a front office only (no results/reports). KhunTest Labs is a separate system and is **not** migrated. Hotel launch, pre-order removal, hosting consolidation, screenshots | **Waiting on your answers**; none is started |
 | GST invoices | **Off until a super admin saves the SAC code and GST rate.** Not tested against real Razorpay. No credit notes, e-invoicing or GSTR-1 export (`docs/INVOICES.md`) |
@@ -81,3 +81,6 @@ Occasional instant `fetch failed` in one test file was caused by test servers
 randomly choosing a port that `fetch` refuses (6666, 6000, 5060, … the WHATWG
 "bad ports" list). Tests now use `test/stubs/test-port.mjs`, and a test fails if a
 file picks its own port again.
+
+## Existing data: hospital patients (privacy change)
+Hospital patients, visits, receipts and tokens now live under `hospitalData/{businessId}/` instead of `restaurants/{id}/hospital_*`. Hospital is not launched, so there should be none, but if a staging hospital already holds data it will not appear on the new screens. Nothing is deleted. Copy it with a one-off Admin script if you need it (the document ids are unchanged), then delete the old collections yourself. **Deploy the backend before the rules**, and the rules before the pages.

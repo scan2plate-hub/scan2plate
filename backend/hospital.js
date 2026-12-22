@@ -8,6 +8,15 @@
      POST /visits/:id/payment         collect the consultation fee, numbered receipt
      POST /bills/:id/void             reverse a receipt (manager+)
 
+   READS go through the API, not the browser, so each one can be limited to
+   the role that needs it and logged (ids only, never names or phones):
+     GET  /patients?q=                search (2+ characters, 20 results; never a full list)
+     GET  /patients/:id               one patient
+     GET  /visits?date=               one day's queue
+     GET  /bills                      latest receipts (cashier+)
+     GET  /patients/:id/export        everything held about a patient (manager+)
+     POST /patients/:id/erase         remove a patient's personal details (manager+)
+
    NO CLINICAL DATA is accepted or stored: only who, which doctor, which day,
    queue position and the fee. Audit entries carry record ids only, never a
    patient's name or phone.
@@ -22,7 +31,16 @@ import {
   validateDoctor, validatePatient, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
-const col = (id, name) => `restaurants/${id}/${name}`;
+// Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
+// rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
+// hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
+// by role and logged. Doctors and counters hold no personal data and stay where they were.
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens"]);
+const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
+const ERASED = "Erased patient";
+const CONSENT_VERSION = "v1";
+const SEARCH_LIMIT = 20;
+const publicPatient = (id, p) => ({ id, name: p.name || "", uhid: p.uhid || "", phone: p.phone || "", gender: p.gender || "", age: p.age ?? "", dob: p.dob || "", guardianName: p.guardianName || "", address: p.address || "", registeredOn: p.registeredOn || "", consentRecorded: Boolean(p.consent?.given), erased: p.erased === true });
 const fail = (status, error) => Object.assign(new Error(error), { status });
 
 export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, limiter }) {
@@ -33,6 +51,15 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
       await db.collection("auditLogs").add({ restaurantId: businessId, action, performedBy: req.user.email || req.user.uid, performedByUid: req.user.uid, role, source: "hospital-api", details, createdAt: FieldValue.serverTimestamp() });
     } catch (error) { console.warn("hospital audit log failed:", error.message); }
   }
+  // A screen that refreshes would otherwise write an audit line every few seconds. One line per person, kind and day is enough.
+  const recentlyLogged = new Map();
+  const firstLookRecently = key => {
+    const now = Date.now(), last = recentlyLogged.get(key);
+    if (last && now - last < 10 * 60_000) return false;
+    recentlyLogged.set(key, now);
+    if (recentlyLogged.size > 5000) for (const [k, t] of recentlyLogged) if (now - t > 10 * 60_000) recentlyLogged.delete(k);
+    return true;
+  };
   const guard = permission => async (req, res, next) => {
     try {
       const db = getFirestore();
@@ -81,6 +108,9 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const checked = validatePatient(req.body);
     if (!checked.ok) throw fail(400, checked.errors[0]);
     const v = checked.value, id = clean(req.body.id, 60), now = FieldValue.serverTimestamp();
+    // A NEW registration records that the patient (or guardian) was told their details are stored and agreed.
+    // The wording shown to staff is the hospital's own responsibility; this only records that it was confirmed.
+    if (!id && req.body.consent !== true) throw fail(400, "Confirm that the patient has been told how their details are stored and agrees.");
     // Relatives share a phone number, but the same person must not be registered twice.
     const sameNumber = await db.collection(col(businessId, "hospital_patients")).where("phone", "==", v.phone).get();
     const twin = sameNumber.docs.find(d => d.id !== id && String(d.data().name).toLowerCase() === v.name.toLowerCase() && (d.data().dob || "") === v.dob && (d.data().age || "") === v.age);
@@ -88,7 +118,9 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     if (id) {
       const ref = db.doc(`${col(businessId, "hospital_patients")}/${id}`);
       if (!(await ref.get()).exists) throw fail(404, "Patient not found.");
-      await ref.set({ ...v, updatedAt: now }, { merge: true });          // the UHID never changes
+      const current = await ref.get();
+      if (current.exists && current.data().erased) throw fail(409, "This patient's details have been erased and cannot be edited.");
+      await ref.set({ ...v, nameLower: v.name.toLowerCase(), updatedAt: now }, { merge: true });          // the UHID never changes
       await audit(db, businessId, "patient_updated", req, role, { id });
       return res.json({ success: true, id });
     }
@@ -100,10 +132,87 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
       const sequence = Number(counter.exists ? counter.data().next : 1) || 1;
       number = uhid(sequence);
       tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
-      tx.set(ref, { ...v, uhid: number, registeredOn: todayIST(), createdBy: req.user.uid, createdAt: now, updatedAt: now });
+      tx.set(ref, { ...v, nameLower: v.name.toLowerCase(), uhid: number, registeredOn: todayIST(), createdBy: req.user.uid, createdAt: now, updatedAt: now, consent: { given: true, version: CONSENT_VERSION, by: req.user.uid, at: now } });
     });
     await audit(db, businessId, "patient_registered", req, role, { id: ref.id, uhid: number });
     res.status(201).json({ success: true, id: ref.id, uhid: number });
+  }));
+
+
+  /* ---------- reads (limited by role, logged by id) ---------- */
+  router.get("/patients", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, q = clean(req.query.q, 60);
+    if (q.length < 2) throw fail(400, "Type at least 2 characters to search.");
+    const coll = db.collection(col(businessId, "hospital_patients")), found = new Map();
+    const add = snap => snap.docs.forEach(d => { if (!d.data().erased) found.set(d.id, publicPatient(d.id, d.data())); });
+    const digits = q.replace(/\D/g, ""), lower = q.toLowerCase();
+    if (/^p\d+$/i.test(q)) add(await coll.where("uhid", "==", q.toUpperCase()).limit(SEARCH_LIMIT).get());
+    if (digits.length >= 3 && digits.length === q.replace(/\s/g, "").length) add(await coll.where("phone", ">=", digits).where("phone", "<=", `${digits}\uf8ff`).limit(SEARCH_LIMIT).get());
+    if (/[a-z]/i.test(q) && !/^p\d+$/i.test(q)) add(await coll.where("nameLower", ">=", lower).where("nameLower", "<=", `${lower}\uf8ff`).limit(SEARCH_LIMIT).get());
+    const patients = [...found.values()].slice(0, SEARCH_LIMIT);
+    await audit(db, businessId, "patient_search", req, role, { queryLength: q.length, resultIds: patients.map(p => p.id) });
+    res.json({ success: true, patients, note: "Search matches the start of a name, a phone number or a UHID." });
+  }));
+
+  router.get("/patients/:id", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
+    const snap = await db.doc(`${col(businessId, "hospital_patients")}/${id}`).get();
+    if (!snap.exists) throw fail(404, "Patient not found.");
+    await audit(db, businessId, "patient_viewed", req, role, { id });
+    res.json({ success: true, patient: publicPatient(id, snap.data()) });
+  }));
+
+  router.get("/visits", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, date = clean(req.query.date, 10) || todayIST();
+    if (!isDate(date)) throw fail(400, "Enter a valid date.");
+    const snap = await db.collection(col(businessId, "hospital_visits")).where("date", "==", date).limit(500).get();
+    const visits = snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined }));
+    if (firstLookRecently(`${req.user.uid}|queue|${businessId}|${date}`)) await audit(db, businessId, "queue_viewed", req, role, { date, count: visits.length });
+    res.json({ success: true, visits });
+  }));
+
+  router.get("/bills", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const snap = await db.collection(col(businessId, "hospital_bills")).orderBy("createdAt", "desc").limit(100).get();
+    const bills = snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined }));
+    if (firstLookRecently(`${req.user.uid}|bills|${businessId}`)) await audit(db, businessId, "receipts_viewed", req, role, { count: bills.length });
+    res.json({ success: true, bills });
+  }));
+
+  router.get("/patients/:id/export", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
+    const snap = await db.doc(`${col(businessId, "hospital_patients")}/${id}`).get();
+    if (!snap.exists) throw fail(404, "Patient not found.");
+    const [visits, bills] = await Promise.all([
+      db.collection(col(businessId, "hospital_visits")).where("patientId", "==", id).get(),
+      db.collection(col(businessId, "hospital_bills")).where("patientId", "==", id).get()
+    ]);
+    const clean_ = d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined });
+    await audit(db, businessId, "patient_exported", req, role, { id, visits: visits.size, bills: bills.size });
+    res.json({ success: true, export: { patient: { ...publicPatient(id, snap.data()), consent: snap.data().consent ? { given: true, version: snap.data().consent.version } : null, erasedReason: snap.data().erasedReason || "" }, visits: visits.docs.map(clean_), receipts: bills.docs.map(clean_), note: "Only the data this system holds: registration details, visit queue entries and fee receipts. It holds no clinical records." } });
+  }));
+
+  // Removes a patient's personal details. UHID, visit and receipt numbers and amounts stay: receipts are accounting records,
+  // and how long they must be kept is a decision for the hospital and its accountant.
+  router.post("/patients/:id/erase", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60), reason = clean(req.body?.reason, 200), today = todayIST();
+    if (reason.length < 3) throw fail(400, "Enter the reason for erasing this patient's details.");
+    const ref = db.doc(`${col(businessId, "hospital_patients")}/${id}`), snap = await ref.get();
+    if (!snap.exists) throw fail(404, "Patient not found.");
+    if (snap.data().erased) throw fail(409, "This patient's details are already erased.");
+    const visits = await db.collection(col(businessId, "hospital_visits")).where("patientId", "==", id).get();
+    if (visits.docs.some(d => ["waiting", "in-consult"].includes(d.data().status) && d.data().date >= today)) throw fail(409, "This patient has a visit that is still open. Finish or cancel it first.");
+    const bills = await db.collection(col(businessId, "hospital_bills")).where("patientId", "==", id).get();
+    const now = FieldValue.serverTimestamp();
+    const docs = [...visits.docs, ...bills.docs];
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = db.batch();
+      docs.slice(i, i + 400).forEach(d => batch.update(d.ref, { patientName: ERASED, updatedAt: now }));
+      await batch.commit();
+    }
+    await ref.set({ name: ERASED, nameLower: "", phone: "", gender: "", dob: "", age: "", guardianName: "", address: "", erased: true, erasedAt: now, erasedBy: req.user.uid, erasedReason: reason, updatedAt: now }, { merge: true });
+    await audit(db, businessId, "patient_erased", req, role, { id, uhid: snap.data().uhid, visits: visits.size, bills: bills.size });
+    res.json({ success: true, visitsUpdated: visits.size, receiptsUpdated: bills.size });
   }));
 
   /* ---------- OPD visits ---------- */
@@ -122,6 +231,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
       const doctorSnap = await tx.get(db.doc(`${col(businessId, "hospital_doctors")}/${doctorId}`));
       const existing = await tx.get(visitRef), tokens = await tx.get(tokenRef);
       if (!patientSnap.exists) throw fail(400, "Patient not found.");
+      if (patientSnap.data().erased) throw fail(400, "This patient's details have been erased. Register them again to book a visit.");
       if (!doctorSnap.exists || doctorSnap.data().active === false) throw fail(400, "Choose a doctor who is currently available.");
       if (existing.exists && !["cancelled", "no-show"].includes(existing.data().status)) throw fail(409, "This patient already has a visit with this doctor on that day.");
       const doctor = doctorSnap.data(), patient = patientSnap.data();

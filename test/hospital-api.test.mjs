@@ -36,8 +36,9 @@ function reset(over = {}) {
   admin.seed("memberships/u-waiter_" + B, { uid: "u-waiter", businessId: B, role: "waiter", status: "active" });
 }
 const post = (path, body, token = OWNER) => call("POST", API + path, body, token);
-const get = path => admin.store.get(`restaurants/${B}/${path}`);
-const PAT = { name: "Sita Devi", phone: "9876543210", gender: "female", age: 34 };
+// Patients, visits, receipts and tokens live outside restaurants/{id}/ (see backend/hospital.js).
+const get = path => admin.store.get(/^hospital_(patients|visits|bills|tokens)\//.test(path) ? `hospitalData/${B}/${path}` : `restaurants/${B}/${path}`);
+const PAT = { name: "Sita Devi", phone: "9876543210", gender: "female", age: 34, consent: true };
 async function setup() {
   const dr = (await post("/doctors", { name: "Rao", speciality: "ENT", fee: 500, maxPerDay: 3 })).body.id;
   const dr2 = (await post("/doctors", { name: "Iyer", speciality: "Ortho", fee: 800, gstPercent: 18 })).body.id;
@@ -201,4 +202,127 @@ test("audit entries carry record ids only: never a patient's name or phone", asy
   const dump = JSON.stringify(logs.map(l => l.data.details));
   assert.doesNotMatch(dump, /Sita|Ramesh|9876543210/);
   assert.equal(logs.find(l => l.data.action === "opd_payment").data.performedByUid, "u-cashier");
+});
+
+/* ================= privacy: reads, audit, consent, export, erase ================= */
+const read = (path, token = OWNER) => call("GET", API + path, undefined, token);
+const actions = () => admin.readAll("auditLogs").map(l => l.data.action);
+
+test("registering a NEW patient needs the consent confirmation, and it is recorded (who, which wording version, when)", async () => {
+  reset();
+  assert.equal((await post("/patients", { ...PAT, consent: undefined }, FRONT)).status, 400);
+  assert.equal((await post("/patients", { ...PAT, consent: "yes" }, FRONT)).status, 400, "only true counts");
+  const r = await post("/patients", PAT, FRONT);
+  assert.equal(r.status, 201);
+  const stored = get(`hospital_patients/${r.body.id}`);
+  assert.equal(stored.consent.given, true); assert.equal(stored.consent.version, "v1"); assert.equal(stored.consent.by, "u-front");
+  assert.equal((await post("/patients", { id: r.body.id, ...PAT, consent: undefined, age: 35 }, FRONT)).status, 200, "editing an existing patient does not ask again");
+});
+
+test("patient data is stored outside restaurants/{id}/, which is the only place the rules can fully close it", async () => {
+  reset();
+  const x = await setup();
+  await visit(x);
+  const keys = [...admin.store.keys()];
+  for (const kind of ["hospital_patients", "hospital_visits", "hospital_tokens"]) {
+    assert.ok(keys.some(k => k.startsWith(`hospitalData/${B}/${kind}/`)), `${kind} under hospitalData`);
+    assert.ok(!keys.some(k => k.startsWith(`restaurants/${B}/${kind}/`)), `${kind} not under restaurants`);
+  }
+});
+
+test("search: 2+ characters, name prefix / phone prefix / UHID, at most 20, never the full list, and it is logged by id only", async () => {
+  reset();
+  const x = await setup();
+  assert.equal((await read("/patients", FRONT)).status, 400);
+  assert.equal((await read("/patients?q=s", FRONT)).status, 400);
+  const byName = await read("/patients?q=sit", FRONT);
+  assert.deepEqual(byName.body.patients.map(p => p.uhid), ["P000001"]);
+  assert.equal(byName.body.patients[0].name, "Sita Devi");
+  assert.equal((await read("/patients?q=987", FRONT)).body.patients.length, 2, "two relatives share the number");
+  assert.deepEqual((await read("/patients?q=P000002", FRONT)).body.patients.map(p => p.id), [x.p2]);
+  assert.equal((await read("/patients?q=zzz", FRONT)).body.patients.length, 0);
+  for (let i = 0; i < 25; i++) await post("/patients", { ...PAT, name: `Kumar ${i}`, phone: `90000000${String(i).padStart(2, "0")}` }, FRONT);
+  assert.equal((await read("/patients?q=kum", FRONT)).body.patients.length, 20, "capped");
+  const logs = admin.readAll("auditLogs").filter(l => l.data.action === "patient_search");
+  assert.ok(logs.length >= 4);
+  assert.doesNotMatch(JSON.stringify(logs.map(l => l.data.details)), /Sita|sit|9876|Kumar/i, "the search text is never logged");
+  assert.ok(logs.some(l => l.data.details.resultIds?.includes(x.p1)));
+});
+
+test("who may read: front desk and up for patients and the queue; receipts need cashier+; waiters, strangers and locked hospitals are refused", async () => {
+  reset();
+  const x = await setup(); const v = (await visit(x)).body.id;
+  assert.equal((await read(`/patients/${x.p1}`, FRONT)).status, 200);
+  assert.equal((await read(`/visits?date=${TODAY()}`, FRONT)).status, 200);
+  assert.equal((await read("/bills", FRONT)).status, 403, "front desk cannot read receipts");
+  assert.equal((await read("/bills", CASHIER)).status, 200);
+  for (const p of [`/patients/${x.p1}`, "/patients?q=sit", `/visits?date=${TODAY()}`, "/bills"]) {
+    assert.equal((await read(p, WAITER)).status, 403, `waiter ${p}`);
+    assert.equal((await read(p, OTHER)).status, 404, `stranger ${p}`);
+    assert.equal((await call("GET", API + p)).status, 401, `signed out ${p}`);
+  }
+  assert.equal((await read("/patients/nope", FRONT)).status, 404);
+  reset({ subscriptionStatus: "expired" });
+  assert.equal((await read("/patients?q=sit", FRONT)).status, 402);
+  void v;
+});
+
+test("every read is audited by id (one queue line per person and day, not one per refresh)", async () => {
+  reset();
+  const x = await setup(); await visit(x);
+  await read(`/patients/${x.p1}`, FRONT);
+  // The "already logged recently" memory lives in the server process, so use a date and a person no earlier test used.
+  for (let i = 0; i < 3; i++) await read(`/visits?date=${ist(7)}`, FRONT);
+  for (let i = 0; i < 3; i++) await read("/bills", OWNER);
+  const a = actions();
+  assert.equal(a.filter(n => n === "patient_viewed").length, 1);
+  assert.equal(a.filter(n => n === "queue_viewed").length, 1);
+  assert.equal(a.filter(n => n === "receipts_viewed").length, 1);
+  const viewed = admin.readAll("auditLogs").find(l => l.data.action === "patient_viewed").data;
+  assert.equal(viewed.details.id, x.p1); assert.equal(viewed.performedByUid, "u-front");
+  assert.doesNotMatch(JSON.stringify(admin.readAll("auditLogs").map(l => l.data.details)), /Sita|Ramesh|9876543210/);
+});
+
+test("the queue returns only the chosen day", async () => {
+  reset();
+  const x = await setup(); await visit(x); await visit(x, { date: ist(2) });
+  assert.equal((await read(`/visits?date=${TODAY()}`, FRONT)).body.visits.length, 1);
+  assert.equal((await read(`/visits?date=${ist(2)}`, FRONT)).body.visits.length, 1);
+  assert.equal((await read("/visits?date=2026-13-45", FRONT)).status, 400);
+});
+
+test("export: manager+ only, holds the patient, their visits and receipts and no clinical data, and is logged", async () => {
+  reset();
+  const x = await setup(); const v = (await visit(x)).body.id; await post(`/visits/${v}/payment`, { payment: { mode: "cash" } }, CASHIER);
+  assert.equal((await read(`/patients/${x.p1}/export`, FRONT)).status, 403);
+  assert.equal((await read(`/patients/${x.p1}/export`, CASHIER)).status, 403);
+  const r = await read(`/patients/${x.p1}/export`, OWNER);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.export.patient.name, "Sita Devi"); assert.equal(r.body.export.patient.consentRecorded, true);
+  assert.equal(r.body.export.visits.length, 1); assert.equal(r.body.export.receipts.length, 1);
+  assert.ok(actions().includes("patient_exported"));
+});
+
+test("erase: manager+ with a reason; personal details go, numbers and amounts stay, receipts and visits lose the name; it cannot be undone or repeated", async () => {
+  reset();
+  const x = await setup(); const v = (await visit(x)).body.id; const bill = (await post(`/visits/${v}/payment`, { payment: { mode: "cash" } }, CASHIER)).body;
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "patient request" }, FRONT)).status, 403);
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "" }, OWNER)).status, 400, "reason required");
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "patient request" }, OWNER)).status, 409, "the visit is still open (waiting)");
+  await post(`/visits/${v}/status`, { status: "in-consult" }, FRONT); await post(`/visits/${v}/status`, { status: "done" }, FRONT);
+  const r = await post(`/patients/${x.p1}/erase`, { reason: "patient request" }, OWNER);
+  assert.equal(r.status, 200); assert.equal(r.body.visitsUpdated, 1); assert.equal(r.body.receiptsUpdated, 1);
+  const p = get(`hospital_patients/${x.p1}`);
+  assert.equal(p.name, "Erased patient"); assert.equal(p.phone, ""); assert.equal(p.address, ""); assert.equal(p.dob, ""); assert.equal(p.age, ""); assert.equal(p.guardianName, "");
+  assert.equal(p.uhid, "P000001"); assert.equal(p.erased, true); assert.equal(p.consent.given, true, "proof of consent is kept");
+  assert.equal(get(`hospital_visits/${v}`).patientName, "Erased patient"); assert.equal(get(`hospital_visits/${v}`).token, 1);
+  const b = get(`hospital_bills/${bill.id}`); assert.equal(b.patientName, "Erased patient"); assert.equal(b.totals.total, 500); assert.ok(b.receiptNo);
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "again" }, OWNER)).status, 409);
+  assert.equal((await read("/patients?q=sit", FRONT)).body.patients.length, 0, "no longer searchable");
+  assert.equal((await read("/patients?q=987", FRONT)).body.patients.length, 1, "the relative sharing the number is untouched");
+  assert.equal((await post("/patients", { id: x.p1, ...PAT }, FRONT)).status, 409, "cannot be edited back");
+  assert.equal((await visit(x, { date: ist(1) })).status, 400, "cannot book an erased patient");
+  const log = admin.readAll("auditLogs").find(l => l.data.action === "patient_erased").data;
+  assert.deepEqual(Object.keys(log.details).sort(), ["bills", "id", "uhid", "visits"]);
+  assert.doesNotMatch(JSON.stringify(admin.readAll("auditLogs").map(l => l.data.details)), /patient request|Sita/);
 });

@@ -653,20 +653,23 @@ test("photography: staff read packages, team, bookings, payments and date locks 
 
 /* ================= phase 4: hospital front office ================= */
 
-test("hospital: staff read doctors, patients, visits, receipts and token counters but cannot write them; strangers see nothing", async () => {
-  const names = ["hospital_doctors", "hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens"];
+test("hospital: staff can read the doctor list only; patients, visits, receipts and tokens (hospitalData/) are closed to every browser, owner included", async () => {
+  const closed = ["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens"];
   await env.withSecurityRulesDisabled(async ctx => {
-    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", next: 1 });
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "hospital_doctors", "x1"), { name: "seed" });
+    for (const n of closed) await setDoc(doc(ctx.firestore(), "hospitalData", RID, n, "x1"), { name: "seed", next: 1 });
   });
-  for (const n of names) {
-    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
-    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
-    // Patient data must not be readable by anyone outside the hospital.
-    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
-    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
-    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { next: 99 }));
-    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
-    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "hospital_doctors", "new"), { name: "forged" }));
+  for (const n of closed) for (const who of [staff, owner, other, anon]) {
+    await assertFails(getDoc(doc(who, "hospitalData", RID, n, "x1")));
+    await assertFails(getDocs(collection(who, "hospitalData", RID, n)));
+    await assertFails(setDoc(doc(who, "hospitalData", RID, n, "new"), { name: "forged" }));
+    await assertFails(updateDoc(doc(who, "hospitalData", RID, n, "x1"), { next: 99 }));
+    await assertFails(deleteDoc(doc(who, "hospitalData", RID, n, "x1")));
   }
 });
 

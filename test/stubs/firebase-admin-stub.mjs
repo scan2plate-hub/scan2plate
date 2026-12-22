@@ -62,6 +62,10 @@ function collectionRef(prefix, filters = [], max = Infinity, group = false) {
         if (op === "==") return actual === value;
         if (op === "in") return Array.isArray(value) && value.includes(actual);
         if (op === "array-contains") return Array.isArray(actual) && actual.includes(value);
+        if (op === ">=") return actual !== undefined && actual !== null && actual >= value;
+        if (op === "<=") return actual !== undefined && actual !== null && actual <= value;
+        if (op === ">") return actual !== undefined && actual !== null && actual > value;
+        if (op === "<") return actual !== undefined && actual !== null && actual < value;
         return true;
       });
     });
