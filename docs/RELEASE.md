@@ -26,7 +26,7 @@ behaviour is unchanged.
 - [ ] Backend environment on Render: nothing new is required. Still open from the audit: set `CORS_STRICT=true` with `CORS_ORIGINS` (website origins plus the desktop/Android app origins) once those are confirmed; rotate the Twilio token if it was ever committed.
 
 ## 2. Merge order
-Merge bottom-up so each PR retargets cleanly: #36, #37, … #60. GitHub retargets the next PR onto `main` only if "delete branch on merge" is on, so check each base. Alternatively retarget the top PR of the stack to `main` and merge once: it contains everything below it (see `MERGE_GUIDE.md`). Do not squash a lower PR in a way that hides history the next one needs; use "Create a merge commit" for the stack.
+Merge bottom-up so each PR retargets cleanly: #36, #37, … #61. GitHub retargets the next PR onto `main` only if "delete branch on merge" is on, so check each base. Alternatively retarget the top PR of the stack to `main` and merge once: it contains everything below it (see `MERGE_GUIDE.md`). Do not squash a lower PR in a way that hides history the next one needs; use "Create a merge commit" for the stack.
 
 ## 3. Deploy order (this order matters)
 1. **Backend (Render).** Deploy first. It adds routes only; old clients keep working. Run the smoke script (section 5) immediately.
