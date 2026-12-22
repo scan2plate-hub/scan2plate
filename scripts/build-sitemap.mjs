@@ -15,16 +15,18 @@
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { PRODUCTS } from "./site-data.mjs";
 
 const SITE = "https://scan2plate.com";
 
 // Navigation, conversion, trust and legal. Things a visitor reaches directly.
 const PAGES = ["index", "about", "contact", "demo", "features", "pricing", "download",
   "blog", "cookie-policy", "privacy-policy", "refund-policy", "terms-of-service",
-  "security", "testimonials", "case-studies"];
+  "security", "testimonials", "case-studies", "products", "industries"];
 
 // Everything that targets a commercial keyword.
-const SOLUTIONS = ["restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering",
+const SOLUTIONS = [...PRODUCTS.map(p => `products/${p.slug}`),
+  "restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering",
   "digital-menu", "table-ordering-system", "kitchen-display-system", "restaurant-inventory",
   "restaurant-analytics", "cafe-billing-software", "cloud-kitchen-software",
   "restaurant-management-software", "petpooja-alternative",

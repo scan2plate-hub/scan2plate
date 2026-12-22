@@ -22,7 +22,7 @@
    cards writing into settings/general, which is schemaless — so
    this is additive and backward compatible.
 ========================================================= */
-import { businessTypeConfig, businessTypeLabel, normalizeBusinessType, showsSettingsGroup, supportsModule } from "./business-types.js?v=s2p-3a1f39ae1dea";
+import { businessTypeConfig, businessTypeLabel, normalizeBusinessType, showsSettingsGroup, supportsModule } from "./business-types.js?v=s2p-1408d25ce7a1";
 
 // Which settings group each existing card belongs to, keyed by a stable
 // element inside it. Cards are matched by the id of a field they contain, so

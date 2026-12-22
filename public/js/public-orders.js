@@ -5,7 +5,7 @@
    It holds a reference to the order it placed itself, and asks the
    backend for anything else. The answers carry no names or phones.
 ========================================================= */
-import { DEFAULT_BACKEND_URL } from "./common.js?v=s2p-3a1f39ae1dea";
+import { DEFAULT_BACKEND_URL } from "./common.js?v=s2p-1408d25ce7a1";
 
 const BASE = `${DEFAULT_BACKEND_URL}/api/public/orders`;
 const OWN_ORDERS_KEY = "scan2plate_my_orders";

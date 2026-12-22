@@ -4,6 +4,7 @@
  * can be verified the same way instead of by eye. Exits non-zero on failure.
  */
 import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { PRODUCTS } from "./site-data.mjs";
 
 
 const MARKETING = [
@@ -11,7 +12,8 @@ const MARKETING = [
   "restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering", "digital-menu",
   "table-ordering-system", "kitchen-display-system", "restaurant-inventory", "restaurant-analytics",
   "cafe-billing-software", "cloud-kitchen-software", "restaurant-management-software",
-  "petpooja-alternative", "cookie-policy", "privacy-policy", "refund-policy", "terms-of-service"
+  "petpooja-alternative", "cookie-policy", "privacy-policy", "refund-policy", "terms-of-service",
+  "products", "industries", ...PRODUCTS.map(p => `products/${p.slug}`)
 ];
 const OPERATIONAL = [
   "admin-login", "admin-dashboard", "super-admin-login", "super-admin-dashboard",

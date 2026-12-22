@@ -1,11 +1,11 @@
-import { db } from "./firebase.js?v=s2p-3a1f39ae1dea";
+import { db } from "./firebase.js?v=s2p-1408d25ce7a1";
 import {
   doc,
   getDoc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-3a1f39ae1dea";
-import { ownDocId, trackOrder } from "./public-orders.js?v=s2p-3a1f39ae1dea";
+import { calculateOrderTotals, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-1408d25ce7a1";
+import { ownDocId, trackOrder } from "./public-orders.js?v=s2p-1408d25ce7a1";
 
 installAppSafety({ pageName: "Track Order", stuckTimeoutMs: 15000 });
 

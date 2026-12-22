@@ -33,7 +33,7 @@
 import {
   ROOM_STATUS, normalizeRoomStatus, isSellableRoom, round2, asStayDate,
   overlappingRatePlans, dayKeyOf
-} from "./hotel-core.js?v=s2p-3a1f39ae1dea";
+} from "./hotel-core.js?v=s2p-1408d25ce7a1";
 
 export const ROOMS = "hotel_rooms";
 export const ROOM_TYPES = "hotel_room_types";

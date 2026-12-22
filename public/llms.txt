@@ -1,8 +1,12 @@
 # Scan2Plate
 
-> Restaurant billing, QR ordering and POS software for Indian restaurants.
-> Flat ₹499 per month per restaurant, every feature included, and billing
-> continues during an internet outage.
+> Business management software by SCAN2PLATE PRIVATE LIMITED, Darbhanga, India.
+> Each industry has its own application at ₹499 a month.
+> Available now: restaurants. Early access: hotels. In development: hospitals,
+> laboratories, pharmacies, schools, retail, photography studios, salons, gyms.
+> Details: https://scan2plate.com/products
+
+The rest of this file describes the restaurant application.
 
 Scan2Plate is restaurant management software built in India for Indian
 restaurants, cafes, cloud kitchens and other food businesses. It handles

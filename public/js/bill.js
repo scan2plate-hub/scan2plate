@@ -1,4 +1,4 @@
-import { db } from './firebase.js?v=s2p-3a1f39ae1dea';
+import { db } from './firebase.js?v=s2p-1408d25ce7a1';
 import {
   doc,
   getDoc
@@ -11,8 +11,8 @@ import {
   escapeHtml,
   calculateOrderTotals,
   billDisplayNumber
-} from './common.js?v=s2p-3a1f39ae1dea';
-import { ownDocId, trackOrder } from './public-orders.js?v=s2p-3a1f39ae1dea';
+} from './common.js?v=s2p-1408d25ce7a1';
+import { ownDocId, trackOrder } from './public-orders.js?v=s2p-1408d25ce7a1';
 
 const billRoot = qs('#billRoot');
 const orderId = getParam('orderId');

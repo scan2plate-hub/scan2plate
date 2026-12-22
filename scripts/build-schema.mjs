@@ -16,6 +16,7 @@
  *    two pages that state a price.
  */
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { COMPANY } from "./site-data.mjs";
 
 const SITE = "https://scan2plate.com";
 const HOME_ONLY = ["index"];
@@ -49,8 +50,14 @@ const descOf = h => decode((h.match(/<meta\s+name="description"\s+content="([^"]
 
 const organization = {
   "@context": "https://schema.org", "@type": "Organization",
-  name: "Scan2Plate", url: `${SITE}/`, logo: `${SITE}/assets/logo.webp`,
-  description: "Restaurant billing, QR ordering and POS software for Indian restaurants, priced at a flat ₹499 per month per restaurant with every feature included.",
+  "@id": `${SITE}/#organization`,
+  name: "Scan2Plate", legalName: COMPANY.name, url: `${SITE}/`, logo: `${SITE}/assets/logo.webp`,
+  description: "Business management software for Indian businesses, with a separate application for each industry at ₹499 a month.",
+  email: COMPANY.email, vatID: COMPANY.gstin,
+  address: {
+    "@type": "PostalAddress", streetAddress: "C/o Narayan Sahani, Ward No. 6, Near Durga Mandir",
+    addressLocality: "Darbhanga", addressRegion: "Bihar", postalCode: "846004", addressCountry: "IN"
+  },
   areaServed: { "@type": "Country", name: "India" },
   // Phone taken from the contact page rather than invented. A contactPoint
   // with an unreachable number is worse than none.
@@ -58,10 +65,6 @@ const organization = {
     "@type": "ContactPoint", contactType: "sales", telephone: "+91-9142579601",
     url: `${SITE}/contact`, areaServed: "IN", availableLanguage: ["en", "hi"]
   },
-  // TODO(owner): add the registered business address here as a PostalAddress
-  // (street, city, postalCode, addressRegion, addressCountry: "IN"). A real
-  // address is one of the strongest trust signals for a local software vendor
-  // and is also required before a Google Business Profile can be verified.
   // sameAs is the fix for the public GitHub repository outranking this site on
   // a brand search: it tells a search engine which profiles are the same
   // entity. Only verified profiles belong here - an unreachable URL in sameAs
