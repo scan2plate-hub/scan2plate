@@ -22,6 +22,7 @@ import { findCouponOffer, normalizeCouponCode, discountAmount, isCouponOffer } f
 // The offline billing app's backup/restore API. Kept in its own module: it
 // authenticates with device API keys rather than Firebase ID tokens, so it
 // shares none of this file's auth middleware and would only tangle with it.
+import { createPublicOrdersRouter } from "./public-orders.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -511,6 +512,13 @@ async function findRestaurantDocByBusinessId(restaurantId) {
 
   return null;
 }
+
+// Order lookups for customers who are not signed in (tracking page, table QR).
+app.use("/api/public", createPublicOrdersRouter({
+  getFirestore: () => getFirestore(),
+  isReady: () => adminReady,
+  limiter: rateLimit({ name: "public-orders", max: 60 })
+}));
 
 app.get("/", (_, res) => res.send("Scan2Plate backend is running"));
 app.get("/health", (_, res) => res.json({ ok: true, twilioEnabled, missing, inventoryBackendReady: adminReady }));

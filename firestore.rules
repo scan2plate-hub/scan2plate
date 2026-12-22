@@ -252,22 +252,24 @@ service cloud.firestore {
     /* ---------------- orders ---------------- */
 
     match /orders/{orderId} {
-      // A customer creates their own order and then watches it on the
-      // tracking page, neither of which involves signing in.
-      allow get, list: if true;
+      // A customer creates their own order, then watches it on the tracking
+      // page by reading that ONE document by its id. The id is a random
+      // 20-character Firestore id, so it works as a capability link.
+      allow get: if true;
       allow create: if true;
 
+      // LISTING is staff-only, and a staff query must include
+      // where("restaurantId", "==", <their restaurant>). It used to be public,
+      // which let anyone enumerate every restaurant's orders, customer names
+      // and phone numbers. Customers' lookups (by Order ID, by phone, "is there
+      // an open bill on this table") now go through the backend:
+      // POST /api/public/orders/lookup and
+      // POST /api/public/restaurants/:id/table-order.
+      allow list: if signedIn() && (isSuperAdmin() || isStaffOf(resource.data.restaurantId));
+
       // Updating an order is how a bill gets marked paid, items get
-      // added and totals change. Staff of THAT restaurant only. It used to be
-      // `signedIn()`, which let any account edit or delete any restaurant's
-      // orders.
-      //
-      // KNOWN REMAINING GAP (phase 1.5b): get/list above stay public because
-      // customer.js lists a restaurant's orders to detect an open table order
-      // and track.js looks orders up by id or phone, both without signing in.
-      // Closing them needs backend lookup endpoints first, otherwise
-      // customer tracking breaks.
-      allow update, delete: if signedIn() && isStaffOf(resource.data.restaurantId);
+      // added and totals change. Staff of THAT restaurant only.
+      allow update, delete: if signedIn() && (isSuperAdmin() || isStaffOf(resource.data.restaurantId));
     }
 
     /* ---------------- audit log ---------------- */

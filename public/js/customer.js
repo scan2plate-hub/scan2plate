@@ -1,4 +1,4 @@
-import { db } from './firebase.js?v=s2p-1e07f0af8a93';
+import { db } from './firebase.js?v=s2p-861881b6be6e';
 import {
   collection,
   doc,
@@ -24,6 +24,7 @@ import {
   escapeHtml,
   notifyBackend,
   getBackendBaseUrl,
+  postPublicApi,
   getRestaurantIdFromUrlOrStorage,
   normalizeCustomerPhone,
   isActiveUnpaidOrder,
@@ -38,7 +39,7 @@ import {
   readValidatedLocal,
   formatBillSerial,
   allocateFromCounter
-} from './common.js?v=s2p-1e07f0af8a93';
+} from './common.js?v=s2p-861881b6be6e';
 
 installAppSafety({ pageName: 'Customer Menu', stuckTimeoutMs: 16000 });
 
@@ -205,20 +206,16 @@ async function validateTableAvailability() {
   return true;
 }
 
-function activeTableOrdersSnapshot() {
-  // Bound to the most recent orders so this doesn't re-download a restaurant's
-  // entire order history on every menu load/checkout. Falls back to the
-  // unbounded query if the restaurantId+createdAt composite index isn't
-  // deployed yet, so this never breaks table-order detection.
-  const recent = query(
-    collection(db, 'orders'),
-    where('restaurantId', '==', restaurantId),
-    orderBy('createdAt', 'desc'),
-    limit(200)
-  );
-  return getDocs(recent).catch(() =>
-    getDocs(query(collection(db, 'orders'), where('restaurantId', '==', restaurantId)))
-  );
+// Open-order lookups go through the backend: Firestore no longer lets an
+// unauthenticated browser list a restaurant's orders. The response carries no
+// customer name/phone, only whether the submitted phone matches the one on file.
+// The result is shaped like a Firestore snapshot (id + data()) for the callers.
+async function lookupTableOrder(params = {}) {
+  const result = await postPublicApi(`/api/public/restaurants/${encodeURIComponent(restaurantId)}/table-order`, params);
+  const order = result.order;
+  if (!order) return null;
+  const { id, phoneOnFile, phoneMatches, ...data } = order;
+  return { id, phoneOnFile, phoneMatches, data: () => data };
 }
 
 async function auditLog(action, details = {}) {
@@ -239,39 +236,27 @@ async function auditLog(action, details = {}) {
 async function findActiveTableOrderForPhone(phone = '') {
   if (isVendorMode()) return { orderDoc: null, blocked: false };
   const submittedPhone = normalizeCustomerPhone(phone);
-  const snap = await activeTableOrdersSnapshot();
-  const tableOrders = snap.docs
-    .filter(d => String(d.data().tableNo || d.data().tableNumber || '').padStart(2, '0') === String(tableNo).padStart(2, '0'))
-    .filter(d => isActiveUnpaidOrder(d.data()))
-    .sort((a, b) => (b.data().updatedAt?.seconds || b.data().createdAt?.seconds || 0) - (a.data().updatedAt?.seconds || a.data().createdAt?.seconds || 0));
-
-  const active = tableOrders[0] || null;
+  const active = await lookupTableOrder({ tableNo, phone: submittedPhone });
   if (!active) return { orderDoc: null, blocked: false };
 
-  const existingPhone = normalizeCustomerPhone(active.data().customerPhone || '');
-  if (!existingPhone) {
+  if (!active.phoneOnFile) {
     await auditLog('table_blocked_open_bill_no_phone', { tableNo });
     return { orderDoc: active, blocked: true, message: 'This table has an open bill. Please contact staff to add more items.' };
   }
-  if (submittedPhone && existingPhone === submittedPhone) return { orderDoc: active, blocked: false };
-  await auditLog('table_blocked_different_phone', { tableNo, existingPhoneMasked: existingPhone ? `******${existingPhone.slice(-4)}` : '', submittedPhoneMasked: submittedPhone ? `******${submittedPhone.slice(-4)}` : '' });
+  if (submittedPhone && active.phoneMatches) return { orderDoc: active, blocked: false };
+  await auditLog('table_blocked_different_phone', { tableNo, submittedPhoneMasked: submittedPhone ? `******${submittedPhone.slice(-4)}` : '' });
   return { orderDoc: active, blocked: true, message: 'This table already has an open bill. Please choose another table or contact staff.' };
 }
 
 async function findActiveTableOrder() {
   if (isVendorMode()) return null;
-  const snap = await activeTableOrdersSnapshot();
-  return snap.docs
-    .filter(d => String(d.data().tableNo || d.data().tableNumber || '').padStart(2, '0') === String(tableNo).padStart(2, '0'))
-    .filter(d => isActiveUnpaidOrder(d.data()))
-    .sort((a, b) => (b.data().updatedAt?.seconds || b.data().createdAt?.seconds || 0) - (a.data().updatedAt?.seconds || a.data().createdAt?.seconds || 0))[0] || null;
+  return lookupTableOrder({ tableNo });
 }
 
 async function findActiveOrderByPublicId(publicOrderId = '') {
   const clean = String(publicOrderId || '').trim();
   if (!clean) return null;
-  const snap = await activeTableOrdersSnapshot();
-  return snap.docs.find(d => d.id === clean || String(d.data().orderId || '') === clean) || null;
+  return lookupTableOrder({ orderId: clean });
 }
 
 function activeOrderMenuUrl(order = {}) {
@@ -324,7 +309,14 @@ async function showActiveOrderLandingIfNeeded() {
     }
     return true;
   }
-  const active = await findActiveTableOrder();
+  let active = null;
+  try {
+    active = await findActiveTableOrder();
+  } catch (error) {
+    // Page load must not hang on the lookup. The same check runs again, and
+    // blocks, when the customer presses Place Order.
+    console.warn('open-order check skipped:', error);
+  }
   if (!active) return true;
   showActiveOrderScreen(active);
   return false;

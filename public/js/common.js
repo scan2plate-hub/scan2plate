@@ -540,6 +540,19 @@ export function getBackendBaseUrl() {
   return backendUrl;
 }
 
+// POST to a public (no-login) backend route and return its JSON. Used for the
+// order lookups customers need now that Firestore no longer lists orders.
+export async function postPublicApi(path, body = {}, timeoutMs = 20000) {
+  const response = await withTimeout(fetch(`${getBackendBaseUrl()}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }), timeoutMs, "The server took too long to respond. Please try again.");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+
 export function getBackendBase() {
   return getBackendBaseUrl();
 }

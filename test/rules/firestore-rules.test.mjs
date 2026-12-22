@@ -458,3 +458,38 @@ test("a signed-in stranger cannot read a restaurant's staff records; staff can r
   await assertFails(getDoc(doc(staff, "restaurants", RID, "users", "owner_example_com")));
   await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "users", "manager_example_com")));
 });
+
+/* ================= phase 1.5b: orders can no longer be listed publicly ================= */
+
+test("an anonymous customer can read ONE order by id but cannot list orders", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDoc(doc(anon, "orders", "ORD1")));
+  await assertFails(getDocs(collection(anon, "orders")));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("restaurantId", "==", RID))));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("customerPhone", "==", "+919876543210"))));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("orderId", "==", "ORD1"))));
+});
+
+test("a signed-in stranger cannot list another restaurant's orders", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertFails(getDocs(query(collection(other, "orders"), where("restaurantId", "==", RID))));
+  await assertFails(getDocs(collection(other, "orders")));
+});
+
+test("staff and owner can list their own restaurant's orders, scoped by restaurantId", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDocs(query(collection(owner, "orders"), where("restaurantId", "==", RID))));
+  await assertSucceeds(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID))));
+  await assertFails(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID2))));
+  await assertFails(getDocs(collection(staff, "orders")));
+});
+
+test("the offline-sync idempotency query works for staff when scoped to their restaurant", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID), where("offlineId", "in", ["a", "b"]))));
+  await assertFails(getDocs(query(collection(staff, "orders"), where("offlineId", "in", ["a", "b"]))));
+});
+
+test("a super admin can list every order", async () => {
+  await assertSucceeds(getDocs(collection(sup, "orders")));
+});

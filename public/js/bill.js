@@ -1,21 +1,18 @@
-import { db } from './firebase.js?v=s2p-1e07f0af8a93';
+import { db } from './firebase.js?v=s2p-861881b6be6e';
 import {
-  collection,
   doc,
-  getDoc,
-  getDocs,
-  query,
-  where
+  getDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   qs,
+  postPublicApi,
   getParam,
   fmtCurrency,
   nowStr,
   escapeHtml,
   calculateOrderTotals,
   billDisplayNumber
-} from './common.js?v=s2p-1e07f0af8a93';
+} from './common.js?v=s2p-861881b6be6e';
 
 const billRoot = qs('#billRoot');
 const orderId = getParam('orderId');
@@ -212,8 +209,16 @@ async function load() {
 
     // 2. Fallback: search by public orderId
     if (!orderDoc && orderId) {
-      const orderSnap = await getDocs(query(collection(db, 'orders'), where('orderId', '==', orderId)));
-      orderDoc = orderSnap.docs[0] || null;
+      // Resolved by the backend: browsers can no longer list orders.
+      try {
+        const found = await postPublicApi('/api/public/orders/lookup', { query: orderId });
+        if (found.found) {
+          const byId = await getDoc(doc(db, 'orders', found.id));
+          orderDoc = byId.exists() ? byId : null;
+        }
+      } catch (error) {
+        console.warn('order lookup failed:', error);
+      }
     }
 
     if (!orderDoc) {
