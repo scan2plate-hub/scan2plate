@@ -573,3 +573,23 @@ test("retail: staff read products, sales and returns but cannot write them; stra
     await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
   }
 });
+
+/* ================= phase 4: salon ================= */
+
+test("salon: staff read the book and sales but cannot write them; the booking lock is not client-readable by outsiders", async () => {
+  const names = ["salon_services", "salon_stylists", "salon_appointments", "salon_sales", "salon_config"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed" });
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "salon_locks", "st1_2026-10-01"), { n: 1 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { name: "forged" }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+  await assertFails(getDoc(doc(staff, "restaurants", RID, "salon_locks", "st1_2026-10-01")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "salon_locks", "st1_2026-10-01"), { n: 0 }));
+});

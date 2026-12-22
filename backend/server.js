@@ -26,6 +26,7 @@ import { createPlatformRouter } from "./platform.js";
 import { createPublicOrdersRouter } from "./public-orders.js";
 import { createPharmacyRouter } from "./pharmacy.js";
 import { createRetailRouter } from "./retail.js";
+import { createSalonRouter } from "./salon.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -60,7 +61,10 @@ app.use(express.json({
    For endpoints that must stay reachable without a login (customer order
    notifications, public checkout). Per-instance and best-effort: it stops
    casual abuse and runaway loops, it is not a substitute for auth. */
+// RATE_LIMIT_SCALE multiplies every limit; test suites that fire hundreds of requests from one address raise it.
+const RATE_SCALE = Math.max(1, Number(process.env.RATE_LIMIT_SCALE) || 1);
 function rateLimit({ windowMs = 60_000, max = 20, name = "route" } = {}) {
+  max *= RATE_SCALE;
   const hits = new Map();
   setInterval(() => {
     const cutoff = Date.now() - windowMs;
@@ -540,6 +544,14 @@ app.use("/api/retail/:businessId", createRetailRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "retail", max: 120 })
+}));
+
+// Salon / beauty parlour application.
+app.use("/api/salon/:businessId", createSalonRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "salon", max: 120 })
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).

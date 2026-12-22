@@ -20,6 +20,8 @@ await import("../backend/server.js");
 await new Promise(resolve => setTimeout(resolve, 300)); // let app.listen bind
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
+// Wait for the server to accept connections instead of guessing a delay: a slow machine used to fail whole files here.
+for (let i = 0; i < 100; i++) { try { await fetch(BASE); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } }
 const SUPER = "super-token";
 const OWNER = "owner-token";
 

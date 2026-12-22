@@ -1,11 +1,11 @@
-import { auth } from "./firebase.js?v=s2p-36d16ef14e5f";
+import { auth } from "./firebase.js?v=s2p-8cc2a45c7a45";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-36d16ef14e5f";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-36d16ef14e5f";
-import { getBackendBaseUrl } from "./common.js?v=s2p-36d16ef14e5f";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-8cc2a45c7a45";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-8cc2a45c7a45";
+import { getBackendBaseUrl } from "./common.js?v=s2p-8cc2a45c7a45";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -69,7 +69,7 @@ function openSession(business) {
 
 function openDashboard(business) {
   openSession(business);
-  window.location.assign(needsPayment(business) ? "./renew.html" : dashboardRouteFor(business.businessType));
+  window.location.assign(needsPayment(business) ? "./renew.html" : dashboardRouteFor(business.businessType, business.createdAsProduct ? business.productId : ""));
 }
 
 function manageSubscription(business) {

@@ -78,6 +78,9 @@ export const MODULES = {
   retailStock: "Stock",
   retailSales: "Retail Sales",
   retailReturns: "Returns & Credit Notes",
+  salonBooking: "Appointment Book",
+  salonCheckout: "Salon Checkout",
+  salonStylists: "Stylists & Commission",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -215,7 +218,7 @@ const TYPES = [
   {
     id: "salon",
     label: "Salon",
-    modules: [...COMMON_MODULES, "appointments", "services", "inventory", "payroll"],
+    modules: [...COMMON_MODULES, "appointments", "services", "inventory", "payroll", "salonBooking", "salonCheckout", "salonStylists"],
     settings: [...COMMON_SETTINGS, "salon", "inventory"]
   },
   {

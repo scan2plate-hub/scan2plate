@@ -17,7 +17,9 @@ const ROUTES = {
   tea_stall: "./cafe-token-panel.html"
 };
 
-export function dashboardRouteFor(businessType) {
+export function dashboardRouteFor(businessType, productId = "") {
+  // Older salon records keep their existing dashboard; only the Salon application opens salon.html.
+  if (String(businessType || "").toLowerCase() === "salon" && productId === "salon") return "./salon.html";
   const type = String(businessType || "restaurant").trim().toLowerCase().replace(/\s+/g, "_");
   return ROUTES[type] || ROUTES.restaurant;
 }

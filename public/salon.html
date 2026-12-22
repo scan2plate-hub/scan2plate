@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salon · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">Salon</strong><span id="phRole" class="ph-role"></span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="book" class="on">Appointments</button>
+      <button data-tab="checkout">Checkout</button>
+      <button data-tab="services" data-need="manage">Services</button>
+      <button data-tab="stylists" data-need="manage">Stylists &amp; hours</button>
+      <button data-tab="sales">Sales</button>
+    </nav>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+
+  <main>
+    <section data-panel="book">
+      <div class="ph-card">
+        <div class="ph-head"><h2>Appointment book</h2><div class="ph-inline"><input id="bDate" type="date" aria-label="Day" /><button class="ph-btn" id="bNew" type="button">+ New appointment</button></div></div>
+        <div id="bList"></div>
+      </div>
+      <form id="bForm" class="ph-card" hidden>
+        <h2 id="bFormTitle">New appointment</h2>
+        <input type="hidden" id="bId" />
+        <div class="ph-grid three">
+          <div><label for="bName">Customer name *</label><input id="bName" maxlength="100" /></div>
+          <div><label for="bPhone">Phone *</label><input id="bPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="bStylist">Stylist *</label><select id="bStylist"></select></div>
+          <div><label for="bWhen">Date *</label><input id="bWhen" type="date" /></div>
+          <div><label for="bStart">Start time *</label><select id="bStart"></select></div>
+        </div>
+        <label>Services *</label><div id="bServices" class="ph-checks"></div>
+        <p id="bSummary" class="ph-muted"></p>
+        <label for="bNotes">Notes</label><input id="bNotes" maxlength="300" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save appointment</button><button class="ph-btn ghost" type="button" id="bCancel">Close</button></div>
+      </form>
+    </section>
+
+    <section data-panel="checkout" hidden>
+      <div class="ph-card">
+        <h2 id="cTitle">Checkout</h2>
+        <p class="ph-muted" id="cFrom">Walk-in bill. Choose a service and the stylist who did it, or press Bill on an appointment.</p>
+        <div id="cLines"></div>
+        <div class="ph-actions"><button class="ph-btn ghost" type="button" id="cAdd">+ Add service</button></div>
+        <div class="ph-row"><label for="cDisc">Bill discount %</label><input id="cDisc" type="number" min="0" max="100" step="0.5" value="0" /></div>
+        <div id="cTotals" class="ph-totals"></div>
+        <div class="ph-row"><label for="cPay">Payment</label><select id="cPay"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="credit">Credit (pay later)</option></select></div>
+        <div class="ph-row"><label for="cName">Customer</label><input id="cName" maxlength="100" placeholder="Name (optional)" /></div>
+        <div class="ph-row"><label for="cPhone">Phone</label><input id="cPhone" inputmode="numeric" maxlength="10" placeholder="10 digits (optional)" /></div>
+        <div class="ph-actions"><button id="cGo" class="ph-btn" type="button" disabled>Complete sale</button><button id="cReset" class="ph-btn ghost" type="button">Clear</button></div>
+      </div>
+    </section>
+
+    <section data-panel="services" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Services</h2><button id="sNew" class="ph-btn" type="button">+ Add service</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Service</th><th>Duration</th><th>Price</th><th>GST</th><th></th></tr></thead><tbody id="sRows"></tbody></table></div></div>
+      <form id="sForm" class="ph-card" hidden>
+        <h2 id="sFormTitle">Add service</h2><input type="hidden" id="sId" />
+        <div class="ph-grid three">
+          <div><label for="sName">Name *</label><input id="sName" maxlength="100" /></div>
+          <div><label for="sCat">Category</label><input id="sCat" maxlength="60" placeholder="Hair, Skin, Nails…" /></div>
+          <div><label for="sDur">Duration (minutes) *</label><input id="sDur" type="number" min="5" step="5" value="30" /></div>
+          <div><label for="sPrice">Price ₹ (incl. GST) *</label><input id="sPrice" type="number" min="1" step="0.01" /></div>
+          <div><label for="sGst">GST %</label><select id="sGst"><option>0</option><option>5</option><option>12</option><option selected>18</option><option>28</option></select></div>
+          <div><label for="sActive">Offered</label><select id="sActive"><option value="1">Yes</option><option value="0">Switched off</option></select></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save service</button><button class="ph-btn ghost" type="button" id="sCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="stylists" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Stylists</h2><button id="tNew" class="ph-btn" type="button">+ Add stylist</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Name</th><th>Phone</th><th>Commission</th><th>Status</th><th></th></tr></thead><tbody id="tRows"></tbody></table></div></div>
+      <form id="tForm" class="ph-card" hidden>
+        <h2 id="tFormTitle">Add stylist</h2><input type="hidden" id="tId" />
+        <div class="ph-grid three">
+          <div><label for="tName">Name *</label><input id="tName" maxlength="80" /></div>
+          <div><label for="tPhone">Phone</label><input id="tPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="tComm">Commission % of the pre-GST service value</label><input id="tComm" type="number" min="0" max="100" step="0.5" value="0" /></div>
+          <div><label for="tActive">Status</label><select id="tActive"><option value="1">Working</option><option value="0">Not available</option></select></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save stylist</button><button class="ph-btn ghost" type="button" id="tCancel">Cancel</button></div>
+      </form>
+      <form id="hForm" class="ph-card"><h2>Opening hours</h2>
+        <div class="ph-grid three"><div><label for="hOpen">Opens</label><input id="hOpen" type="time" /></div><div><label for="hClose">Closes</label><input id="hClose" type="time" /></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save hours</button></div></form>
+    </section>
+
+    <section data-panel="sales" hidden>
+      <div class="ph-card"><h2>Today</h2><div id="phToday" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Commission today</h2><div id="phComm"></div></div>
+      <div class="ph-card"><h2>Recent bills</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Payment</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="phSaleRows"></tbody></table></div></div>
+    </section>
+  </main>
+
+  <div id="phInvoice" class="ph-invoice" hidden></div>
+  <script type="module" src="./js/salon.js?v=s2p-8cc2a45c7a45"></script>
+</body>
+</html>

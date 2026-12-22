@@ -104,6 +104,7 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
           name: b.restaurantName || b.name || id,
           businessType: normalizeBusinessType(b.businessType),
           productId: b.productId || productForBusinessType(b.businessType),
+          createdAsProduct: Boolean(b.productId),            // false for businesses that existed before the platform
           role: access.role,
           status: b.status || "active",
           subscriptionStatus: b.subscriptionStatus || "",

@@ -15,7 +15,7 @@
    of the product uses (section 51). It fails open, so a slow or
    missing billing lookup can never stop a hotel adding a room.
 ========================================================= */
-import { db, auth } from "./firebase.js?v=s2p-36d16ef14e5f";
+import { db, auth } from "./firebase.js?v=s2p-8cc2a45c7a45";
 import {
   collection, doc, getDoc, getDocs, onSnapshot, query, where,
   runTransaction, writeBatch, serverTimestamp
@@ -23,15 +23,15 @@ import {
 import {
   installAppSafety, registerCleanup, readValidatedLocal,
   resolveActiveRestaurantId, devError
-} from "./common.js?v=s2p-36d16ef14e5f";
-import { isSellableRoom, normalizeRoomStatus, RESERVATION_STATUS, normalizeReservationStatus } from "./hotel-core.js?v=s2p-36d16ef14e5f";
-import { createHotelStore } from "./hotel-store.js?v=s2p-36d16ef14e5f";
-import { loadPlanLimits, checkLimitFor } from "./plan-limits.js?v=s2p-36d16ef14e5f";
+} from "./common.js?v=s2p-8cc2a45c7a45";
+import { isSellableRoom, normalizeRoomStatus, RESERVATION_STATUS, normalizeReservationStatus } from "./hotel-core.js?v=s2p-8cc2a45c7a45";
+import { createHotelStore } from "./hotel-store.js?v=s2p-8cc2a45c7a45";
+import { loadPlanLimits, checkLimitFor } from "./plan-limits.js?v=s2p-8cc2a45c7a45";
 import {
   createSetupService, SetupError, expandRoomNumbers, splitExistingRooms,
   setupReadiness, ratePlanWarnings, describeRatePlan, defaultPriorityFor,
   RATE_PLAN_KINDS, STARTER_ROOM_TYPES
-} from "./hotel-setup.js?v=s2p-36d16ef14e5f";
+} from "./hotel-setup.js?v=s2p-8cc2a45c7a45";
 
 installAppSafety({ pageName: "Property Setup", stuckTimeoutMs: 16000 });
 

@@ -14,8 +14,9 @@ register("./stubs/backend-loader.mjs", pathToFileURL(`${import.meta.dirname}/`))
 
 const admin = await import("./stubs/firebase-admin-stub.mjs");
 await import("../backend/server.js");
-await new Promise(resolve => setTimeout(resolve, 300));
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
+// Wait for the server to accept connections instead of guessing a delay: a slow machine used to fail whole files here.
+for (let i = 0; i < 100; i++) { try { await fetch(BASE); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } }
 
 const post = (path, body) => fetch(`${BASE}${path}`, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
