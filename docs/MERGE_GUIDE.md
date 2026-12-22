@@ -9,7 +9,7 @@ Do the staging checks. If a step fails, stop, and use the rollback table in
 
 ## 0. Two other PRs were closed
 
-#35 "Company website and safer order handling" (from `clipnestmedia-max`) and #7 "Feat/event food prebooking" overlapped this stack (`firestore.rules`, `backend/server.js`, `public/index.html`) and would have conflicted with it. Both were **closed without merging**; their branches were not deleted, and either can be reopened from its page.
+#35 "Company website and safer order handling" and #7 "Feat/event food prebooking" overlapped this stack (`firestore.rules`, `backend/server.js`, `public/index.html`) and would have conflicted with it. Both were **closed without merging**; their branches were not deleted, and either can be reopened from its page.
 
 - [ ] Confirm nothing in #35 or #7 is still wanted. If something is, ask for it as a new, separate PR **after** this stack is merged, not before.
 - [ ] Do not reopen or merge #35 or #7 while the stack is in progress.
