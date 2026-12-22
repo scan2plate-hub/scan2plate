@@ -18,7 +18,7 @@
   <meta name="twitter:title" content="Contact Scan2Plate – Talk to Us About Your Restaurant" />
   <meta name="twitter:description" content="Questions about billing, QR ordering, pricing or moving from another system? Talk to the Scan2Plate team, or book a free demo and see it on your own menu." />
   <meta name="twitter:image" content="https://scan2plate.com/assets/scan2plate-hero.jpg" />
-  <link rel="stylesheet" href="/css/style.css?v=s2p-4b00a4bc9340" />
+  <link rel="stylesheet" href="/css/style.css?v=s2p-818645b1c376" />
   <link rel="stylesheet" href="/css/seo.css" />
   <script type="application/ld+json">
 {
@@ -105,14 +105,33 @@
   <header class="topbar">
     <div class="container nav">
       <a class="seo-logo" href="/"><img src="/assets/logo.PNG" alt="Scan2Plate logo" /><span><strong>Scan2Plate</strong><small>Restaurant software</small></span></a>
+      <!-- s2p:nav:start -->
       <nav class="seo-nav" aria-label="Primary navigation">
         <a href="/">Home</a>
-        <a href="/features">Features</a>
+        <a href="/products">Products</a>
+        <a href="/industries">Industries</a>
         <a href="/pricing">Pricing</a>
-        <a href="/about">About</a>
+        <a href="/features">Features</a>
+        <a href="/about">About Us</a>
         <a href="/contact">Contact</a>
-        <a class="btn btn-primary" href="/demo">Demo</a>
+        <a href="/my-businesses.html">Login</a>
+        <a class="btn btn-primary" href="/my-businesses.html">Get Started</a>
       </nav>
+      <details class="seo-menu">
+        <summary aria-label="Open menu">Menu</summary>
+        <div class="seo-menu-list">
+          <a href="/">Home</a>
+          <a href="/products">Products</a>
+          <a href="/industries">Industries</a>
+          <a href="/pricing">Pricing</a>
+          <a href="/features">Features</a>
+          <a href="/about">About Us</a>
+          <a href="/contact">Contact</a>
+          <a href="/my-businesses.html">Login</a>
+          <a class="btn btn-primary" href="/my-businesses.html">Get Started</a>
+        </div>
+      </details>
+      <!-- s2p:nav:end -->
     </div>
   </header>
   <main>
@@ -161,7 +180,21 @@
         </div></div>
       </div>
     </section>
-    <section class="seo-section">
+    <!-- s2p:company-details:start -->
+  <section class="seo-section"><div class="container seo-content">
+    <h2>Company details</h2>
+    <table class="seo-table"><tbody>
+      <tr><th scope="row">Legal name</th><td>SCAN2PLATE PRIVATE LIMITED</td></tr>
+      <tr><th scope="row">GSTIN</th><td>10ABVCS4198Q1ZC</td></tr>
+      <tr><th scope="row">PAN</th><td>ABVCS4198Q</td></tr>
+      <tr><th scope="row">CIN</th><td>U62091BR2026PTC088933</td></tr>
+      <tr><th scope="row">TAN</th><td>PTNS23233A</td></tr>
+      <tr><th scope="row">Registered address</th><td>C/o Narayan Sahani, Ward No. 6, Near Durga Mandir, Darbhanga, Bihar – 846004, India</td></tr>
+      <tr><th scope="row">Email</th><td><a href="mailto:info@scan2plate.com">info@scan2plate.com</a></td></tr>
+    </tbody></table>
+  </div></section>
+  <!-- s2p:company-details:end -->
+  <section class="seo-section">
     <div class="container seo-content">
       <h2>Support and demo enquiry</h2>
       <form class="seo-form" data-seo-form novalidate>
@@ -187,9 +220,17 @@
       <nav aria-label="Footer navigation"><a href="/features">Features</a><a href="/pricing">Pricing</a><a href="/demo">Demo</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy-policy">Privacy Policy</a><a href="/terms-of-service">Terms of Service</a><a href="/refund-policy">Refund Policy</a><a href="/cookie-policy">Cookie Policy</a><a href="/restaurant-billing-software">Restaurant Billing Software</a><a href="/restaurant-management-software">Restaurant Management Software</a><a href="/restaurant-pos">Restaurant POS</a><a href="/restaurant-qr-ordering">Restaurant QR Ordering</a><a href="/digital-menu">Digital Menu</a><a href="/table-ordering-system">Table Ordering System</a><a href="/kitchen-display-system">Kitchen Display System</a><a href="/restaurant-inventory">Restaurant Inventory</a><a href="/restaurant-analytics">Restaurant Analytics</a><a href="/cloud-kitchen-software">Cloud Kitchen Software</a><a href="/cafe-billing-software">Cafe Billing Software</a><a href="/petpooja-alternative">Petpooja Alternative</a><a href="/blog">Blog</a></nav>
       <div>
         <p><strong>Contact</strong><br>+91 9142579601<br>support@scan2plate.com</p>
-        <a class="btn btn-outline" href="/admin-login.html?v=s2p-4b00a4bc9340">Admin Login</a>
+        <a class="btn btn-outline" href="/admin-login.html?v=s2p-818645b1c376">Admin Login</a>
       </div>
     </div>
+    <!-- s2p:company:start -->
+    <div class="container seo-company">
+      <p><strong>SCAN2PLATE PRIVATE LIMITED</strong> &middot; Scan, Order & Relax</p>
+      <p>GSTIN 10ABVCS4198Q1ZC &middot; PAN ABVCS4198Q &middot; CIN U62091BR2026PTC088933 &middot; TAN PTNS23233A</p>
+      <p>Registered address: C/o Narayan Sahani, Ward No. 6, Near Durga Mandir, Darbhanga, Bihar – 846004, India</p>
+      <p><a href="mailto:info@scan2plate.com">info@scan2plate.com</a> &middot; <a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
+    </div>
+    <!-- s2p:company:end -->
   </footer>
   <script>
     document.querySelectorAll("[data-seo-form]").forEach(form => {
@@ -210,6 +251,16 @@
         form.reset();
       });
     });
+  </script>
+  <!-- s2p:interest -->
+  <script>
+    (function () {
+      var id = new URLSearchParams(location.search).get("interest");
+      var form = document.querySelector("[data-seo-form]");
+      if (!id || !form || !/^[a-z]+$/.test(id)) return;
+      var box = form.querySelector('textarea[name="message"]');
+      if (box && !box.value) box.value = "I am interested in the " + id + " application. Please tell me when it is available.";
+    })();
   </script>
 </body>
 </html>

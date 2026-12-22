@@ -16,6 +16,7 @@
  *    two pages that state a price.
  */
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+const company = JSON.parse(readFileSync(new URL("../content/company.json", import.meta.url), "utf8"));
 
 const SITE = "https://scan2plate.com";
 const HOME_ONLY = ["index"];
@@ -49,7 +50,9 @@ const descOf = h => decode((h.match(/<meta\s+name="description"\s+content="([^"]
 
 const organization = {
   "@context": "https://schema.org", "@type": "Organization",
-  name: "Scan2Plate", url: `${SITE}/`, logo: `${SITE}/assets/logo.webp`,
+  name: "Scan2Plate", legalName: company.legalName, taxID: company.gstin, url: `${SITE}/`,
+  address: { "@type": "PostalAddress", streetAddress: "C/o Narayan Sahani, Ward No. 6, Near Durga Mandir", addressLocality: "Darbhanga", addressRegion: "Bihar", postalCode: "846004", addressCountry: "IN" },
+  email: company.email, logo: `${SITE}/assets/logo.webp`,
   description: "Restaurant billing, QR ordering and POS software for Indian restaurants, priced at a flat ₹499 per month per restaurant with every feature included.",
   areaServed: { "@type": "Country", name: "India" },
   // Phone taken from the contact page rather than invented. A contactPoint

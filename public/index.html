@@ -23,7 +23,7 @@
   <meta name="twitter:description" content="Run billing, QR ordering and KOT from one screen. Flat ₹499 a month per restaurant, every feature included, and it keeps billing when the internet drops." />
   <meta name="twitter:image" content="https://scan2plate.com/assets/scan2plate-hero.jpg" />
   <link rel="preload" as="image" href="/assets/scan2plate-hero.webp" type="image/webp" fetchpriority="high" />
-  <link rel="stylesheet" href="./css/style.css?v=s2p-4b00a4bc9340" />
+  <link rel="stylesheet" href="./css/style.css?v=s2p-818645b1c376" />
   <link rel="stylesheet" href="./css/seo.css" />
   <style>
     :root{
@@ -985,14 +985,25 @@
       .browser-steps{grid-template-columns:repeat(3,1fr);padding:12px}.browser-step{font-size:9px}.table-confirm{right:16px;bottom:16px}.step-card::after{display:none}
     }
   </style>
-  <link rel="stylesheet" href="./css/landing-redesign.css?v=s2p-4b00a4bc9340" />
+  <link rel="stylesheet" href="./css/landing-redesign.css?v=s2p-818645b1c376" />
   <link rel="stylesheet" href="./css/downloads.css" />
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "Organization",
   "name": "Scan2Plate",
+  "legalName": "SCAN2PLATE PRIVATE LIMITED",
+  "taxID": "10ABVCS4198Q1ZC",
   "url": "https://scan2plate.com/",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "C/o Narayan Sahani, Ward No. 6, Near Durga Mandir",
+    "addressLocality": "Darbhanga",
+    "addressRegion": "Bihar",
+    "postalCode": "846004",
+    "addressCountry": "IN"
+  },
+  "email": "info@scan2plate.com",
   "logo": "https://scan2plate.com/assets/logo.webp",
   "description": "Restaurant billing, QR ordering and POS software for Indian restaurants, priced at a flat ₹499 per month per restaurant with every feature included.",
   "areaServed": {
@@ -1132,8 +1143,8 @@
       <label class="nav-toggle-label" for="navToggle"><span></span></label>
 
       <nav class="landing-nav-links" aria-label="Main navigation">
-        <a href="#product">Product</a>
-        <a href="#solutions">Solutions</a>
+        <a href="/products">Products</a>
+        <a href="/industries">Industries</a>
         <a href="#features">Features</a>
         <a href="#preorder">Pre-Order</a>
         <a href="#pricing">Pricing</a>
@@ -1144,8 +1155,8 @@
       </nav>
 
       <div class="nav-actions">
-        <a href="./admin-login.html?v=s2p-4b00a4bc9340" class="btn btn-outline">Admin Login</a>
-        <a href="/contact" class="btn btn-primary">Book a Demo</a>
+        <a href="/my-businesses.html" class="btn btn-outline">Login</a>
+        <a href="/my-businesses.html" class="btn btn-primary">Get Started</a>
       </div>
     </div>
   </header>
@@ -1163,7 +1174,7 @@
             <button type="button" class="btn btn-primary" data-open-checkout>Start for ₹499/month</button>
             <a href="/contact" class="btn btn-outline">Book Free Demo</a>
             <a href="/download" class="btn btn-outline" data-open-download-modal>Download App</a>
-            <a href="./admin-login.html?v=s2p-4b00a4bc9340" class="text-link">Restaurant Admin</a>
+            <a href="./admin-login.html?v=s2p-818645b1c376" class="text-link">Restaurant Admin</a>
           </div>
           <p class="hero-reassurance">Everything included • No feature-based plans</p>
           <div class="hero-proof" aria-label="Scan2Plate core capabilities">
@@ -1570,7 +1581,7 @@
         <p>Manage ordering, billing, kitchen operations and pre-orders from one connected platform.</p>
         <div class="hero-cta" style="justify-content:center">
           <a href="/contact" class="btn btn-primary">Book a Free Demo</a>
-          <a href="./admin-login.html?v=s2p-4b00a4bc9340" class="btn btn-outline">Admin Login</a>
+          <a href="/my-businesses.html" class="btn btn-outline">Login</a>
         </div>
       </div>
     </section>
@@ -1592,6 +1603,14 @@
           <span>Sales and support: +91 9142579601</span>
         </div>
       </div>
+      <!-- s2p:company:start -->
+    <div class="container seo-company">
+      <p><strong>SCAN2PLATE PRIVATE LIMITED</strong> &middot; Scan, Order & Relax</p>
+      <p>GSTIN 10ABVCS4198Q1ZC &middot; PAN ABVCS4198Q &middot; CIN U62091BR2026PTC088933 &middot; TAN PTNS23233A</p>
+      <p>Registered address: C/o Narayan Sahani, Ward No. 6, Near Durga Mandir, Darbhanga, Bihar – 846004, India</p>
+      <p><a href="mailto:info@scan2plate.com">info@scan2plate.com</a> &middot; <a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
+    </div>
+    <!-- s2p:company:end -->
     </footer>
   </main>
 
@@ -1734,7 +1753,7 @@
   </main>
 
   <script type="module">
-  import { db } from "./js/firebase.js?v=s2p-4b00a4bc9340";
+  import { db } from "./js/firebase.js?v=s2p-818645b1c376";
 
 import {
   collection,
@@ -2721,7 +2740,7 @@ import {
 <!-- Renders the pricing section from the live subscriptionPlans catalogue.
      The static card above stays as the fallback: if this cannot load, a
      visitor still sees pricing rather than an empty section. -->
-<script type="module" src="/js/landing-pricing.js?v=s2p-4b00a4bc9340"></script>
+<script type="module" src="/js/landing-pricing.js?v=s2p-818645b1c376"></script>
 <script src="/js/checkout.js" defer></script>
 <script src="/js/downloads-config.js"></script>
 <script src="/js/download-modal.js"></script>

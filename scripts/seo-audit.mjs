@@ -11,6 +11,7 @@ const MARKETING = [
   "restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering", "digital-menu",
   "table-ordering-system", "kitchen-display-system", "restaurant-inventory", "restaurant-analytics",
   "cafe-billing-software", "cloud-kitchen-software", "restaurant-management-software",
+  "products", "industries", "products/restaurant", "products/hotel",
   "petpooja-alternative", "cookie-policy", "privacy-policy", "refund-policy", "terms-of-service"
 ];
 const OPERATIONAL = [
