@@ -75,14 +75,14 @@ export const COPY = {
     ]
   },
   hospital: {
-    short: "OPD and IPD, appointments, patient records, prescriptions, wards and billing for clinics and hospitals.",
+    short: "Front office for clinics and hospitals: patient registration, doctors, daily OPD token queue and consultation fee receipts.",
     audience: "Clinics, nursing homes and hospitals",
-    features: ["Patient registration and history", "OPD and IPD management", "Doctor management and appointment scheduling", "Electronic medical records and prescriptions", "Ward and bed management", "Nursing dashboard", "Billing, payments and discharge summaries", "Role-based access with strict privacy controls for patient data"]
+    features: ["Patient registration with a unique patient number", "Doctor list with consultation fees and daily token limits", "OPD token queue per doctor and day", "Consultation fee receipts with GST where applicable", "Concessions and voids by managers only, with a reason", "Patient details visible only through role-limited, logged access", "Consent recorded at registration; export and erase on request", "Front office only: no medical records, prescriptions, wards or inpatient care"]
   },
   laboratory: {
-    short: "Test catalogue, sample tracking, result entry, reports and billing for diagnostic labs.",
+    short: "Front office for diagnostic labs: patient registration, test catalogue, sample numbers, order status tracking and billing.",
     audience: "Pathology and diagnostic laboratories and collection centres",
-    features: ["Patient and referring-doctor records", "Test catalogue with parameters and reference ranges", "Sample collection, barcode labels and tracking", "Result entry with automatic calculations and range flags", "Pathologist approval and digital report sharing", "Billing and daily collection reports", "Multi-lab management", "Analyzer integration where a specific model is supported"]
+    features: ["Patient registration with a unique lab number", "Test catalogue with prices, sample type and turnaround time", "Orders with a daily running sample number", "Status tracking from sample collected to report delivered", "Billing with part payments, dues and GST where applicable", "Home-collection address and referring doctor on the order", "Patient details visible only through role-limited, logged access", "Front office only: no result entry, reports or analyzer integration"]
   },
   pharmacy: {
     short: "Medicine catalogue, batches and expiry, purchases, barcode billing and stock alerts for pharmacies.",
