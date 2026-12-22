@@ -11,8 +11,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-95271302feb9";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-95271302feb9";
+import { GST_RATES } from "./billing-core.js?v=s2p-fd04c9293b4b";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-fd04c9293b4b";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };

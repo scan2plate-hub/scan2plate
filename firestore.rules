@@ -196,6 +196,10 @@ service cloud.firestore {
       match /hospital_bills/{docId}    { allow read: if isStaffOf(rid); }
       match /hospital_tokens/{docId}   { allow read: if isStaffOf(rid); }
 
+      // Bridge: connected computers and print jobs. Staff read; the backend writes.
+      match /bridge_devices/{docId}    { allow read: if isStaffOf(rid); }
+      match /bridge_jobs/{docId}       { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }
@@ -432,6 +436,11 @@ service cloud.firestore {
     // through the Firebase console or the backend Admin SDK only.
     // Platform settings (company details, staging switches) are read and written
     // only by the backend; the website reads company details through the API.
+    // Bridge pairing codes and device secrets (hashes). Backend only.
+    match /bridgePairings/{docId}      { allow read, write: if false; }
+    match /bridgeSecrets/{docId}       { allow read, write: if false; }
+    match /bridgeDevicesIndex/{docId}  { allow read, write: if false; }
+
     match /platformSettings/{document=**} {
       allow read, write: if false;
     }

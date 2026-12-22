@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Devices &amp; printers · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">Devices &amp; printers</strong><span id="phRole" class="ph-role"></span></div>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+  <main>
+    <div class="ph-card">
+      <h2>SCAN2PLATE Bridge <span class="ph-pill" style="background:#92400e">Early version</span></h2>
+      <p>The Bridge is a small program that runs on the shop computer and sends receipts to a printer on the same network. <strong>It has been tested against a simulated printer only.</strong> Use the test slip below to confirm your own printer before relying on it, and keep printing from the browser as a fallback.</p>
+      <div id="pairBox" hidden></div>
+      <button class="ph-btn" id="pairBtn" type="button">Connect a computer</button>
+    </div>
+    <div class="ph-card">
+      <h2>Connected computers</h2>
+      <table class="ph-table"><thead><tr><th>Computer</th><th>Status</th><th>Printers</th><th></th></tr></thead><tbody id="devRows"></tbody></table>
+      <p id="devEmpty" class="ph-muted" hidden>No computer is connected yet.</p>
+    </div>
+    <div class="ph-card">
+      <h2>Recent print jobs</h2>
+      <table class="ph-table"><thead><tr><th>When</th><th>Type</th><th>Printer</th><th>Result</th></tr></thead><tbody id="jobRows"></tbody></table>
+      <p id="jobEmpty" class="ph-muted" hidden>No print jobs yet.</p>
+    </div>
+  </main>
+  <script type="module" src="./js/devices.js?v=s2p-fd04c9293b4b"></script>
+</body>
+</html>

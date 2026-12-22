@@ -15,9 +15,9 @@
    owner quietly exceeding what they bought; it is not what stops a
    determined attacker, which is Firestore rules and the backend.
 ========================================================= */
-import { db } from "./firebase.js?v=s2p-95271302feb9";
+import { db } from "./firebase.js?v=s2p-fd04c9293b4b";
 import { collection, getDoc, getDocs, doc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { planLimit, planAllowsFeature, isEntitled, UNLIMITED } from "./subscription-core.js?v=s2p-95271302feb9";
+import { planLimit, planAllowsFeature, isEntitled, UNLIMITED } from "./subscription-core.js?v=s2p-fd04c9293b4b";
 
 let cached = { businessId: "", plan: null, subscription: null, loaded: false };
 

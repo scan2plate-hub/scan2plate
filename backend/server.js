@@ -32,6 +32,7 @@ import { createSchoolRouter } from "./school.js";
 import { createPhotographyRouter } from "./photography.js";
 import { createHospitalRouter } from "./hospital.js";
 import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
+import { createBridgeRouters } from "./bridge.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -599,6 +600,18 @@ app.use("/api/superadmin", rateLimit({ name: "superadmin", max: 120 }), verifySu
   getFirestore: () => getFirestore(),
   FieldValue
 }));
+
+// SCAN2PLATE Bridge: connects a shop computer (and its printer) to the platform.
+const bridgeRouters = createBridgeRouters({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "bridge", max: 60 }),
+  pairLimiter: rateLimit({ name: "bridge-pair", max: 10 }),
+  agentLimiter: rateLimit({ name: "bridge-agent", max: 240 })
+});
+app.use("/api/bridge/agent", bridgeRouters.agent);
+app.use("/api/bridge/:businessId", bridgeRouters.staff);
 
 // Order lookups for customers who are not signed in (tracking page, table QR).
 app.use("/api/public", createPublicOrdersRouter({

@@ -685,3 +685,27 @@ test("platformSettings: company details and staging switches are readable and wr
     }
   }
 });
+
+/* ================= phase 6: bridge ================= */
+
+test("bridge: staff read devices and jobs but cannot write them; strangers see nothing", async () => {
+  const names = ["bridge_devices", "bridge_jobs"];
+  await env.withSecurityRulesDisabled(async ctx => { for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed" }); });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { name: "x" }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+test("bridge: pairing codes and device secrets are closed to every browser, owners included", async () => {
+  const paths = [["bridgePairings", "h1"], ["bridgeSecrets", "d1"], ["bridgeDevicesIndex", "d1"]];
+  await env.withSecurityRulesDisabled(async ctx => { for (const p of paths) await setDoc(doc(ctx.firestore(), ...p), { tokenHash: "x" }); });
+  for (const who of [anon, other, staff, owner]) for (const p of paths) {
+    await assertFails(getDoc(doc(who, ...p)));
+    await assertFails(setDoc(doc(who, ...p), { tokenHash: "forged" }));
+  }
+});

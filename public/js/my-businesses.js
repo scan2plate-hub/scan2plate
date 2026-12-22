@@ -1,11 +1,11 @@
-import { auth } from "./firebase.js?v=s2p-95271302feb9";
+import { auth } from "./firebase.js?v=s2p-fd04c9293b4b";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-95271302feb9";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-95271302feb9";
-import { getBackendBaseUrl } from "./common.js?v=s2p-95271302feb9";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-fd04c9293b4b";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-fd04c9293b4b";
+import { getBackendBaseUrl } from "./common.js?v=s2p-fd04c9293b4b";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -104,6 +104,7 @@ function renderBusinesses() {
       <div class="mb-actions">
         <button class="mb-btn" type="button" data-open>Open Dashboard</button>
         ${canManage ? `<button class="mb-btn ghost" type="button" data-subscribe>Manage Subscription</button>` : ""}
+        ${canManage && !needsPayment(b) ? `<button class="mb-btn ghost" type="button" data-devices>Devices &amp; printers</button>` : ""}
       </div></article>`;
   }).join("");
 }
@@ -140,6 +141,7 @@ $("businessGrid").addEventListener("click", event => {
   if (!business) return;
   if (event.target.closest("[data-open]")) openDashboard(business);
   if (event.target.closest("[data-subscribe]")) manageSubscription(business);
+  if (event.target.closest("[data-devices]")) { openSession(business); window.location.assign("./devices.html"); }
 });
 
 $("addForm").addEventListener("submit", async event => {

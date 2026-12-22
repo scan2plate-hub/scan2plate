@@ -16,7 +16,8 @@
     "stamp:cache": "node scripts/stamp-cache.mjs",
     "build:products": "node scripts/build-products.mjs",
     "build:chrome": "node scripts/apply-site-chrome.mjs",
-    "sync:company": "node scripts/sync-company.mjs"
+    "sync:company": "node scripts/sync-company.mjs",
+    "bridge": "node bridge/agent.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
