@@ -28,7 +28,7 @@
 ========================================================= */
 import {
   ROOM_STATUS, canChangeRoomStatus, normalizeRoomStatus, normalizeHotelRole, asStayDate
-} from "./hotel-core.js?v=s2p-cf52c4273720";
+} from "./hotel-core.js?v=s2p-95271302feb9";
 
 export const HOUSEKEEPING = "hotel_housekeeping";
 export const MAINTENANCE = "hotel_maintenance";

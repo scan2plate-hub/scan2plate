@@ -31,6 +31,7 @@ import { createGymRouter } from "./gym.js";
 import { createSchoolRouter } from "./school.js";
 import { createPhotographyRouter } from "./photography.js";
 import { createHospitalRouter } from "./hospital.js";
+import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -588,6 +589,15 @@ app.use("/api/hospital/:businessId", createHospitalRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "hospital", max: 120 })
+}));
+
+// Company details: public read (website footer, About, Contact); edited only through /api/superadmin.
+app.get("/api/platform/company", rateLimit({ name: "company", max: 120 }), companyPublicHandler({ getFirestore: () => getFirestore() }));
+
+// Super Admin console API. verifySuperAdmin decides, server-side, on every request.
+app.use("/api/superadmin", rateLimit({ name: "superadmin", max: 120 }), verifySuperAdmin, createSuperAdminRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).

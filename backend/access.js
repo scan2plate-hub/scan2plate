@@ -49,3 +49,9 @@ export async function isSuperAdminUser(db, uid) {
   const direct = await db.collection("users").doc(uid).get();
   return direct.exists && lower(direct.data()?.role) === "super_admin" && !["disabled", "suspended", "inactive"].includes(lower(direct.data()?.status || "active"));
 }
+
+/** Has a super admin switched this product on for staging, ahead of its public launch? */
+export async function isStagingEnabled(db, productId) {
+  const snap = await db.doc("platformSettings/products").get();
+  return snap.exists && snap.data()?.staging?.[productId] === true;
+}

@@ -669,3 +669,19 @@ test("hospital: staff read doctors, patients, visits, receipts and token counter
     await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
   }
 });
+
+/* ================= phase 5: platform settings ================= */
+
+test("platformSettings: company details and staging switches are readable and writable by nobody from a browser", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "platformSettings", "company"), { gstin: "10ABVCS4198Q1ZC", version: 1 });
+    await setDoc(doc(ctx.firestore(), "platformSettings", "products"), { staging: { pharmacy: true } });
+    await setDoc(doc(ctx.firestore(), "platformSettings", "company", "history", "000001"), { by: "u" });
+  });
+  for (const who of [anon, other, staff, owner]) {
+    for (const path of [["platformSettings", "company"], ["platformSettings", "products"], ["platformSettings", "company", "history", "000001"]]) {
+      await assertFails(getDoc(doc(who, ...path)));
+      await assertFails(setDoc(doc(who, ...path), { gstin: "FORGED" }));
+    }
+  }
+});

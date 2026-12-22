@@ -38,10 +38,11 @@ export function navBlock() {
 export function companyBlock() {
   return `${CO_START}
     <div class="container seo-company">
-      <p><strong>${company.legalName}</strong> &middot; ${company.tagline}</p>
-      <p>GSTIN ${company.gstin} &middot; PAN ${company.pan} &middot; CIN ${company.cin} &middot; TAN ${company.tan}</p>
-      <p>Registered address: ${company.address}</p>
-      <p><a href="mailto:${company.email}">${company.email}</a> &middot; <a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
+      <p><strong data-co="legalName">${company.legalName}</strong> &middot; <span data-co="tagline">${company.tagline}</span></p>
+      <p>GSTIN <span data-co="gstin">${company.gstin}</span> &middot; PAN <span data-co="pan">${company.pan}</span> &middot; CIN <span data-co="cin">${company.cin}</span> &middot; TAN <span data-co="tan">${company.tan}</span></p>
+      <p>Registered address: <span data-co="address">${company.address}</span></p>
+      <p><a data-co="email" data-co-mail href="mailto:${company.email}">${company.email}</a> &middot; <a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
     </div>
+    <script defer src="/js/company-live.js"></script>
     ${CO_END}`;
 }

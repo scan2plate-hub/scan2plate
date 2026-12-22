@@ -430,6 +430,12 @@ service cloud.firestore {
     // Membership of these collections is what grants super admin. If a
     // client could write here, anyone could promote themselves. Managed
     // through the Firebase console or the backend Admin SDK only.
+    // Platform settings (company details, staging switches) are read and written
+    // only by the backend; the website reads company details through the API.
+    match /platformSettings/{document=**} {
+      allow read, write: if false;
+    }
+
     match /superAdmins/{docId} {
       allow get: if signedIn() && docId == uid();
       allow list, write: if false;

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Platform console · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong>Platform console</strong><span id="phRole" class="ph-role">super admin</span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="businesses">Businesses</button>
+      <button data-tab="company">Company details</button>
+      <button data-tab="products">Products &amp; staging</button>
+      <button data-tab="audit">Audit log</button>
+    </nav>
+    <a class="ph-link" href="./super-admin-dashboard.html">Billing &amp; plans</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+
+  <main>
+    <section data-panel="overview">
+      <div class="ph-card"><h2>Platform overview</h2><div id="ovKpis" class="ph-kpis"></div><p id="ovNote" class="ph-muted"></p><div id="ovTypes"></div></div>
+    </section>
+
+    <section data-panel="businesses" hidden>
+      <div class="ph-card">
+        <h2>Businesses</h2>
+        <div class="ph-inline"><input id="bQ" type="search" placeholder="Search name, id or city" /><select id="bType" aria-label="Type"><option value="">All types</option></select><select id="bStatus" aria-label="State"><option value="">All</option><option value="active">Active</option><option value="expired">Subscription expired</option><option value="suspended">Suspended</option><option value="staging">Staging</option></select></div>
+        <p id="bCount" class="ph-muted"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Business</th><th>Type</th><th>Subscription</th><th>State</th><th></th></tr></thead><tbody id="bRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-panel="company" hidden>
+      <form id="coForm" class="ph-card">
+        <h2>Company details</h2>
+        <p class="ph-muted">Shown in website footers, About and Contact. Saved here, then live on the site within minutes. Search engines and the schema markup use the built copy: run <code>npm run sync:company</code> then deploy to update those. Every change is versioned and logged.</p>
+        <div class="ph-grid three" id="coFields"></div>
+        <p id="coMeta" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save company details</button></div>
+      </form>
+    </section>
+
+    <section data-panel="products" hidden>
+      <div class="ph-card">
+        <h2>Products &amp; staging</h2>
+        <p class="ph-muted">Public launch is a code change, made only after the staging checklist passes. <b>Staging</b> lets super admins create a business of an unlaunched product (30 days free, marked staging) to run that checklist on the real database. Nobody else can.</p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Product</th><th>Public status</th><th>Staging</th></tr></thead><tbody id="prRows"></tbody></table></div>
+      </div>
+      <form id="stForm" class="ph-card">
+        <h2>Create a staging business</h2>
+        <div class="ph-grid three">
+          <div><label for="stProduct">Product</label><select id="stProduct"></select></div>
+          <div><label for="stName">Business name</label><input id="stName" maxlength="100" placeholder="Test Pharmacy" /></div>
+          <div><label for="stPhone">Phone</label><input id="stPhone" inputmode="numeric" maxlength="10" /></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Create staging business</button></div>
+      </form>
+    </section>
+
+    <section data-panel="audit" hidden>
+      <div class="ph-card">
+        <h2>Audit log</h2>
+        <div class="ph-inline"><input id="auId" placeholder="Business id (blank = platform changes)" /><button id="auGo" class="ph-btn" type="button">Show</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>When</th><th>Action</th><th>By</th><th>Details</th></tr></thead><tbody id="auRows"></tbody></table></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-95271302feb9"></script>
+</body>
+</html>

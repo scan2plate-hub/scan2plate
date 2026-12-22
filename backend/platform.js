@@ -21,7 +21,7 @@
 ========================================================= */
 import express from "express";
 import { can, normalizeRole, ASSIGNABLE_ROLES } from "../public/js/rbac.js";
-import { resolveAccess, isSuperAdminUser, INACTIVE_MEMBER, clean, lower, membershipId } from "./access.js";
+import { resolveAccess, isSuperAdminUser, isStagingEnabled, INACTIVE_MEMBER, clean, lower, membershipId } from "./access.js";
 import { getProduct, isLaunched, productForBusinessType } from "../public/js/products-catalog.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
 
@@ -131,7 +131,13 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
       if (businessName.length < 2) return res.status(400).json({ success: false, error: "Enter the business name." });
       const product = getProduct(productId);
       if (!product) return res.status(400).json({ success: false, error: "Choose a business application." });
-      if (!isLaunched(product.id)) return res.status(409).json({ success: false, error: `${product.name} is not available yet.` });
+      // Not launched: only a super admin may create one, and only while staging is switched on for it,
+      // so the staging checklist can run on real Firebase without the product going on sale.
+      let staging = false;
+      if (!isLaunched(product.id)) {
+        staging = Boolean(product.businessType) && await isStagingEnabled(db, product.id) && await isSuperAdminUser(db, req.user.uid);
+        if (!staging) return res.status(409).json({ success: false, error: `${product.name} is not available yet.` });
+      }
       const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
       if (cleanPhone.length !== 10) return res.status(400).json({ success: false, error: "Enter a valid 10-digit phone number." });
 
@@ -161,7 +167,10 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
         // Reads as "expired" to every existing gate (login.js, admin.js,
         // subscription-core.js), which routes the owner to renew.html to buy
         // this business's subscription. Access opens when payment is verified.
-        subscriptionStatus: "expired", billingState: "awaiting_first_payment",
+        ...(staging
+          // A super admin's staging business: usable for 30 days without payment, clearly marked.
+          ? { subscriptionStatus: "active", billingState: "staging", staging: true, planExpiryDate: new Date(Date.now() + 30 * 86_400_000) }
+          : { subscriptionStatus: "expired", billingState: "awaiting_first_payment" }),
         createdVia: "owner-portal", createdAt: now, updatedAt: now
       });
       await db.doc(`restaurants/${businessId}/private/profile`).set({ adminEmail: email, ownerName: clean(req.user.name || "", 100), phone: cleanPhone, updatedAt: now }, { merge: true });
@@ -180,7 +189,7 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
         }
       }
       await audit(db, businessId, "business_created", req, "owner", { productId: product.id });
-      res.status(201).json({ success: true, business: { id: businessId, name: businessName, productId: product.id, businessType, subscriptionStatus: "expired", billingState: "awaiting_first_payment" } });
+      res.status(201).json({ success: true, business: { id: businessId, name: businessName, productId: product.id, businessType, subscriptionStatus: staging ? "active" : "expired", billingState: staging ? "staging" : "awaiting_first_payment" } });
     } catch (error) {
       console.error("platform create business failed:", error.message);
       res.status(500).json({ success: false, error: "Could not create the business. Please try again." });
