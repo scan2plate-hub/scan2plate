@@ -91,3 +91,24 @@ The pages live in `public/`, and the site's links are absolute (`/products`, `/p
 
 **One setting only you can change:** GitHub, Settings, Pages, **Source: GitHub Actions**. If it still says "Deploy from a branch", GitHub's own build also publishes the repository root after the workflow and overwrites it (that is the `pages build and deployment` run), and `/products` and `/pricing` keep returning 404.
 
+
+## Render backend settings (required)
+
+The backend imports shared code from the repo's `public/js/` folder (for example `backend/access.js` imports
+`../public/js/rbac.js`). If Render's Root Directory is `backend`, that folder is missing and the service crashes at
+start-up with `ERR_MODULE_NOT_FOUND`. This happened on the home-page release and the service had to be rolled back.
+
+Set these under the `scan2plate` service, Settings, Build & Deploy:
+
+| Setting | Value |
+|---|---|
+| Root Directory | *(blank)* |
+| Build Command | `cd backend && npm install` |
+| Start Command | `node backend/server.js` |
+
+Environment variables are set in the Render dashboard and are not affected.
+
+If a deploy goes red: Events, then Rollback on the last green deploy, then read the failed deploy's Logs.
+
+Check after each deploy: Super Admin login, one Restaurant order, and the demo form
+(`POST /api/leads` returns `{"success":true}`; delete the test document from the `leads` collection).
