@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tax invoices · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+  <style>
+    .inv{background:#fff;color:#111;border:1px solid #e2e8f0;border-radius:12px;padding:24px;max-width:820px;margin:0 auto}
+    .inv h1{font-size:1.25rem;margin:0 0 4px}.inv h3{margin:14px 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#475569}
+    .inv .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.inv table{width:100%;border-collapse:collapse;margin-top:12px}
+    .inv th,.inv td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:.9rem}.inv td.n,.inv th.n{text-align:right}
+    .inv .words{margin-top:12px;font-weight:600}.inv .fine{color:#475569;font-size:.8rem;margin-top:14px}
+    @media print{.ph-top,#phNotice,.noprint{display:none!important}body{background:#fff}.inv{border:0;padding:0}}
+    @media(max-width:560px){.inv .cols{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong>Tax invoices</strong></div>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+  <main>
+    <div id="listView">
+      <div class="ph-card">
+        <h2>Your invoices</h2>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Invoice</th><th>Date</th><th>Business</th><th>Total</th><th></th></tr></thead><tbody id="invRows"></tbody></table></div>
+        <p id="invEmpty" class="ph-muted" hidden>No invoices yet. An invoice is issued for each subscription payment.</p>
+      </div>
+      <div class="ph-card">
+        <h2>Billing details for your invoices</h2>
+        <p class="ph-muted">Optional. If you have a GSTIN and want to claim input tax credit, enter it with the name registered against it. Details apply to <b>future</b> invoices only: an invoice that has been issued is never rewritten.</p>
+        <form id="bdForm">
+          <label>Business <select id="bdBusiness"></select></label>
+          <label>Name on invoice <input id="bdName" maxlength="120" /></label>
+          <label>GSTIN <input id="bdGstin" maxlength="15" autocapitalize="characters" /></label>
+          <label>State <select id="bdState"></select></label>
+          <label>Billing address <input id="bdAddress" maxlength="250" /></label>
+          <div class="ph-actions"><button class="ph-btn" type="submit">Save billing details</button></div>
+        </form>
+      </div>
+    </div>
+    <div id="viewView" hidden>
+      <p class="noprint"><a href="./invoices.html">&larr; All invoices</a> <button class="ph-btn small" id="printBtn" type="button">Print or save as PDF</button></p>
+      <article class="inv" id="invDoc"></article>
+    </div>
+  </main>
+  <script type="module" src="./js/invoices.js?v=s2p-021cbc4a9c1e"></script>
+</body>
+</html>

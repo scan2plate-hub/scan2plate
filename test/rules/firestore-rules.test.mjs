@@ -710,6 +710,16 @@ test("bridge: pairing codes and device secrets are closed to every browser, owne
   }
 });
 
+test("invoices: the queue, the issued invoices and the counters are closed to every browser, owners and the invoiced customer included", async () => {
+  const paths = [["invoiceQueue", "p1"], ["subscriptionInvoices", "p1"], ["invoiceCounters", "2026-27"]];
+  await env.withSecurityRulesDisabled(async ctx => { for (const p of paths) await setDoc(doc(ctx.firestore(), ...p), { ownerUid: "owner", totalPaise: 49900, next: 2 }); });
+  for (const who of [anon, other, staff, owner]) for (const p of paths) {
+    await assertFails(getDoc(doc(who, ...p)));
+    await assertFails(setDoc(doc(who, ...p), { totalPaise: 1 }));
+    await assertFails(deleteDoc(doc(who, ...p)));
+  }
+});
+
 /* ================= phase 4: laboratory front office ================= */
 
 test("laboratory: staff read tests, patients, orders and bills but cannot write them; strangers see nothing", async () => {

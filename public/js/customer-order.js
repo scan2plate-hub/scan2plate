@@ -1,4 +1,4 @@
-import { db } from "./firebase.js?v=s2p-501623374301";
+import { db } from "./firebase.js?v=s2p-021cbc4a9c1e";
 import {
   collection,
   getDocs,
@@ -7,7 +7,7 @@ import {
   addDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, normalizeCustomerPhone, installAppSafety, guardedAction } from "./common.js?v=s2p-501623374301";
+import { calculateOrderTotals, normalizeCustomerPhone, installAppSafety, guardedAction } from "./common.js?v=s2p-021cbc4a9c1e";
 
 installAppSafety({ pageName: "Customer Order Workflow", stuckTimeoutMs: 18000 });
 

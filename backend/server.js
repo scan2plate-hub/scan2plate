@@ -34,6 +34,8 @@ import { createHospitalRouter } from "./hospital.js";
 import { createLabRouter } from "./lab.js";
 import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
 import { createBridgeRouters } from "./bridge.js";
+import { createInvoiceRouter, createInvoiceAdminRouter, queuePayment } from "./invoices.js";
+import { todayIST as invoiceTodayIST } from "../public/js/invoice-core.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -603,6 +605,9 @@ app.use("/api/lab/:businessId", createLabRouter({
 app.get("/api/platform/company", rateLimit({ name: "company", max: 120 }), companyPublicHandler({ getFirestore: () => getFirestore() }));
 
 // Super Admin console API. verifySuperAdmin decides, server-side, on every request.
+// GST invoices. The super-admin routes must come BEFORE the general /api/superadmin mount so they match first.
+app.use("/api/superadmin/invoices", rateLimit({ name: "superadmin-invoices", max: 60 }), verifySuperAdmin, createInvoiceAdminRouter({ getFirestore: () => getFirestore(), FieldValue }));
+app.use("/api/invoices", createInvoiceRouter({ getFirestore: () => getFirestore(), FieldValue, verifyUser: verifyAdmin, limiter: rateLimit({ name: "invoices", max: 60 }) }));
 app.use("/api/superadmin", rateLimit({ name: "superadmin", max: 120 }), verifySuperAdmin, createSuperAdminRouter({
   getFirestore: () => getFirestore(),
   FieldValue
@@ -1947,13 +1952,14 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
     const payment = event.payload?.payment?.entity || null;
     const razorpaySubscriptionId = entity?.id || payment?.subscription_id || "";
 
-    let subscriptionDocId = "";
+    let subscriptionDocId = "", matchedSub = null;
     if (razorpaySubscriptionId) {
       const matches = await db.collection("subscriptions").where("razorpaySubscriptionId", "==", razorpaySubscriptionId).limit(1).get();
       if (!matches.empty) {
         const doc = matches.docs[0];
         subscriptionDocId = doc.id;
         const current = doc.data();
+        matchedSub = current;
         const status = RAZORPAY_EVENT_STATUS[eventName] || null;
         const update = { updatedAt: FieldValue.serverTimestamp(), lastEvent: eventName, lastEventAt: FieldValue.serverTimestamp() };
 
@@ -2017,6 +2023,16 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
           }
         }
       }
+    }
+
+    // A recurring charge is real money: record it for a GST invoice. Throwing here is deliberate: a non-2xx makes Razorpay retry the event.
+    if (eventName === "subscription.charged" && payment?.id && Number(payment.amount) > 0) {
+      const day = ms => (ms ? invoiceTodayIST(new Date(ms)) : "");
+      await queuePayment(db, FieldValue, {
+        paymentId: payment.id, source: "subscription", amountPaise: Number(payment.amount), businessId: matchedSub?.businessId || "", subscriptionId: subscriptionDocId,
+        billingCycle: matchedSub?.billingCycle || "", periodStart: day(entity?.current_start * 1000), periodEnd: day(entity?.current_end * 1000), paymentDate: day((payment.created_at || 0) * 1000) || invoiceTodayIST(),
+        recipient: { name: payment.notes?.restaurantName || "", email: payment.email || "", phone: payment.contact || "" }
+      });
     }
 
     await eventRef.set({
@@ -2112,7 +2128,13 @@ app.post("/api/subscriptions/verify-payment", rateLimit({ name: "sub-verify", ma
     const signup = signupDoc.data();
 
     // Idempotency: a repeated/duplicate callback for an already-verified payment is a no-op.
+    const queueSignupInvoice = async () => {
+      try {
+        await queuePayment(db, FieldValue, { paymentId: razorpay_payment_id, source: "signup", amountPaise: Number(signup.amount), billingCycle: signup.billingCycle || "monthly", recipient: { name: signup.restaurantName, email: signup.email, phone: signup.phone, city: signup.city } });
+      } catch (error) { console.error("could not record the payment for invoicing:", razorpay_payment_id, error.message); }
+    };
     if (signup.status === "paid" && signup.razorpayPaymentId === razorpay_payment_id) {
+      await queueSignupInvoice();                    // idempotent: heals a first attempt that failed
       return res.json({ success: true, alreadyProcessed: true });
     }
 
@@ -2130,6 +2152,7 @@ app.post("/api/subscriptions/verify-payment", rateLimit({ name: "sub-verify", ma
       razorpayPaymentId: razorpay_payment_id,
       paidAt: FieldValue.serverTimestamp()
     }, { merge: true });
+    await queueSignupInvoice();
 
     res.json({ success: true });
   } catch (error) {

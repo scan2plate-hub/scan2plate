@@ -8,6 +8,7 @@
 ========================================================= */
 export const COMPANY_FIELDS = ["legalName", "brand", "tagline", "website", "gstin", "pan", "cin", "tan", "address", "email", "supportEmail", "phone"];
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+export const isGstin = value => GSTIN.test(String(value || "").trim().toUpperCase());
 const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
 const CIN = /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/;
 const TAN = /^[A-Z]{4}\d{5}[A-Z]$/;

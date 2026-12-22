@@ -1,8 +1,8 @@
-import { auth } from "./firebase.js?v=s2p-501623374301";
+import { auth } from "./firebase.js?v=s2p-021cbc4a9c1e";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-501623374301";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-501623374301";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-501623374301";
+import { getBackendBaseUrl } from "./common.js?v=s2p-021cbc4a9c1e";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-021cbc4a9c1e";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-021cbc4a9c1e";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -35,6 +35,7 @@ function showTab(name) {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
   if (name === "audit") loadAudit();
+  if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 
@@ -111,3 +112,35 @@ async function loadAudit() {
   } catch (error) { notify(error.message); }
 }
 $("auGo").addEventListener("click", loadAudit);
+
+/* ================= GST invoices ================= */
+const inr = paise => `₹${(Number(paise) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+async function loadInvoiceSettings() {
+  const { settings, pendingCount } = await request("GET", "/api/superadmin/invoices/settings");
+  $("ivSac").value = settings.sac || ""; $("ivRate").value = settings.rate === "" ? "" : String(settings.rate); $("ivPrefix").value = settings.prefix || "";
+  $("ivState").innerHTML = settings.confirmed
+    ? `<b style="color:#15803d">Invoicing is on.</b> ${pendingCount ? `${pendingCount} payment(s) are waiting: press "Issue waiting invoices".` : "No payments are waiting."}`
+    : `<b style="color:#b45309">Invoicing is OFF.</b> ${pendingCount} payment(s) are waiting and will be invoiced once you save confirmed settings.`;
+}
+async function loadInvoiceBook() {
+  const q = new URLSearchParams(); if ($("ivFrom").value) q.set("from", $("ivFrom").value); if ($("ivTo").value) q.set("to", $("ivTo").value);
+  const { invoices } = await request("GET", `/api/superadmin/invoices?${q}`);
+  $("ivRows").innerHTML = invoices.map(i => `<tr><td>${esc(i.number)}</td><td>${esc(i.date)}</td><td>${esc(i.recipient.name)}</td><td>${inr(i.taxablePaise)}</td><td>${inr(i.cgstPaise)}</td><td>${inr(i.sgstPaise)}</td><td>${inr(i.igstPaise)}</td><td>${inr(i.totalPaise)}</td></tr>`).join("") || `<tr><td colspan="8" class="ph-muted">No invoices in this range.</td></tr>`;
+}
+$("ivForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
+  await request("POST", "/api/superadmin/invoices/settings", { sac: $("ivSac").value, rate: Number($("ivRate").value), prefix: $("ivPrefix").value, confirm: $("ivConfirm").checked });
+  notify("Invoice settings saved.", true); $("ivConfirm").checked = false; await loadInvoiceSettings();
+}); });
+$("ivIssue").addEventListener("click", event => guarded(event.currentTarget, async () => {
+  const r = await request("POST", "/api/superadmin/invoices/issue-pending", {});
+  notify(`${r.issued} invoice(s) issued. ${r.stillPending} still waiting${r.errors ? `, ${r.errors} failed (see server log)` : ""}.`, true);
+  await loadInvoiceSettings(); await loadInvoiceBook();
+}));
+$("ivGo").addEventListener("click", () => loadInvoiceBook().catch(e => notify(e.message)));
+$("ivCsv").addEventListener("click", () => guarded($("ivCsv"), async () => {
+  const q = new URLSearchParams({ format: "csv" }); if ($("ivFrom").value) q.set("from", $("ivFrom").value); if ($("ivTo").value) q.set("to", $("ivTo").value);
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(`${getBackendBaseUrl()}/api/superadmin/invoices?${q}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error("Could not download the CSV.");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await response.blob()); a.download = "scan2plate-invoices.csv"; a.click(); URL.revokeObjectURL(a.href);
+}));

@@ -15,6 +15,7 @@
       <button data-tab="businesses">Businesses</button>
       <button data-tab="company">Company details</button>
       <button data-tab="products">Products &amp; staging</button>
+      <button data-tab="invoices">Invoices</button>
       <button data-tab="audit">Audit log</button>
     </nav>
     <a class="ph-link" href="./super-admin-dashboard.html">Billing &amp; plans</a>
@@ -62,6 +63,26 @@
       </form>
     </section>
 
+    <section data-panel="invoices" hidden>
+      <div class="ph-card">
+        <h2>GST invoice settings</h2>
+        <p id="ivState" class="ph-muted"></p>
+        <p class="ph-muted">Invoices are issued automatically for every payment, but <b>only after you confirm</b> the SAC code and GST rate below. These are tax decisions: confirm them with your accountant first. Payments that arrive before then wait in a queue and are invoiced, in order, once you save.</p>
+        <form id="ivForm">
+          <label>SAC code <input id="ivSac" inputmode="numeric" maxlength="8" placeholder="e.g. the code your accountant gives you" /></label>
+          <label>GST rate <select id="ivRate"><option value="">Choose</option><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></label>
+          <label>Invoice number prefix <input id="ivPrefix" maxlength="6" placeholder="S2P" /></label>
+          <label class="ph-check"><input type="checkbox" id="ivConfirm" /> My accountant has confirmed the SAC code and GST rate.</label>
+          <div class="ph-actions"><button class="ph-btn" type="submit">Save settings</button> <button class="ph-btn ghost" id="ivIssue" type="button">Issue waiting invoices</button></div>
+        </form>
+      </div>
+      <div class="ph-card">
+        <h2>Invoice book</h2>
+        <div class="ph-inline"><input id="ivFrom" type="date" /><input id="ivTo" type="date" /><button id="ivGo" class="ph-btn" type="button">Show</button><button id="ivCsv" class="ph-btn ghost" type="button">Download CSV</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr></thead><tbody id="ivRows"></tbody></table></div>
+      </div>
+    </section>
+
     <section data-panel="audit" hidden>
       <div class="ph-card">
         <h2>Audit log</h2>
@@ -70,6 +91,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-501623374301"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-021cbc4a9c1e"></script>
 </body>
 </html>
