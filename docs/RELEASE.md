@@ -1,14 +1,16 @@
-# Release runbook (Phases 1–6)
+# Release runbook (PRs #36 to #53)
+
+For the step-by-step merge order and checklist, see `docs/MERGE_GUIDE.md`.
 
 Written for the person doing the deploy. Nothing in this repository deploys by
 itself: the CI workflow only tests. **None of the new applications has been run
 against real Firebase yet; this runbook is how to do that safely.**
 
 ## 0. What is being released
-PRs #36 → #48, stacked: security hardening, order lookups, platform foundation
-(multi-business accounts, ₹499 per business), new website, the industry apps
+PRs #36 → #53, stacked: security hardening, order lookups, platform foundation
+(multi-business accounts, ₹499 per business, inclusive of GST), new website, the industry apps
 (pharmacy, retail, salon, gym, school, photography, hospital, laboratory front office), the Super Admin
-console, and the Bridge. Every new industry app is **`launched: false`** in
+console, the Bridge, GST tax invoices for subscription payments, and the corrected old-dashboard prices. Every new industry app is **`launched: false`** in
 `public/js/products-catalog.js`: the public site shows them as "coming soon" and
 ordinary accounts cannot create them. Existing restaurant, hotel and lab
 behaviour is unchanged.
@@ -24,7 +26,7 @@ behaviour is unchanged.
 - [ ] Backend environment on Render: nothing new is required. Still open from the audit: set `CORS_STRICT=true` with `CORS_ORIGINS` (website origins plus the desktop/Android app origins) once those are confirmed; rotate the Twilio token if it was ever committed.
 
 ## 2. Merge order
-Merge bottom-up so each PR retargets cleanly: #36, #37, … #48. After each merge GitHub retargets the next PR onto `main`. Do not squash a lower PR in a way that hides history the next one needs; use "Create a merge commit" for the stack.
+Merge bottom-up so each PR retargets cleanly: #36, #37, … #53. GitHub retargets the next PR onto `main` only if "delete branch on merge" is on, so check each base. Alternatively retarget #53 to `main` and merge once: it contains everything below it (see `MERGE_GUIDE.md`). Do not squash a lower PR in a way that hides history the next one needs; use "Create a merge commit" for the stack.
 
 ## 3. Deploy order (this order matters)
 1. **Backend (Render).** Deploy first. It adds routes only; old clients keep working. Run the smoke script (section 5) immediately.
@@ -68,8 +70,9 @@ Only when a checklist passes should anyone change that product to `launched: tru
 | Secrets | A scan of tracked files found no keys or tokens. The Twilio token rotation and a scan of **git history** (not just current files) are still your action |
 | Hospital | Front office only. No clinical data. Known privacy gaps in `docs/HOSPITAL.md` (all staff can read patient records; reads unaudited; no consent/retention workflow) must be closed before real patients |
 | Bridge | Software tested against a simulated printer only |
-| Laboratory: the platform has a front office only (no results/reports). KhunTest Labs is a separate system and is **not** migrated. Hotel launch, pre-order removal, hosting consolidation, GST-inclusive ₹499, screenshots | **Waiting on your answers**; none is started |
-| Old Super Admin dashboard | Its "company settings" and plan prices are browser-local and out of date; use the new console |
+| Laboratory: the platform has a front office only (no results/reports). KhunTest Labs is a separate system and is **not** migrated. Hotel launch, pre-order removal, hosting consolidation, screenshots | **Waiting on your answers**; none is started |
+| GST invoices | **Off until a super admin saves the SAC code and GST rate.** Not tested against real Razorpay. No credit notes, e-invoicing or GSTR-1 export (`docs/INVOICES.md`) |
+| Old Super Admin dashboard | Prices fixed (#53): it now uses the plan catalogue, else the real ₹499. Its "company settings" are still browser-local; use the new console |
 | Rate limits | In-memory per server process |
 | Test flake | Diagnosed and fixed (see below) |
 
