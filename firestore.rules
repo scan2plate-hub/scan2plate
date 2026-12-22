@@ -196,9 +196,6 @@ service cloud.firestore {
 
       // Laboratory front office. Staff read; the backend writes.
       match /lab_tests/{docId}         { allow read: if isStaffOf(rid); }
-      match /lab_patients/{docId}      { allow read: if isStaffOf(rid); }
-      match /lab_orders/{docId}        { allow read: if isStaffOf(rid); }
-      match /lab_bills/{docId}         { allow read: if isStaffOf(rid); }
 
       // Bridge: connected computers and print jobs. Staff read; the backend writes.
       match /bridge_devices/{docId}    { allow read: if isStaffOf(rid); }
@@ -315,6 +312,14 @@ service cloud.firestore {
       match /{document=**} {
         allow read, write: if isOwnerOf(rid);
       }
+    }
+
+    /* ---------------- laboratory personal data ---------------- */
+    // Patients, orders and bills (labData/{businessId}/lab_*). Closed to every browser, owners included: read and
+    // written only by /api/lab, which limits each read to a role and logs it. Not under restaurants/{id}/ because
+    // the owner's wildcard grant there cannot be cancelled by a deny. The test catalogue stays readable by staff.
+    match /labData/{document=**} {
+      allow read, write: if false;
     }
 
     /* ---------------- hospital personal data ---------------- */

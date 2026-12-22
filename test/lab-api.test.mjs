@@ -35,9 +35,11 @@ function reset(over = {}) {
   admin.seed("memberships/u-waiter_" + B, { uid: "u-waiter", businessId: B, role: "waiter", status: "active" });
 }
 const post = (path, body, token = OWNER) => call("POST", API + path, body, token);
-const get = path => admin.store.get(`restaurants/${B}/${path}`);
-const all = name => admin.readAll(`restaurants/${B}/${name}`);
-const PAT = { name: "Sita Devi", phone: "9876543210", gender: "female", age: 34 };
+// Patients, orders and bills live outside restaurants/{id}/ (see backend/lab.js).
+const home = name => (/^lab_(patients|orders|bills)/.test(name) ? `labData/${B}` : `restaurants/${B}`);
+const get = path => admin.store.get(`${home(path)}/${path}`);
+const all = name => admin.readAll(`${home(name)}/${name}`);
+const PAT = { name: "Sita Devi", phone: "9876543210", gender: "female", age: 34, consent: true };
 async function setup() {
   const cbc = (await post("/tests", { name: "CBC", code: "cbc", price: 350, sampleType: "blood", turnaroundHours: 6 })).body.id;
   const lft = (await post("/tests", { name: "Liver function", price: 800.5, gstPercent: 18, sampleType: "blood", fasting: true, turnaroundHours: 24 })).body.id;
@@ -243,4 +245,120 @@ test("two orders at once get different sample and receipt numbers", async () => 
   const rs = await Promise.all([order(x), order(x, { patientId: x.p2 })]);
   assert.deepEqual(rs.map(r => r.status), [201, 201]);
   assert.notEqual(rs[0].body.sampleNo, rs[1].body.sampleNo);
+});
+
+/* ================= privacy: reads, audit, consent, export, erase ================= */
+const read = (path, token = OWNER) => call("GET", API + path, undefined, token);
+const actions = () => admin.readAll("auditLogs").map(l => l.data.action);
+
+test("registering a NEW patient needs the consent confirmation, and it is recorded", async () => {
+  reset();
+  assert.equal((await post("/patients", { ...PAT, consent: undefined }, TECH)).status, 400);
+  assert.equal((await post("/patients", { ...PAT, consent: "yes" }, TECH)).status, 400);
+  const r = await post("/patients", PAT, TECH);
+  assert.equal(r.status, 201);
+  const c = get(`lab_patients/${r.body.id}`).consent;
+  assert.equal(c.given, true); assert.equal(c.version, "v1"); assert.equal(c.by, "u-tech");
+  assert.equal((await post("/patients", { id: r.body.id, ...PAT, consent: undefined, age: 35 }, TECH)).status, 200, "editing does not ask again");
+});
+
+test("patients, orders and bills are stored outside restaurants/{id}/, the only place the rules can fully close", async () => {
+  reset();
+  const x = await setup(); await order(x);
+  const keys = [...admin.store.keys()];
+  for (const kind of ["lab_patients", "lab_orders", "lab_bills"]) {
+    assert.ok(keys.some(k => k.startsWith(`labData/${B}/${kind}/`)), `${kind} under labData`);
+    assert.ok(!keys.some(k => k.startsWith(`restaurants/${B}/${kind}/`)), `${kind} not under restaurants`);
+  }
+});
+
+test("search: 2+ characters, name prefix / phone prefix / lab number, at most 20, logged by id only", async () => {
+  reset();
+  const x = await setup();
+  assert.equal((await read("/patients", TECH)).status, 400);
+  assert.equal((await read("/patients?q=s", TECH)).status, 400);
+  assert.deepEqual((await read("/patients?q=sit", TECH)).body.patients.map(p => p.labNo), ["L000001"]);
+  assert.equal((await read("/patients?q=987", TECH)).body.patients.length, 2);
+  assert.deepEqual((await read("/patients?q=L000002", TECH)).body.patients.map(p => p.id), [x.p2]);
+  for (let i = 0; i < 25; i++) await post("/patients", { ...PAT, name: `Kumar ${i}`, phone: `90000000${String(i).padStart(2, "0")}` }, TECH);
+  assert.equal((await read("/patients?q=kum", TECH)).body.patients.length, 20);
+  const logs = admin.readAll("auditLogs").filter(l => l.data.action === "patient_search");
+  assert.doesNotMatch(JSON.stringify(logs.map(l => l.data.details)), /Sita|sit|9876|Kumar/i);
+  assert.ok(logs.some(l => l.data.details.resultIds?.includes(x.p1)));
+});
+
+test("who may read: lab staff and up for patients and orders; bills and dues need cashier+; waiters, strangers and locked labs are refused", async () => {
+  reset();
+  const x = await setup(); await order(x);
+  const today = ist(0);
+  assert.equal((await read(`/patients/${x.p1}`, TECH)).status, 200);
+  assert.equal((await read(`/orders?date=${today}`, TECH)).status, 200);
+  for (const p of ["/bills", "/dues"]) { assert.equal((await read(p, TECH)).status, 403, `tech ${p}`); assert.equal((await read(p, CASHIER)).status, 200, `cashier ${p}`); }
+  for (const p of [`/patients/${x.p1}`, "/patients?q=sit", `/orders?date=${today}`, "/bills", "/dues"]) {
+    assert.equal((await read(p, WAITER)).status, 403, `waiter ${p}`);
+    assert.equal((await read(p, OTHER)).status, 404, `stranger ${p}`);
+    assert.equal((await call("GET", API + p)).status, 401, `signed out ${p}`);
+  }
+  assert.equal((await read("/patients/nope", TECH)).status, 404);
+  assert.equal((await read("/orders?date=2026-13-45", TECH)).status, 400);
+  reset({ subscriptionStatus: "expired" });
+  assert.equal((await read("/patients?q=sit", TECH)).status, 402);
+});
+
+test("orders are returned for the chosen day only; dues list unpaid balances", async () => {
+  reset();
+  const x = await setup(); await order(x, { payment: { amount: 100 } });
+  assert.equal((await read(`/orders?date=${ist(0)}`, TECH)).body.orders.length, 1);
+  assert.equal((await read(`/orders?date=${ist(3)}`, TECH)).body.orders.length, 0);
+  assert.equal((await read("/dues", CASHIER)).body.dues.length, 1);
+  assert.equal((await read("/bills", CASHIER)).body.bills.length, 1);
+});
+
+test("every read is audited by id, with one line per person per window rather than per refresh", async () => {
+  reset();
+  const x = await setup(); await order(x);
+  await read(`/patients/${x.p1}`, TECH);
+  for (let i = 0; i < 3; i++) await read(`/orders?date=${ist(9)}`, TECH);
+  for (let i = 0; i < 3; i++) { await read("/bills", OWNER); await read("/dues", OWNER); }
+  const a = actions();
+  for (const n of ["patient_viewed", "orders_viewed", "bills_viewed", "dues_viewed"]) assert.equal(a.filter(v => v === n).length, 1, n);
+  assert.doesNotMatch(JSON.stringify(admin.readAll("auditLogs").map(l => l.data.details)), /Sita|Ramesh|9876543210/);
+});
+
+test("export: manager+ only; holds patient, orders and bills; logged", async () => {
+  reset();
+  const x = await setup(); await order(x);
+  assert.equal((await read(`/patients/${x.p1}/export`, TECH)).status, 403);
+  assert.equal((await read(`/patients/${x.p1}/export`, CASHIER)).status, 403);
+  const r = await read(`/patients/${x.p1}/export`, OWNER);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.export.patient.name, "Sita Devi"); assert.equal(r.body.export.orders.length, 1); assert.equal(r.body.export.bills.length, 1);
+  assert.ok(actions().includes("patient_exported"));
+});
+
+test("erase: manager+ with a reason; personal details go, numbers and amounts stay; not while an order is open; cannot be undone", async () => {
+  reset();
+  const x = await setup();
+  const r1 = await order(x, { homeCollection: true, collectionAddress: "12 Gandhi Road", referredBy: "Dr Gupta" }), id = r1.body.id;
+  assert.equal(r1.status, 201);
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "patient request" }, TECH)).status, 403);
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "" }, OWNER)).status, 400);
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "patient request" }, OWNER)).status, 409, "order still open");
+  for (const s of ["collected", "processing", "ready", "delivered"]) await post(`/orders/${id}/status`, { status: s }, TECH);
+  const r = await post(`/patients/${x.p1}/erase`, { reason: "patient request" }, OWNER);
+  assert.equal(r.status, 200); assert.equal(r.body.ordersUpdated, 1); assert.equal(r.body.billsUpdated, 1);
+  const p = get(`lab_patients/${x.p1}`);
+  assert.equal(p.name, "Erased patient"); assert.equal(p.phone, ""); assert.equal(p.address, ""); assert.equal(p.dob, ""); assert.equal(p.age, "");
+  assert.equal(p.labNo, "L000001"); assert.equal(p.erased, true); assert.equal(p.consent.given, true);
+  const o = get(`lab_orders/${id}`), b = get(`lab_bills/${o.billId}`);
+  assert.equal(o.patientName, "Erased patient"); assert.equal(o.collectionAddress, ""); assert.equal(o.referredBy, ""); assert.equal(o.tests.length, 1); assert.ok(o.sampleNo);
+  assert.equal(b.patientName, "Erased patient"); assert.equal(b.total, 350); assert.ok(b.receiptNo);
+  assert.equal((await post(`/patients/${x.p1}/erase`, { reason: "again" }, OWNER)).status, 409);
+  assert.equal((await read("/patients?q=sit", TECH)).body.patients.length, 0);
+  assert.equal((await read("/patients?q=987", TECH)).body.patients.length, 1, "the other patient on the same number is untouched");
+  assert.equal((await post("/patients", { id: x.p1, ...PAT }, TECH)).status, 409);
+  assert.equal((await order(x)).status, 400, "cannot order for an erased patient");
+  const log = admin.readAll("auditLogs").find(l => l.data.action === "patient_erased").data;
+  assert.deepEqual(Object.keys(log.details).sort(), ["bills", "id", "labNo", "orders"]);
+  assert.doesNotMatch(JSON.stringify(admin.readAll("auditLogs").map(l => l.data.details)), /Gandhi|Gupta|Sita/);
 });

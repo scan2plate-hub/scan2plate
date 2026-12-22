@@ -72,7 +72,7 @@
     <section data-panel="patients" hidden>
       <div class="ph-card">
         <div class="ph-head"><h2>Patients</h2><button id="pNew" class="ph-btn" type="button">+ Register patient</button></div>
-        <div class="ph-inline"><input id="pFilter" type="search" placeholder="Search by name, phone or lab number (type at least 2 characters)" /></div>
+        <div class="ph-inline"><input id="pFilter" type="search" placeholder="Search the start of a name, a phone number or a lab number (at least 2 characters)" /></div>
         <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Patient</th><th>Age / gender</th><th>Phone</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
       </div>
       <form id="pForm" class="ph-card" hidden>
@@ -86,6 +86,8 @@
           <div><label for="pGuardian">Guardian (for children)</label><input id="pGuardian" maxlength="100" /></div>
         </div>
         <label for="pAddr">Address</label><input id="pAddr" maxlength="200" />
+        <div id="pConsentWrap"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;margin-top:10px"><input id="pConsent" type="checkbox" style="margin-top:3px" /> <span>The patient (or their guardian) has been told that this laboratory stores their name, phone number and order and bill details, and agrees.</span></label>
+        <p class="ph-muted" style="margin:4px 0 0">Only the front-desk confirmation is recorded (who, when). Have your own wording reviewed by a lawyer.</p></div>
         <div class="ph-actions"><button class="ph-btn" type="submit">Save patient</button><button class="ph-btn ghost" type="button" id="pCancel">Cancel</button></div>
       </form>
     </section>
@@ -120,6 +122,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-726866b2fdc9"></script>
+  <script type="module" src="./js/lab.js?v=s2p-0735b8c14360"></script>
 </body>
 </html>

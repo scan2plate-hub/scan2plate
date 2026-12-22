@@ -22,13 +22,22 @@ A **front office** for a diagnostic lab: patient registration, a test catalogue 
 Roles: owner/admin/manager everything; cashier registers, bills, collects; staff (technician) registers patients and moves status; waiter nothing.
 
 ## Privacy
-Audit entries hold record ids and amounts only, never a patient's name or phone. Patient and order records are readable by every staff member of the business (no per-role restriction on reading); reads are not audited. No consent, retention or deletion workflow exists. Treat this as business records, not as a medical record system.
+Same design as the hospital app (`docs/HOSPITAL.md`):
+- **Patient data cannot be read from a browser at all.** Patients, orders and bills are stored under `labData/{businessId}/…`, which the Firestore rules close to every browser, owners included. Only the test catalogue (no personal data) is readable by staff.
+- Every read goes through `/api/lab/:businessId`, limited by role: patient search and the day's orders need lab-staff access or above; bills and dues need cashier or above; export and erase need manager or above.
+- **Every read is audited by id only** (never a name, phone or search text): `patient_search`, `patient_viewed`, `orders_viewed`, `bills_viewed`, `dues_viewed` (one line per person per window, not per refresh), `patient_exported`, `patient_erased`.
+- Search needs 2+ characters, matches the start of a name, a phone number or a lab number, and returns at most 20 results.
+- **Consent**: a new patient needs the front-desk confirmation, recorded with who, when and wording version `v1`. The wording is yours to review with a lawyer.
+- **Export** (manager+): one patient's registration data, orders and bills as JSON. No test results exist to export.
+- **Erase** (manager+, reason, irreversible): name, phone, date of birth, age, gender, guardian and address are removed, as are the home-collection address and referring doctor on their orders; orders and bills then show "Erased patient". Lab number, sample and bill numbers, tests and amounts stay (accounting records). Refused while an order is still open. An erased patient cannot be edited or ordered for.
+- Still yours: retention periods (nothing is deleted automatically), backups, data region and processor terms, and legal advice on the DPDP Act. Treat this as business records, not a medical record system.
+- Patients registered before this change stay at `restaurants/{id}/lab_*` and are **not visible** in the new screens. Nothing is deleted (see "Existing data" in `docs/RELEASE.md`).
 
 ## Not built
 Result entry and reports; analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 
 ## Tests
-`test/lab-core.test.mjs` (8), `test/lab-api.test.mjs` (15, real backend), one rules test, browser smoke run.
+`test/lab-core.test.mjs` (8), `test/lab-api.test.mjs` (23, real backend, including consent, search, role limits, audit by id, export and erase), one rules test (patient data closed to every browser, owner included), browser smoke run for owner and technician (page reads only the test catalogue from Firestore).
 
 ## Staging checklist (not done)
 1. Enable staging for **laboratory** in the Super Admin console and create a staging business.

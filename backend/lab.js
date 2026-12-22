@@ -8,6 +8,16 @@
      POST /orders/:id/payment         collect (part of) the balance
      POST /orders/:id/cancel          cancel an order and void its bill (manager+)
 
+   READS go through the API, not the browser, so each is limited to the role
+   that needs it and logged (ids only, never names, phones or search text):
+     GET  /patients?q=                search (2+ characters, 20 results; never a full list)
+     GET  /patients/:id               one patient
+     GET  /orders?date=               one day's orders
+     GET  /bills                      latest bills (cashier+)
+     GET  /dues                       orders with a balance due (cashier+)
+     GET  /patients/:id/export        everything held about a patient (manager+)
+     POST /patients/:id/erase         remove a patient's personal details (manager+)
+
    NO TEST RESULTS, no reports and no clinical notes are accepted or stored:
    only who, which tests were ordered, the sample number, status and money.
    Audit entries carry record ids and amounts, never a patient's name or phone.
@@ -25,7 +35,16 @@ import {
   canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS
 } from "../public/js/lab-core.js";
 
-const col = (id, name) => `restaurants/${id}/${name}`;
+// Patients, orders and bills hold personal data. They live OUTSIDE restaurants/{id}/ because the rules give a business's
+// owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
+// at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills"]);
+const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
+const ERASED = "Erased patient";
+const CONSENT_VERSION = "v1";
+const SEARCH_LIMIT = 20;
+const publicPatient = (id, p) => ({ id, name: p.name || "", labNo: p.labNo || "", phone: p.phone || "", gender: p.gender || "", age: p.age ?? "", dob: p.dob || "", guardianName: p.guardianName || "", address: p.address || "", registeredOn: p.registeredOn || "", consentRecorded: Boolean(p.consent?.given), erased: p.erased === true });
+const stripTimes = d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined });
 const fail = (status, error) => Object.assign(new Error(error), { status });
 const PAY_MODES = PAYMENT_MODES.filter(mode => mode !== "credit");
 
@@ -37,6 +56,15 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       await db.collection("auditLogs").add({ restaurantId: businessId, action, performedBy: req.user.email || req.user.uid, performedByUid: req.user.uid, role, source: "lab-api", details, createdAt: FieldValue.serverTimestamp() });
     } catch (error) { console.warn("lab audit log failed:", error.message); }
   }
+  // A screen that refreshes would otherwise write an audit line every few seconds: one line per person, kind and window is enough.
+  const recentlyLogged = new Map();
+  const firstLookRecently = key => {
+    const now = Date.now(), last = recentlyLogged.get(key);
+    if (last && now - last < 10 * 60_000) return false;
+    recentlyLogged.set(key, now);
+    if (recentlyLogged.size > 5000) for (const [k, t] of recentlyLogged) if (now - t > 10 * 60_000) recentlyLogged.delete(k);
+    return true;
+  };
   const guard = permission => async (req, res, next) => {
     try {
       const db = getFirestore();
@@ -85,13 +113,18 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const checked = validatePatient(req.body);
     if (!checked.ok) throw fail(400, checked.errors[0]);
     const v = checked.value, id = clean(req.body.id, 60), now = FieldValue.serverTimestamp();
+    // A NEW registration records that the patient (or guardian) was told their details are stored and agreed.
+    // The wording shown to staff is the laboratory's own responsibility; this only records that it was confirmed.
+    if (!id && req.body.consent !== true) throw fail(400, "Confirm that the patient has been told how their details are stored and agrees.");
     const sameNumber = await db.collection(col(businessId, "lab_patients")).where("phone", "==", v.phone).get();
     const twin = sameNumber.docs.find(d => d.id !== id && String(d.data().name).toLowerCase() === v.name.toLowerCase() && (d.data().dob || "") === v.dob && (d.data().age || "") === v.age);
     if (twin) throw fail(409, `This patient is already registered (lab number ${twin.data().labNo}).`);
     if (id) {
       const ref = db.doc(`${col(businessId, "lab_patients")}/${id}`);
-      if (!(await ref.get()).exists) throw fail(404, "Patient not found.");
-      await ref.set({ ...v, updatedAt: now }, { merge: true });          // the lab number never changes
+      const current = await ref.get();
+      if (!current.exists) throw fail(404, "Patient not found.");
+      if (current.data().erased) throw fail(409, "This patient's details have been erased and cannot be edited.");
+      await ref.set({ ...v, nameLower: v.name.toLowerCase(), updatedAt: now }, { merge: true });          // the lab number never changes
       await audit(db, businessId, "patient_updated", req, role, { id });
       return res.json({ success: true, id });
     }
@@ -103,10 +136,95 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       const sequence = Number(counter.exists ? counter.data().next : 1) || 1;
       number = labNo(sequence);
       tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
-      tx.set(ref, { ...v, labNo: number, registeredOn: todayIST(), createdBy: req.user.uid, createdAt: now, updatedAt: now });
+      tx.set(ref, { ...v, nameLower: v.name.toLowerCase(), labNo: number, registeredOn: todayIST(), createdBy: req.user.uid, createdAt: now, updatedAt: now, consent: { given: true, version: CONSENT_VERSION, by: req.user.uid, at: now } });
     });
     await audit(db, businessId, "patient_registered", req, role, { id: ref.id, labNo: number });
     res.status(201).json({ success: true, id: ref.id, labNo: number });
+  }));
+
+
+  /* ---------- reads (limited by role, logged by id) ---------- */
+  router.get("/patients", limiter, verifyUser, guard("lab.register"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, q = clean(req.query.q, 60);
+    if (q.length < 2) throw fail(400, "Type at least 2 characters to search.");
+    const coll = db.collection(col(businessId, "lab_patients")), found = new Map();
+    const add = snap => snap.docs.forEach(d => { if (!d.data().erased) found.set(d.id, publicPatient(d.id, d.data())); });
+    const digits = q.replace(/\D/g, ""), lower = q.toLowerCase(), isLabNo = /^l\d+$/i.test(q);
+    if (isLabNo) add(await coll.where("labNo", "==", q.toUpperCase()).limit(SEARCH_LIMIT).get());
+    if (digits.length >= 3 && digits.length === q.replace(/\s/g, "").length) add(await coll.where("phone", ">=", digits).where("phone", "<=", `${digits}\uf8ff`).limit(SEARCH_LIMIT).get());
+    if (/[a-z]/i.test(q) && !isLabNo) add(await coll.where("nameLower", ">=", lower).where("nameLower", "<=", `${lower}\uf8ff`).limit(SEARCH_LIMIT).get());
+    const patients = [...found.values()].slice(0, SEARCH_LIMIT);
+    await audit(db, businessId, "patient_search", req, role, { queryLength: q.length, resultIds: patients.map(p => p.id) });
+    res.json({ success: true, patients });
+  }));
+
+  router.get("/patients/:id", limiter, verifyUser, guard("lab.register"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
+    const snap = await db.doc(`${col(businessId, "lab_patients")}/${id}`).get();
+    if (!snap.exists) throw fail(404, "Patient not found.");
+    await audit(db, businessId, "patient_viewed", req, role, { id });
+    res.json({ success: true, patient: publicPatient(id, snap.data()) });
+  }));
+
+  router.get("/orders", limiter, verifyUser, guard("lab.register"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, date = clean(req.query.date, 10) || todayIST();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw fail(400, "Enter a valid date.");
+    const snap = await db.collection(col(businessId, "lab_orders")).where("date", "==", date).limit(500).get();
+    const orders = snap.docs.map(stripTimes);
+    if (firstLookRecently(`${req.user.uid}|orders|${businessId}|${date}`)) await audit(db, businessId, "orders_viewed", req, role, { date, count: orders.length });
+    res.json({ success: true, orders });
+  }));
+
+  router.get("/bills", limiter, verifyUser, guard("lab.bill"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const snap = await db.collection(col(businessId, "lab_bills")).orderBy("createdAt", "desc").limit(100).get();
+    const bills = snap.docs.map(stripTimes);
+    if (firstLookRecently(`${req.user.uid}|bills|${businessId}`)) await audit(db, businessId, "bills_viewed", req, role, { count: bills.length });
+    res.json({ success: true, bills });
+  }));
+
+  router.get("/dues", limiter, verifyUser, guard("lab.bill"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const snap = await db.collection(col(businessId, "lab_orders")).where("balance", ">", 0).limit(200).get();
+    const dues = snap.docs.map(stripTimes).filter(o => o.status !== "cancelled");
+    if (firstLookRecently(`${req.user.uid}|dues|${businessId}`)) await audit(db, businessId, "dues_viewed", req, role, { count: dues.length });
+    res.json({ success: true, dues });
+  }));
+
+  router.get("/patients/:id/export", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
+    const snap = await db.doc(`${col(businessId, "lab_patients")}/${id}`).get();
+    if (!snap.exists) throw fail(404, "Patient not found.");
+    const [orders, bills] = await Promise.all([
+      db.collection(col(businessId, "lab_orders")).where("patientId", "==", id).get(),
+      db.collection(col(businessId, "lab_bills")).where("patientId", "==", id).get()
+    ]);
+    await audit(db, businessId, "patient_exported", req, role, { id, orders: orders.size, bills: bills.size });
+    const c = snap.data().consent;
+    res.json({ success: true, export: { patient: { ...publicPatient(id, snap.data()), consent: c ? { given: true, version: c.version } : null, erasedReason: snap.data().erasedReason || "" }, orders: orders.docs.map(stripTimes), bills: bills.docs.map(stripTimes), note: "Only the data this system holds: registration details, orders (tests, sample number, status) and bills. It holds no test results or reports." } });
+  }));
+
+  // Removes a patient's personal details. Lab number, sample/bill numbers, tests and amounts stay: bills are accounting
+  // records, and how long they must be kept is a decision for the laboratory and its accountant.
+  router.post("/patients/:id/erase", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60), reason = clean(req.body?.reason, 200);
+    if (reason.length < 3) throw fail(400, "Enter the reason for erasing this patient's details.");
+    const ref = db.doc(`${col(businessId, "lab_patients")}/${id}`), snap = await ref.get();
+    if (!snap.exists) throw fail(404, "Patient not found.");
+    if (snap.data().erased) throw fail(409, "This patient's details are already erased.");
+    const orders = await db.collection(col(businessId, "lab_orders")).where("patientId", "==", id).get();
+    if (orders.docs.some(d => !["delivered", "cancelled"].includes(d.data().status))) throw fail(409, "This patient has an order that is still open. Deliver or cancel it first.");
+    const bills = await db.collection(col(businessId, "lab_bills")).where("patientId", "==", id).get();
+    const now = FieldValue.serverTimestamp();
+    const ops = [...orders.docs.map(d => [d.ref, { patientName: ERASED, collectionAddress: "", referredBy: "", updatedAt: now }]), ...bills.docs.map(d => [d.ref, { patientName: ERASED, updatedAt: now }])];
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = db.batch();
+      ops.slice(i, i + 400).forEach(([r, data]) => batch.update(r, data));
+      await batch.commit();
+    }
+    await ref.set({ name: ERASED, nameLower: "", phone: "", gender: "", dob: "", age: "", guardianName: "", address: "", erased: true, erasedAt: now, erasedBy: req.user.uid, erasedReason: reason, updatedAt: now }, { merge: true });
+    await audit(db, businessId, "patient_erased", req, role, { id, labNo: snap.data().labNo, orders: orders.size, bills: bills.size });
+    res.json({ success: true, ordersUpdated: orders.size, billsUpdated: bills.size });
   }));
 
   /* ---------- orders ---------- */
@@ -137,6 +255,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       for (const id of tests.ids) testSnaps.push(await tx.get(db.doc(`${col(businessId, "lab_tests")}/${id}`)));
       const billSeq = await tx.get(billCounter), sampleSeq = await tx.get(sampleCounter);
       if (!patientSnap.exists) throw fail(400, "Patient not found.");
+      if (patientSnap.data().erased) throw fail(400, "This patient's details have been erased. Register them again to place an order.");
       const chosen = testSnaps.map(snap => {
         if (!snap.exists || snap.data().active === false) throw fail(400, "One of the chosen tests is not available. Refresh and try again.");
         return { id: snap.id, ...snap.data() };

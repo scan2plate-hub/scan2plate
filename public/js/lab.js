@@ -1,17 +1,18 @@
-import { auth, db } from "./firebase.js?v=s2p-726866b2fdc9";
+import { auth, db } from "./firebase.js?v=s2p-0735b8c14360";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, onSnapshot, query, orderBy, limit, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-726866b2fdc9";
-import { can } from "./rbac.js?v=s2p-726866b2fdc9";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-726866b2fdc9";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-726866b2fdc9";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-726866b2fdc9";
+import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getBackendBaseUrl } from "./common.js?v=s2p-0735b8c14360";
+import { can } from "./rbac.js?v=s2p-0735b8c14360";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-0735b8c14360";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-0735b8c14360";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-0735b8c14360";
 
-const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), busy: false, ordersUnsub: null };
+const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 
+// POST when a body is given, otherwise GET. Patients, orders and bills are only read through the API (limited by role and logged).
 async function api(path, body) {
   const token = await auth.currentUser.getIdToken();
-  const response = await fetch(`${getBackendBaseUrl()}/api/lab/${encodeURIComponent(state.businessId)}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body || {}) });
+  const response = await fetch(`${getBackendBaseUrl()}/api/lab/${encodeURIComponent(state.businessId)}${path}`, body === undefined ? { headers: { Authorization: `Bearer ${token}` } } : { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body || {}) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
@@ -19,9 +20,11 @@ async function api(path, body) {
 async function guarded(button, work) {
   if (state.busy) return;
   state.busy = true; if (button) button.disabled = true;
-  try { await work(); } catch (error) { notify(error.message); }
+  try { await work(); await refresh(); } catch (error) { notify(error.message); }
   finally { state.busy = false; if (button) button.disabled = false; }
 }
+
+async function refresh() { await Promise.all([loadOrders(), loadBilling(), runSearch(), runPatientSearch()]).catch(() => {}); }
 
 onAuthStateChanged(auth, async user => {
   if (!user) return location.replace("./my-businesses.html");
@@ -41,22 +44,32 @@ onAuthStateChanged(auth, async user => {
 });
 
 function subscribe() {
-  const base = `restaurants/${state.businessId}`;
-  const fail = what => error => notify(`Could not load ${what}: ${error.code === "permission-denied" ? "you do not have access." : error.message}`);
-  const rows = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
-  onSnapshot(collection(db, `${base}/lab_tests`), s => { state.tests = rows(s).sort((a, b) => a.name.localeCompare(b.name)); renderTests(); renderTestPicker(); }, fail("tests"));
-  onSnapshot(collection(db, `${base}/lab_patients`), s => { state.patients = rows(s); renderPatients(); }, fail("patients"));
-  watchOrders();
-  if (can(state.role, "lab.bill")) {
-    onSnapshot(query(collection(db, `${base}/lab_bills`), orderBy("createdAt", "desc"), limit(100)), s => { state.bills = rows(s); renderBilling(); }, fail("bills"));
-    onSnapshot(query(collection(db, `${base}/lab_orders`), where("balance", ">", 0), limit(200)), s => { state.dues = rows(s).filter(o => o.status !== "cancelled"); renderBilling(); }, fail("dues"));
-  }
+  // The test catalogue holds no personal data, so it can still be read live.
+  onSnapshot(collection(db, `restaurants/${state.businessId}/lab_tests`), s => { state.tests = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); renderTests(); renderTestPicker(); }, error => notify(`Could not load tests: ${error.message}`));
+  loadOrders(); loadBilling();
+  // Refreshed every 20 s; the server logs one line per person per window, not one per refresh.
+  setInterval(() => { if (!document.hidden && !state.busy) loadOrders(); }, 20_000);
 }
-// Only the chosen day's orders are loaded.
-function watchOrders() {
-  state.ordersUnsub?.();
-  const date = $("oDate").value || todayIST();
-  state.ordersUnsub = onSnapshot(query(collection(db, `restaurants/${state.businessId}/lab_orders`), where("date", "==", date)), s => { state.orders = s.docs.map(d => ({ id: d.id, ...d.data() })); renderOrders(); }, error => notify(`Could not load orders: ${error.message}`));
+async function loadOrders() {
+  try { state.orders = (await api(`/orders?date=${encodeURIComponent($("oDate").value || todayIST())}`)).orders; renderOrders(); }
+  catch (error) { notify(`Could not load orders: ${error.message}`); }
+}
+async function loadBilling() {
+  if (!can(state.role, "lab.bill")) return;
+  try {
+    const [b, d] = await Promise.all([api("/bills"), api("/dues")]);
+    state.bills = b.bills; state.dues = d.dues; renderBilling();
+  } catch (error) { notify(`Could not load bills: ${error.message}`); }
+}
+// Patients are found by searching; the browser never receives the full list.
+async function search(q) { return q.length < 2 ? [] : (await api(`/patients?q=${encodeURIComponent(q)}`)).patients; }
+async function runSearch() {
+  const q = $("pFilter").value.trim(), seq = ++state.searchSeq;
+  try { const list = await search(q); if (seq === state.searchSeq) { state.patients = list; renderPatients(); } } catch (error) { if (seq === state.searchSeq) notify(error.message); }
+}
+async function runPatientSearch() {
+  const q = $("nPatientSearch").value.trim(), seq = ++state.pickSeq;
+  try { const list = await search(q); if (seq === state.pickSeq) { state.pickList = list; renderPatientResults(); } } catch (error) { if (seq === state.pickSeq) notify(error.message); }
 }
 
 function showTab(name) {
@@ -82,7 +95,7 @@ function renderOrders() {
       <td><div class="ph-actions" style="margin:0">${next ? btn(next[0], next[1], false) : ""}${canBill && o.status !== "cancelled" && o.balance > 0 ? btn("pay", "Collect balance") : ""}${btn("view", "Bill")}${canVoid && ["registered", "collected"].includes(o.status) ? btn("cancel", "Cancel") : ""}</div></td></tr>`;
   }).join("") || '<tr><td colspan="6" class="ph-muted">No orders for this day.</td></tr>';
 }
-$("oFilter").addEventListener("input", renderOrders); $("oDate").addEventListener("change", watchOrders);
+$("oFilter").addEventListener("input", renderOrders); $("oDate").addEventListener("change", loadOrders);
 $("oRows").addEventListener("click", event => {
   const b = event.target.closest("[data-act]"); if (!b) return;
   const o = state.orders.find(x => x.id === b.dataset.id), enc = encodeURIComponent(o.id), act = b.dataset.act;
@@ -108,14 +121,13 @@ $("payForm").addEventListener("submit", event => { event.preventDefault(); guard
 
 /* ================= new order ================= */
 function renderPatientResults() {
-  const q = $("nPatientSearch").value.trim().toLowerCase();
-  if (q.length < 2) { $("nPatientResults").innerHTML = ""; return; }
-  $("nPatientResults").innerHTML = state.patients.filter(p => `${p.name} ${p.phone} ${p.labNo}`.toLowerCase().includes(q)).slice(0, 8).map(p => `<button type="button" class="ph-result" data-pick="${esc(p.id)}">${esc(p.name)} <small>${esc(p.labNo)} · ${esc(p.phone)}</small></button>`).join("") || '<p class="ph-muted">No match. Register the patient in the Patients tab first.</p>';
+  if ($("nPatientSearch").value.trim().length < 2) { $("nPatientResults").innerHTML = ""; return; }
+  $("nPatientResults").innerHTML = (state.pickList || []).slice(0, 8).map(p => `<button type="button" class="ph-result" data-pick="${esc(p.id)}">${esc(p.name)} <small>${esc(p.labNo)} · ${esc(p.phone)}</small></button>`).join("") || '<p class="ph-muted">No match.</p>';
 }
-$("nPatientSearch").addEventListener("input", renderPatientResults);
+$("nPatientSearch").addEventListener("input", () => { clearTimeout(state.pickTimer); state.pickTimer = setTimeout(runPatientSearch, 350); });
 $("nPatientResults").addEventListener("click", event => {
   const b = event.target.closest("[data-pick]"); if (!b) return;
-  const p = state.patients.find(x => x.id === b.dataset.pick); $("nPatient").value = p.id; $("nPatientChosen").textContent = `Patient: ${p.name} (${p.labNo})`; $("nPatientResults").innerHTML = ""; $("nPatientSearch").value = "";
+  const p = (state.pickList || []).find(x => x.id === b.dataset.pick); $("nPatient").value = p.id; $("nPatientChosen").textContent = `Patient: ${p.name} (${p.labNo})`; $("nPatientResults").innerHTML = ""; $("nPatientSearch").value = ""; state.pickList = [];
 });
 function renderTestPicker() {
   const q = $("nTestSearch").value.trim().toLowerCase();
@@ -170,21 +182,34 @@ $("bRows").addEventListener("click", event => { const v = event.target.closest("
 
 /* ================= patients ================= */
 function renderPatients() {
-  renderPatientResults();
-  const q = $("pFilter").value.trim().toLowerCase();
-  if (q.length < 2) { $("pRows").innerHTML = '<tr><td colspan="4" class="ph-muted">Search to find a patient. The full list is not shown on screen.</td></tr>'; return; }
-  $("pRows").innerHTML = state.patients.filter(p => `${p.name} ${p.phone} ${p.labNo}`.toLowerCase().includes(q)).slice(0, 50).map(p => `<tr><td><strong>${esc(p.name)}</strong> <small>${esc(p.labNo)}</small></td><td>${esc(p.age !== "" && p.age != null ? `${p.age} y` : p.dob ? dmy(p.dob) : "—")} · ${esc(p.gender)}</td><td>${esc(p.phone)}</td><td><button class="ph-btn ghost small" type="button" data-edit="${esc(p.id)}">Edit</button></td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No match.</td></tr>';
+  if ($("pFilter").value.trim().length < 2) { $("pRows").innerHTML = '<tr><td colspan="4" class="ph-muted">Search to find a patient. The full list is never loaded. Each search is recorded.</td></tr>'; return; }
+  const canManage = can(state.role, "lab.manage");
+  $("pRows").innerHTML = state.patients.map(p => `<tr><td><strong>${esc(p.name)}</strong> <small>${esc(p.labNo)}</small></td><td>${esc(p.age !== "" && p.age != null ? `${p.age} y` : p.dob ? dmy(p.dob) : "—")} · ${esc(p.gender)}</td><td>${esc(p.phone)}</td><td><button class="ph-btn ghost small" type="button" data-edit="${esc(p.id)}">Edit</button>${canManage ? ` <button class="ph-btn ghost small" type="button" data-export="${esc(p.id)}">Export</button> <button class="ph-btn danger small" type="button" data-erase="${esc(p.id)}">Erase details</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No match. Search finds the start of a name, a phone number or a lab number.</td></tr>';
 }
-$("pFilter").addEventListener("input", renderPatients);
-$("pRows").addEventListener("click", event => { const e = event.target.closest("[data-edit]"); if (e) openPatient(state.patients.find(x => x.id === e.dataset.edit)); });
+$("pFilter").addEventListener("input", () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(runSearch, 350); });
+$("pRows").addEventListener("click", event => {
+  const e = event.target.closest("[data-edit]"), ex = event.target.closest("[data-export]"), er = event.target.closest("[data-erase]");
+  if (ex) return guarded(ex, async () => {
+    const { export: data } = await api(`/patients/${encodeURIComponent(ex.dataset.export)}/export`);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = `patient-${data.patient.labNo || "data"}.json`; a.click(); URL.revokeObjectURL(a.href);
+    notify("Export downloaded. It is a record of what this laboratory holds; keep it private.", true);
+  });
+  if (er) {
+    const p = state.patients.find(x => x.id === er.dataset.erase);
+    if (!confirm(`Erase the personal details of ${p?.name || "this patient"} (${p?.labNo || ""})?\n\nTheir name, phone, address, date of birth and guardian are removed for good. Order and bill numbers and amounts stay, because bills are accounting records. This cannot be undone.`)) return;
+    const reason = prompt("Reason for erasing (for example: patient request)?") || ""; if (!reason.trim()) return;
+    return guarded(er, async () => { const r = await api(`/patients/${encodeURIComponent(er.dataset.erase)}/erase`, { reason }); notify(`Details erased. ${r.ordersUpdated} order(s) and ${r.billsUpdated} bill(s) now show "Erased patient".`, true); });
+  }
+  if (e) openPatient(state.patients.find(x => x.id === e.dataset.edit));
+});
 function openPatient(p) {
   $("pForm").hidden = false; $("pId").value = p?.id || ""; $("pFormTitle").textContent = p ? `Edit ${p.name}` : "Register patient";
-  $("pName").value = p?.name || ""; $("pPhone").value = p?.phone || ""; $("pGender").value = p?.gender || ""; $("pAge").value = p?.age ?? ""; $("pDob").value = p?.dob || ""; $("pGuardian").value = p?.guardianName || ""; $("pAddr").value = p?.address || "";
+  $("pConsentWrap").hidden = Boolean(p); $("pConsent").checked = false; $("pName").value = p?.name || ""; $("pPhone").value = p?.phone || ""; $("pGender").value = p?.gender || ""; $("pAge").value = p?.age ?? ""; $("pDob").value = p?.dob || ""; $("pGuardian").value = p?.guardianName || ""; $("pAddr").value = p?.address || "";
   $("pForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 $("pNew").addEventListener("click", () => openPatient(null)); $("pCancel").addEventListener("click", () => { $("pForm").hidden = true; });
 $("pForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
-  const r = await api("/patients", { id: $("pId").value, name: $("pName").value, phone: $("pPhone").value, gender: $("pGender").value, age: $("pAge").value, dob: $("pDob").value, guardianName: $("pGuardian").value, address: $("pAddr").value });
+  const r = await api("/patients", { id: $("pId").value, name: $("pName").value, phone: $("pPhone").value, gender: $("pGender").value, age: $("pAge").value, dob: $("pDob").value, guardianName: $("pGuardian").value, address: $("pAddr").value, consent: $("pConsent").checked });
   $("pForm").hidden = true; notify(r.labNo ? `Patient registered. Lab number ${r.labNo}.` : "Patient saved.", true);
 }); });
 
