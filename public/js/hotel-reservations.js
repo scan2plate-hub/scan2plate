@@ -28,11 +28,11 @@
 import {
   RESERVATION_STATUS, normalizeReservationStatus, validateStayDates,
   normalizeBookingSource, asStayDate, quoteStay, round2
-} from "./hotel-core.js?v=s2p-1e07f0af8a93";
+} from "./hotel-core.js?v=s2p-861881b6be6e";
 import {
   roomNightKeysFor, validateLockRequest, lockConflicts, describeLockConflicts,
   planRoomNightChange, roomNightLock, releasesLocks
-} from "./hotel-inventory.js?v=s2p-1e07f0af8a93";
+} from "./hotel-inventory.js?v=s2p-861881b6be6e";
 
 export const ROOM_NIGHTS = "hotel_room_nights";
 export const RESERVATIONS = "hotel_reservations";

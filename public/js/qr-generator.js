@@ -1,6 +1,6 @@
-import { db } from "./firebase.js?v=s2p-1e07f0af8a93";
+import { db } from "./firebase.js?v=s2p-861881b6be6e";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { qs, escapeHtml } from "./common.js?v=s2p-1e07f0af8a93";
+import { qs, escapeHtml } from "./common.js?v=s2p-861881b6be6e";
 const restaurantIdEl=qs("#restaurantId"), startTableEl=qs("#startTable"), endTableEl=qs("#endTable"), generateBtn=qs("#generateBtn"), qrGrid=qs("#qrGrid"), msg=qs("#msg");
 const qrParams = new URLSearchParams(window.location.search);
 if (restaurantIdEl && qrParams.get("restaurantId")) restaurantIdEl.value = qrParams.get("restaurantId");
