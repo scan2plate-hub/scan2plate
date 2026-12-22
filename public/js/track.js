@@ -1,14 +1,10 @@
-import { db } from "./firebase.js?v=s2p-2f2417669e1d";
+import { db } from "./firebase.js?v=s2p-cd85f9b19a5b";
 import {
-  collection,
   doc,
   getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  where
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-2f2417669e1d";
+import { calculateOrderTotals, postPublicApi, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-cd85f9b19a5b";
 
 installAppSafety({ pageName: "Track Order", stuckTimeoutMs: 15000 });
 
@@ -280,31 +276,13 @@ async function loadRestaurantDetails(restaurantId) {
   }
 }
 
-function latestOrder(docs) {
-  return docs
-    .map(snapshot => ({ id: snapshot.id, ...snapshot.data() }))
-    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))[0] || null;
-}
-
 async function findOrder(searchTerm) {
   const value = String(searchTerm || "").trim();
   if (!value) return null;
-  const orders = collection(db, "orders");
-
-  if (/^ORD/i.test(value)) {
-    const results = await withTimeout(getDocs(query(orders, where("orderId", "==", value))), 12000, "Order lookup timed out.");
-    return latestOrder(results.docs);
-  }
-
-  const normalized = normalizePhone(value);
-  if (!normalized) return null;
-  const values = [...new Set([value, normalized, `91${normalized}`, `+91${normalized}`])];
-  const snapshots = await withTimeout(Promise.all(values.map(phone =>
-    getDocs(query(orders, where("customerPhone", "==", phone)))
-  )), 15000, "Phone lookup timed out.");
-  const unique = new Map();
-  snapshots.flatMap(snapshot => snapshot.docs).forEach(snapshot => unique.set(snapshot.id, snapshot));
-  return latestOrder([...unique.values()]);
+  // Resolved by the backend: Firestore no longer lets a browser list orders.
+  // The result is only a document id, which is then read directly below.
+  const result = await postPublicApi("/api/public/orders/lookup", { query: value });
+  return result.found ? { id: result.id, restaurantId: result.restaurantId } : null;
 }
 
 async function beginTracking(searchTerm) {

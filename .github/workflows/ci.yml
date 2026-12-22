@@ -1,0 +1,43 @@
+name: CI
+
+# Runs on every pull request and on pushes to main. It deploys nothing and
+# needs no secrets: the backend tests use an in-memory stand-in for Firebase,
+# and the rules tests use the local Firestore emulator.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history: the sitemap takes each page's lastmod from git.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - uses: actions/setup-java@v4          # the Firestore emulator needs Java
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - name: Backend and unit tests
+        run: npm test
+      - name: Firestore rules (emulator)
+        run: npm run test:rules
+      - name: Site build and SEO gates
+        run: npm run predeploy
+      - name: Generated files are committed
+        # Some node_modules files are tracked in this repository, and `npm ci` rewrites them, so they are excluded here.
+        run: git diff --exit-code --stat -- . ':(exclude)node_modules'
+      - name: Backend dependencies, high severity
+        run: npm audit --omit=dev --audit-level=high --prefix backend

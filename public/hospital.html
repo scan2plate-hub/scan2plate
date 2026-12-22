@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital front office · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">Hospital</strong><span id="phRole" class="ph-role"></span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="queue" class="on">OPD queue</button>
+      <button data-tab="patients">Patients</button>
+      <button data-tab="receipts" data-need="bill">Receipts</button>
+      <button data-tab="doctors" data-need="manage">Doctors</button>
+    </nav>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+  <p class="ph-muted" style="margin:8px 16px">Front office only: registration, queue tokens and consultation fees. No diagnoses, prescriptions or test results are stored here.</p>
+
+  <main>
+    <section data-panel="queue">
+      <div class="ph-card">
+        <h2>OPD queue</h2>
+        <div class="ph-inline"><select id="qDoctor" aria-label="Doctor"></select><input id="qDate" type="date" aria-label="Date" /></div>
+        <div id="qKpis" class="ph-kpis"></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Token</th><th>Patient</th><th>Status</th><th>Fee</th><th></th></tr></thead><tbody id="qRows"></tbody></table></div>
+      </div>
+      <form id="payForm" class="ph-card" hidden>
+        <h2 id="payTitle">Collect consultation fee</h2><input type="hidden" id="payVisit" />
+        <div class="ph-grid three">
+          <div><label for="payMode">Payment</label><select id="payMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></div>
+          <div><label for="payRef">Reference</label><input id="payRef" maxlength="60" /></div>
+          <div data-need="manage"><label for="payDisc">Concession % (manager)</label><input id="payDisc" type="number" min="0" max="100" step="1" value="0" /></div>
+          <div data-need="manage"><label for="payWhy">Reason for concession</label><input id="payWhy" maxlength="200" /></div>
+        </div>
+        <p id="paySummary" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Collect &amp; issue receipt</button><button class="ph-btn ghost" type="button" id="payCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="patients" hidden>
+      <div class="ph-card">
+        <div class="ph-head"><h2>Patients</h2><button id="pNew" class="ph-btn" type="button">+ Register patient</button></div>
+        <div class="ph-inline"><input id="pFilter" type="search" placeholder="Search the start of a name, a phone number or a UHID (at least 2 characters)" /></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Patient</th><th>Age / gender</th><th>Phone</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
+      </div>
+      <form id="pForm" class="ph-card" hidden>
+        <h2 id="pFormTitle">Register patient</h2><input type="hidden" id="pId" />
+        <div class="ph-grid three">
+          <div><label for="pName">Name *</label><input id="pName" maxlength="100" /></div>
+          <div><label for="pPhone">Phone *</label><input id="pPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="pGender">Gender *</label><select id="pGender"><option value="">—</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></div>
+          <div><label for="pAge">Age (or date of birth)</label><input id="pAge" type="number" min="0" max="120" step="1" /></div>
+          <div><label for="pDob">Date of birth</label><input id="pDob" type="date" /></div>
+          <div><label for="pGuardian">Guardian (for children)</label><input id="pGuardian" maxlength="100" /></div>
+        </div>
+        <label for="pAddr">Address</label><input id="pAddr" maxlength="200" />
+        <div id="pConsentWrap"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;margin-top:10px"><input id="pConsent" type="checkbox" style="margin-top:3px" /> <span>The patient (or their guardian) has been told that this hospital stores their name, phone number and visit and fee details, and agrees.</span></label>
+        <p class="ph-muted" style="margin:4px 0 0">Only the front-desk confirmation is recorded (who, when). Have your own wording reviewed by a lawyer.</p></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save patient</button><button class="ph-btn ghost" type="button" id="pCancel">Cancel</button></div>
+      </form>
+      <form id="vForm" class="ph-card" hidden>
+        <h2 id="vTitle">Book OPD visit</h2><input type="hidden" id="vPatient" />
+        <div class="ph-grid three"><div><label for="vDoctor">Doctor *</label><select id="vDoctor"></select></div><div><label for="vDate">Date</label><input id="vDate" type="date" /></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Issue token</button><button class="ph-btn ghost" type="button" id="vCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="receipts" hidden>
+      <div class="ph-card"><h2>Today</h2><div id="phToday" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Recent receipts</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Receipt</th><th>Date</th><th>Patient</th><th>Doctor</th><th>Mode</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody id="rRows"></tbody></table></div></div>
+    </section>
+
+    <section data-panel="doctors" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Doctors</h2><button id="dNew" class="ph-btn" type="button">+ Add doctor</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Doctor</th><th>Fee</th><th>Daily tokens</th><th></th></tr></thead><tbody id="dRows"></tbody></table></div></div>
+      <form id="dForm" class="ph-card" hidden>
+        <h2 id="dFormTitle">Add doctor</h2><input type="hidden" id="dId" />
+        <div class="ph-grid three">
+          <div><label for="dName">Name *</label><input id="dName" maxlength="80" /></div>
+          <div><label for="dSpec">Speciality</label><input id="dSpec" maxlength="60" /></div>
+          <div><label for="dFee">Consultation fee ₹ *</label><input id="dFee" type="number" min="0" step="0.01" /></div>
+          <div><label for="dGst">GST %</label><select id="dGst"><option selected>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div>
+          <div><label for="dMax">Daily token limit (0 = none)</label><input id="dMax" type="number" min="0" max="500" step="1" value="0" /></div>
+          <div><label for="dActive">Available</label><select id="dActive"><option value="1">Yes</option><option value="0">No</option></select></div>
+        </div>
+        <p class="ph-muted">Healthcare services by clinical establishments are generally GST-exempt, so GST defaults to 0%. Confirm with your accountant. Changing the fee does not change visits already booked.</p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save doctor</button><button class="ph-btn ghost" type="button" id="dCancel">Cancel</button></div>
+      </form>
+    </section>
+  </main>
+
+  <div id="phInvoice" class="ph-invoice" hidden></div>
+  <script type="module" src="./js/hospital.js?v=s2p-cd85f9b19a5b"></script>
+</body>
+</html>

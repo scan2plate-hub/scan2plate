@@ -19,18 +19,18 @@ import { execFileSync } from "node:child_process";
 const SITE = "https://scan2plate.com";
 
 // Navigation, conversion, trust and legal. Things a visitor reaches directly.
-const PAGES = ["index", "about", "contact", "demo", "features", "pricing", "download",
+const PAGES = ["index", "products", "industries", "about", "contact", "demo", "features", "pricing", "download",
   "blog", "cookie-policy", "privacy-policy", "refund-policy", "terms-of-service",
   "security", "testimonials", "case-studies"];
 
 // Everything that targets a commercial keyword.
-const SOLUTIONS = ["restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering",
+const SOLUTIONS = ["products/restaurant", "products/hotel", "restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering",
   "digital-menu", "table-ordering-system", "kitchen-display-system", "restaurant-inventory",
   "restaurant-analytics", "cafe-billing-software", "cloud-kitchen-software",
   "restaurant-management-software", "petpooja-alternative",
   // Phase 4 additions appear here automatically once the files exist.
   "gst-billing-software-restaurant", "kot-software", "food-court-billing-software",
-  "hotel-restaurant-billing-software", "restaurant-pre-order-system"];
+  "hotel-restaurant-billing-software"];
 
 const exists = n => { try { return statSync(`public/${n}.html`).isFile(); } catch { return false; } };
 

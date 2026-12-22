@@ -15,17 +15,17 @@
    hold no money secrets and are written straight to Firestore,
    where the Super Admin rules already apply.
 ========================================================= */
-import { db } from "./firebase.js?v=s2p-2f2417669e1d";
+import { db } from "./firebase.js?v=s2p-cd85f9b19a5b";
 import {
   collection, doc, addDoc, setDoc, deleteDoc, getDocs, onSnapshot, query, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { listBusinessTypes, businessTypeLabel, normalizeBusinessType } from "./business-types.js?v=s2p-2f2417669e1d";
+import { listBusinessTypes, businessTypeLabel, normalizeBusinessType } from "./business-types.js?v=s2p-cd85f9b19a5b";
 import {
   formatMoney, statusLabel, statusTone, toDate, planPrice, offerIsLive,
   normalizeCouponCode, isCouponOffer
-} from "./subscription-core.js?v=s2p-2f2417669e1d";
-import { savePlan, clearSubscriptionCache } from "./subscription-client.js?v=s2p-2f2417669e1d";
-import { getBackendBaseUrl } from "./common.js?v=s2p-2f2417669e1d";
+} from "./subscription-core.js?v=s2p-cd85f9b19a5b";
+import { savePlan, clearSubscriptionCache } from "./subscription-client.js?v=s2p-cd85f9b19a5b";
+import { getBackendBaseUrl } from "./common.js?v=s2p-cd85f9b19a5b";
 
 const esc = value => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -56,7 +56,6 @@ const FEATURE_FIELDS = [
   ["inventory", "Inventory"],
   ["reports", "Reports"],
   ["onlineOrders", "Online Orders"],
-  ["preOrder", "Pre-Orders"],
   ["whatsapp", "WhatsApp Alerts"],
   ["advancedReports", "Advanced Reports"],
   ["hotelRooms", "Rooms"],

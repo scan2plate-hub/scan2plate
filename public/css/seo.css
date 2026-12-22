@@ -55,3 +55,33 @@
   .seo-hero h1{font-size:38px}
   .seo-hero p{font-size:16px}
 }
+
+/* ---- Phase 3: mobile menu, company block, product cards ---- */
+.seo-menu{display:none;margin-left:auto;position:relative}
+.seo-menu summary{list-style:none;cursor:pointer;padding:9px 14px;border:1px solid #eadac8;border-radius:12px;background:#fff;font-weight:800;color:#21160f}
+.seo-menu summary::-webkit-details-marker{display:none}
+.seo-menu-list{position:absolute;right:0;top:calc(100% + 8px);z-index:30;display:grid;gap:4px;min-width:220px;padding:10px;border:1px solid #eadac8;border-radius:16px;background:#fff;box-shadow:0 20px 40px rgba(80,50,17,.16)}
+.seo-menu-list a:not(.btn){padding:10px 12px;border-radius:10px;font-weight:800;color:#2b2018}
+.seo-menu-list a:not(.btn):hover{background:#fff4e6;color:#d86600}
+.seo-menu-list .btn{margin-top:6px;text-align:center}
+.seo-company{margin-top:22px;padding-top:18px;border-top:1px solid #3a3027;font-size:13px;color:#bfb2a3}
+.seo-company p{margin:4px 0}
+.seo-company a{color:#f7eadc;text-decoration:underline}
+.seo-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin:20px 0 8px}
+.seo-product-card{display:flex;flex-direction:column;padding:20px;border:1px solid #eadac8;border-radius:18px;background:#fff;box-shadow:0 10px 24px rgba(80,50,17,.06)}
+.seo-product-card h3{margin:12px 0 6px;font-size:19px;color:#21160f}
+.seo-product-card p{margin:0 0 10px;font-size:15px;line-height:1.6;color:#5f5348}
+.seo-product-card ul{margin:0 0 14px;padding-left:18px;font-size:14px;color:#5f5348;line-height:1.6}
+.seo-product-card .seo-card-actions{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+.seo-icon{display:block;width:46px;height:46px;padding:10px;border-radius:14px;background:#fff2df;color:#d86600}
+.seo-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.seo-status{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.seo-status.live{background:#e6f7ea;color:#1f7a33}
+.seo-status.soon{background:#fff3e0;color:#b45f06}
+.seo-price{color:#d86600;font-weight:900}
+.seo-notice{padding:16px 18px;border:1px solid #f4ddc2;border-radius:14px;background:#fff8ee;color:#5f5348}
+.seo-table{width:100%;border-collapse:collapse;margin:16px 0;font-size:16px}
+.seo-table th,.seo-table td{padding:10px 12px;border-bottom:1px solid #eadac8;text-align:left}
+.seo-table tfoot td{font-weight:900}
+@media (max-width:820px){.seo-menu{display:block}}
+.seo-content.seo-wide{max-width:1180px}

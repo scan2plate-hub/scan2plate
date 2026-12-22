@@ -38,8 +38,9 @@ await env.withSecurityRulesDisabled(async ctx => {
   await setDoc(doc(db, "superAdmins", SUPER_UID), { role: "super_admin", status: "active" });
   await setDoc(doc(db, "subscriptionPlans", "p1"), { name: "Starter", monthlyPrice: 499 });
   await setDoc(doc(db, "offers", "o1"), { code: "FREE100", discountValue: 100 });
-  await setDoc(doc(db, "subscriptions", "sub1"), { restaurantId: RID, status: "active" });
-  await setDoc(doc(db, "auditLogs", "log1"), { action: "staff_login" });
+  await setDoc(doc(db, "subscriptions", "sub1"), { restaurantId: RID, businessId: RID, status: "active" });
+  await setDoc(doc(db, "subscriptions", "sub2"), { restaurantId: RID2, businessId: RID2, status: "active" });
+  await setDoc(doc(db, "auditLogs", "log1"), { action: "staff_login", restaurantId: RID });
 
   // A hotel, its own records, and a SECOND hotel to prove isolation.
   await setDoc(doc(db, "restaurants", RID, "hotel_rooms", "101"), { roomNumber: "101", status: "AVAILABLE" });
@@ -416,4 +417,330 @@ test("SECTION 25: a closed day is created once and can never be rewritten", asyn
   // Staff may read the day that was closed; another property may not.
   await assertSucceeds(getDoc(doc(staff, "hotelNightAudits", `${RID}_2026-10-05`)));
   await assertFails(setDoc(doc(staff, "hotelNightAudits", "forged"), { restaurantId: RID2, businessDate: "2026-10-05" }));
+});
+
+/* ================= phase 1.5 hardening: cross-tenant access ================= */
+
+test("a signed-in account of ANOTHER business cannot edit or delete this restaurant's orders", async () => {
+  await assertFails(updateDoc(doc(other, "orders", "ORD1"), { paymentStatus: "paid" }));
+  await assertFails(deleteDoc(doc(other, "orders", "ORD1")));
+});
+
+test("the restaurant's owner and staff can still update an order", async () => {
+  await assertSucceeds(updateDoc(doc(owner, "orders", "ORD1"), { status: "preparing" }));
+  await assertSucceeds(updateDoc(doc(staff, "orders", "ORD1"), { status: "ready" }));
+});
+
+test("a signed-in stranger cannot read another business's subscription", async () => {
+  await assertFails(getDoc(doc(other, "subscriptions", "sub1")));
+  await assertFails(getDocs(collection(other, "subscriptions")));
+});
+
+test("staff and owner read their own subscription by businessId; not another business's", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDocs(query(collection(owner, "subscriptions"), where("businessId", "==", RID))));
+  await assertSucceeds(getDocs(query(collection(staff, "subscriptions"), where("businessId", "==", RID))));
+  await assertFails(getDocs(query(collection(owner, "subscriptions"), where("businessId", "==", RID2))));
+  await assertSucceeds(getDocs(collection(sup, "subscriptions")));
+});
+
+test("a signed-in stranger cannot list or read audit logs", async () => {
+  await assertFails(getDoc(doc(other, "auditLogs", "log1")));
+  await assertFails(getDocs(collection(other, "auditLogs")));
+  await assertSucceeds(getDoc(doc(staff, "auditLogs", "log1")));
+  await assertSucceeds(getDocs(collection(sup, "auditLogs")));
+});
+
+test("a signed-in stranger cannot read a restaurant's staff records; staff can read their own", async () => {
+  await assertFails(getDoc(doc(other, "restaurants", RID, "users", "manager_example_com")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "users", "owner_example_com")));
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "users", "manager_example_com")));
+  await assertFails(getDoc(doc(staff, "restaurants", RID, "users", "owner_example_com")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "users", "manager_example_com")));
+});
+
+/* ================= phase 1.5b: orders can no longer be listed publicly ================= */
+
+test("an anonymous customer can read ONE order by id but cannot list orders", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDoc(doc(anon, "orders", "ORD1")));
+  await assertFails(getDocs(collection(anon, "orders")));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("restaurantId", "==", RID))));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("customerPhone", "==", "+919876543210"))));
+  await assertFails(getDocs(query(collection(anon, "orders"), where("orderId", "==", "ORD1"))));
+});
+
+test("a signed-in stranger cannot list another restaurant's orders", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertFails(getDocs(query(collection(other, "orders"), where("restaurantId", "==", RID))));
+  await assertFails(getDocs(collection(other, "orders")));
+});
+
+test("staff and owner can list their own restaurant's orders, scoped by restaurantId", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDocs(query(collection(owner, "orders"), where("restaurantId", "==", RID))));
+  await assertSucceeds(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID))));
+  await assertFails(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID2))));
+  await assertFails(getDocs(collection(staff, "orders")));
+});
+
+test("the offline-sync idempotency query works for staff when scoped to their restaurant", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await assertSucceeds(getDocs(query(collection(staff, "orders"), where("restaurantId", "==", RID), where("offlineId", "in", ["a", "b"]))));
+  await assertFails(getDocs(query(collection(staff, "orders"), where("offlineId", "in", ["a", "b"]))));
+});
+
+test("a super admin can list every order", async () => {
+  await assertSucceeds(getDocs(collection(sup, "orders")));
+});
+
+/* ================= phase 2: memberships and branches ================= */
+
+test("memberships: a person reads their own, never another's, and nobody can write", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "memberships", `${OWNER_UID}_${RID}`), { uid: OWNER_UID, businessId: RID, role: "owner", status: "active" });
+    await setDoc(doc(ctx.firestore(), "memberships", `${STAFF_UID}_${RID}`), { uid: STAFF_UID, businessId: RID, role: "manager", status: "active" });
+  });
+  await assertSucceeds(getDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`)));
+  await assertSucceeds(getDocs(query(collection(owner, "memberships"), where("uid", "==", OWNER_UID))));
+  await assertFails(getDoc(doc(owner, "memberships", `${STAFF_UID}_${RID}`)));
+  await assertFails(getDocs(query(collection(owner, "memberships"), where("businessId", "==", RID))));
+  await assertFails(getDoc(doc(anon, "memberships", `${OWNER_UID}_${RID}`)));
+  await assertSucceeds(getDocs(collection(sup, "memberships")));
+});
+
+test("memberships cannot be forged: no client may create, edit or delete one", async () => {
+  await assertFails(setDoc(doc(other, "memberships", `${OTHER_UID}_${RID}`), { uid: OTHER_UID, businessId: RID, role: "owner", status: "active" }));
+  await assertFails(setDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`), { uid: OWNER_UID, businessId: RID, role: "owner", status: "active" }));
+  await assertFails(updateDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`), { role: "owner" }));
+  await assertFails(deleteDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`)));
+  await assertFails(setDoc(doc(sup, "memberships", "x"), { uid: "x" }));
+});
+
+test("branches: staff of the business can read them, a stranger cannot", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "branches", "main"), { name: "Main" });
+  });
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "branches", "main")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "branches", "main")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "branches", "main")));
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "branches", "main")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "branches", "x"), { name: "X" }));
+});
+
+/* ================= phase 4: pharmacy ================= */
+
+test("pharmacy: staff read the stock and invoices, cannot write them; strangers see nothing", async () => {
+  const names = ["pharmacy_medicines", "pharmacy_batches", "pharmacy_suppliers", "pharmacy_customers", "pharmacy_purchases", "pharmacy_sales"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", totalStock: 5 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // Stock and invoices are written by the backend only: a staff member's own
+    // client cannot raise stock or edit a bill.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { totalStock: 9999 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+test("pharmacy: another business's staff cannot read this pharmacy", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "restaurants", RID2, "pharmacy_sales", "s1"), { totalValue: 1 });
+  });
+  await assertFails(getDoc(doc(staff, "restaurants", RID2, "pharmacy_sales", "s1")));
+});
+
+/* ================= phase 4: retail ================= */
+
+test("retail: staff read products, sales and returns but cannot write them; strangers see nothing", async () => {
+  const names = ["retail_products", "retail_suppliers", "retail_purchases", "retail_sales", "retail_returns"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", totalStock: 5 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { totalStock: 9999 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+/* ================= phase 4: salon ================= */
+
+test("salon: staff read the book and sales but cannot write them; the booking lock is not client-readable by outsiders", async () => {
+  const names = ["salon_services", "salon_stylists", "salon_appointments", "salon_sales", "salon_config"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed" });
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "salon_locks", "st1_2026-10-01"), { n: 1 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { name: "forged" }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+  await assertFails(getDoc(doc(staff, "restaurants", RID, "salon_locks", "st1_2026-10-01")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "salon_locks", "st1_2026-10-01"), { n: 0 }));
+});
+
+/* ================= phase 4: gym ================= */
+
+test("gym: staff read members, plans, invoices and check-ins but cannot write them; strangers see nothing", async () => {
+  const names = ["gym_plans", "gym_members", "gym_sales", "gym_checkins"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", endDate: "2026-12-31" });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // A member's expiry date can only be moved by the backend, never by a staff client.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { endDate: "2099-01-01" }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+/* ================= phase 4: school ================= */
+
+test("school: staff read classes, students, fees, charges, receipts and registers but cannot write them; strangers see nothing", async () => {
+  const names = ["school_classes", "school_students", "school_fees", "school_charges", "school_receipts", "school_attendance"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", paid: 0, amount: 100 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // A fee can only be marked paid by the backend, never by a staff client.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { paid: 100 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+/* ================= phase 4: photography ================= */
+
+test("photography: staff read packages, team, bookings, payments and date locks but cannot write them; strangers see nothing", async () => {
+  const names = ["photo_packages", "photo_team", "photo_bookings", "photo_payments", "photo_locks"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", paid: 0 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // A photographer's date can only be reserved (or freed) by the backend.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { paid: 999999 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+/* ================= phase 4: hospital front office ================= */
+
+test("hospital: staff can read the doctor list only; patients, visits, receipts and tokens (hospitalData/) are closed to every browser, owner included", async () => {
+  const closed = ["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "hospital_doctors", "x1"), { name: "seed" });
+    for (const n of closed) await setDoc(doc(ctx.firestore(), "hospitalData", RID, n, "x1"), { name: "seed", next: 1 });
+  });
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "hospital_doctors", "x1")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "hospital_doctors", "new"), { name: "forged" }));
+  for (const n of closed) for (const who of [staff, owner, other, anon]) {
+    await assertFails(getDoc(doc(who, "hospitalData", RID, n, "x1")));
+    await assertFails(getDocs(collection(who, "hospitalData", RID, n)));
+    await assertFails(setDoc(doc(who, "hospitalData", RID, n, "new"), { name: "forged" }));
+    await assertFails(updateDoc(doc(who, "hospitalData", RID, n, "x1"), { next: 99 }));
+    await assertFails(deleteDoc(doc(who, "hospitalData", RID, n, "x1")));
+  }
+});
+
+/* ================= phase 5: platform settings ================= */
+
+test("platformSettings: company details and staging switches are readable and writable by nobody from a browser", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "platformSettings", "company"), { gstin: "10ABVCS4198Q1ZC", version: 1 });
+    await setDoc(doc(ctx.firestore(), "platformSettings", "products"), { staging: { pharmacy: true } });
+    await setDoc(doc(ctx.firestore(), "platformSettings", "company", "history", "000001"), { by: "u" });
+  });
+  for (const who of [anon, other, staff, owner]) {
+    for (const path of [["platformSettings", "company"], ["platformSettings", "products"], ["platformSettings", "company", "history", "000001"]]) {
+      await assertFails(getDoc(doc(who, ...path)));
+      await assertFails(setDoc(doc(who, ...path), { gstin: "FORGED" }));
+    }
+  }
+});
+
+/* ================= phase 6: bridge ================= */
+
+test("bridge: staff read devices and jobs but cannot write them; strangers see nothing", async () => {
+  const names = ["bridge_devices", "bridge_jobs"];
+  await env.withSecurityRulesDisabled(async ctx => { for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed" }); });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { name: "x" }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+test("bridge: pairing codes and device secrets are closed to every browser, owners included", async () => {
+  const paths = [["bridgePairings", "h1"], ["bridgeSecrets", "d1"], ["bridgeDevicesIndex", "d1"]];
+  await env.withSecurityRulesDisabled(async ctx => { for (const p of paths) await setDoc(doc(ctx.firestore(), ...p), { tokenHash: "x" }); });
+  for (const who of [anon, other, staff, owner]) for (const p of paths) {
+    await assertFails(getDoc(doc(who, ...p)));
+    await assertFails(setDoc(doc(who, ...p), { tokenHash: "forged" }));
+  }
+});
+
+test("invoices: the queue, the issued invoices and the counters are closed to every browser, owners and the invoiced customer included", async () => {
+  const paths = [["invoiceQueue", "p1"], ["subscriptionInvoices", "p1"], ["invoiceCounters", "2026-27"]];
+  await env.withSecurityRulesDisabled(async ctx => { for (const p of paths) await setDoc(doc(ctx.firestore(), ...p), { ownerUid: "owner", totalPaise: 49900, next: 2 }); });
+  for (const who of [anon, other, staff, owner]) for (const p of paths) {
+    await assertFails(getDoc(doc(who, ...p)));
+    await assertFails(setDoc(doc(who, ...p), { totalPaise: 1 }));
+    await assertFails(deleteDoc(doc(who, ...p)));
+  }
+});
+
+/* ================= phase 4: laboratory front office ================= */
+
+test("laboratory: staff can read the test catalogue only; patients, orders and bills (labData/) are closed to every browser, owner included", async () => {
+  const closed = ["lab_patients", "lab_orders", "lab_bills"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_tests", "x1"), { name: "seed" });
+    for (const n of closed) await setDoc(doc(ctx.firestore(), "labData", RID, n, "x1"), { name: "seed", total: 1 });
+  });
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "lab_tests", "x1")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "lab_tests", "x1")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "lab_tests", "x1")));
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "lab_tests", "x1")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "lab_tests", "new"), { name: "forged" }));
+  for (const n of closed) for (const who of [staff, owner, other, anon]) {
+    await assertFails(getDoc(doc(who, "labData", RID, n, "x1")));
+    await assertFails(getDocs(collection(who, "labData", RID, n)));
+    await assertFails(setDoc(doc(who, "labData", RID, n, "new"), { name: "forged" }));
+    await assertFails(updateDoc(doc(who, "labData", RID, n, "x1"), { total: 99 }));
+    await assertFails(deleteDoc(doc(who, "labData", RID, n, "x1")));
+  }
 });

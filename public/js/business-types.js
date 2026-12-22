@@ -26,7 +26,6 @@ export const MODULES = {
   liveOrders: "Live Orders",
   quickBilling: "Quick Billing",
   onlineOrders: "Online Orders",
-  preOrder: "Pre-Orders",
   kot: "KOT / Kitchen",
   kitchenDisplay: "Kitchen Display",
   tables: "Tables",
@@ -67,7 +66,40 @@ export const MODULES = {
   corporate: "Corporate & Agents",
   lostFound: "Lost & Found",
   linen: "Linen",
-  minibar: "Minibar"
+  minibar: "Minibar",
+  pharmacyBilling: "Pharmacy Billing",
+  pharmacyMedicines: "Medicine Catalogue",
+  pharmacyStock: "Batches & Stock",
+  pharmacyAlerts: "Expiry & Stock Alerts",
+  pharmacySales: "Pharmacy Sales",
+  retailBilling: "Retail Billing",
+  retailProducts: "Products & Variants",
+  retailStock: "Stock",
+  retailSales: "Retail Sales",
+  retailReturns: "Returns & Credit Notes",
+  salonBooking: "Appointment Book",
+  salonCheckout: "Salon Checkout",
+  salonStylists: "Stylists & Commission",
+  gymCheckIn: "Check-in",
+  gymMembers: "Members",
+  gymPlans: "Membership Plans",
+  gymSales: "Gym Sales",
+  schoolStudents: "Students & Classes",
+  schoolFees: "Fees & Dues",
+  schoolAttendance: "Attendance",
+  schoolReceipts: "Fee Receipts",
+  photoBookings: "Bookings",
+  photoPackages: "Packages",
+  photoTeam: "Photographers",
+  photoPayments: "Payments",
+  hospitalQueue: "OPD Queue",
+  hospitalPatients: "Patients",
+  hospitalDoctors: "Doctors",
+  hospitalBilling: "OPD Billing",
+  labOrders: "Orders",
+  labPatients: "Patients",
+  labTests: "Test catalogue",
+  labBilling: "Billing & dues",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -107,7 +139,7 @@ const COMMON_MODULES = ["dashboard", "quickBilling", "reports", "staff"];
 
 // Food businesses that seat customers at tables and run a kitchen.
 const DINE_IN = {
-  modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "preOrder", "kot", "kitchenDisplay", "tables", "menu", "inventory", "qrOrdering", "payroll"],
+  modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "kot", "kitchenDisplay", "tables", "menu", "inventory", "qrOrdering", "payroll"],
   settings: [...COMMON_SETTINGS, "tables", "kitchen", "menu", "inventory", "onlineOrders"]
 };
 
@@ -115,6 +147,49 @@ const DINE_IN = {
 const COUNTER_SERVICE = {
   modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "menu", "inventory", "qrOrdering"],
   settings: [...COMMON_SETTINGS, "menu", "inventory", "onlineOrders"]
+};
+
+// A pharmacy: counter billing against batch-tracked stock. None of the food
+// modules apply, so none are listed.
+const PHARMACY = {
+  modules: [...COMMON_MODULES, "pharmacyBilling", "pharmacyMedicines", "pharmacyStock", "pharmacyAlerts", "pharmacySales"],
+  settings: [...COMMON_SETTINGS]
+};
+
+// A retail / clothing store: counter billing against variant-level stock.
+const RETAIL = {
+  modules: [...COMMON_MODULES, "retailBilling", "retailProducts", "retailStock", "retailSales", "retailReturns"],
+  settings: [...COMMON_SETTINGS]
+};
+
+// A gym: members, memberships, check-ins and renewals. No food modules.
+const GYM = {
+  modules: [...COMMON_MODULES, "gymCheckIn", "gymMembers", "gymPlans", "gymSales"],
+  settings: [...COMMON_SETTINGS]
+};
+
+// A school or college: students, classes, fees and attendance. No food modules.
+const SCHOOL = {
+  modules: [...COMMON_MODULES, "schoolStudents", "schoolFees", "schoolAttendance", "schoolReceipts"],
+  settings: [...COMMON_SETTINGS]
+};
+
+// A photography / wedding studio: bookings, packages, payments, delivery. No food modules.
+const PHOTOGRAPHY = {
+  modules: [...COMMON_MODULES, "photoBookings", "photoPackages", "photoTeam", "photoPayments"],
+  settings: [...COMMON_SETTINGS]
+};
+
+// A hospital FRONT OFFICE: patient registration, doctors, OPD queue and billing. No clinical records, no food modules.
+const HOSPITAL = {
+  modules: [...COMMON_MODULES, "hospitalQueue", "hospitalPatients", "hospitalDoctors", "hospitalBilling"],
+  settings: [...COMMON_SETTINGS]
+};
+
+// A laboratory FRONT OFFICE: patients, test catalogue, orders with billing and dues, sample numbers and order status. No test results or reports.
+const LABORATORY = {
+  modules: [...COMMON_MODULES, "labOrders", "labPatients", "labTests", "labBilling"],
+  settings: [...COMMON_SETTINGS]
 };
 
 const TYPES = [
@@ -129,7 +204,7 @@ const TYPES = [
   {
     id: "bakery",
     label: "Bakery",
-    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "preOrder", "products", "menu", "inventory", "qrOrdering", "customOrders"],
+    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "products", "menu", "inventory", "qrOrdering", "customOrders"],
     settings: [...COMMON_SETTINGS, "products", "menu", "inventory", "onlineOrders"]
   },
   {
@@ -143,7 +218,7 @@ const TYPES = [
   {
     id: "cloud_kitchen",
     label: "Cloud Kitchen",
-    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "preOrder", "kot", "kitchenDisplay", "menu", "inventory", "payroll"],
+    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "kot", "kitchenDisplay", "menu", "inventory", "payroll"],
     settings: [...COMMON_SETTINGS, "kitchen", "menu", "inventory", "onlineOrders"]
   },
   {
@@ -153,6 +228,41 @@ const TYPES = [
       other food business. Nothing here is subtracted from any other type —
       the PMS module ids appear on this type alone.
     */
+    id: "pharmacy",
+    label: "Pharmacy",
+    ...PHARMACY
+  },
+  {
+    id: "retail",
+    label: "Retail Store",
+    ...RETAIL
+  },
+  {
+    id: "gym",
+    label: "Gym",
+    ...GYM
+  },
+  {
+    id: "school",
+    label: "School / College",
+    ...SCHOOL
+  },
+  {
+    id: "photography",
+    label: "Photography Studio",
+    ...PHOTOGRAPHY
+  },
+  {
+    id: "hospital",
+    label: "Hospital / Clinic (front office)",
+    ...HOSPITAL
+  },
+  {
+    id: "laboratory",
+    label: "Laboratory / Diagnostics (front office)",
+    ...LABORATORY
+  },
+  {
     id: "hotel",
     label: "Hotel",
     modules: [
@@ -182,7 +292,7 @@ const TYPES = [
   {
     id: "salon",
     label: "Salon",
-    modules: [...COMMON_MODULES, "appointments", "services", "inventory", "payroll"],
+    modules: [...COMMON_MODULES, "appointments", "services", "inventory", "payroll", "salonBooking", "salonCheckout", "salonStylists"],
     settings: [...COMMON_SETTINGS, "salon", "inventory"]
   },
   {

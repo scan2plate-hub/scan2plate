@@ -1,4 +1,4 @@
-import { app, db, auth } from "./firebase.js?v=s2p-2f2417669e1d";
+import { app, db, auth } from "./firebase.js?v=s2p-cd85f9b19a5b";
 import {
   collection,
   doc,
@@ -16,17 +16,17 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { signOut, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-import { mountSafeReset } from "./safe-reset.js?v=s2p-2f2417669e1d";
-import { extractTextFromPdf, parseSupplierBillText, renderPdfFirstPage } from "./bill-import-service.js?v=s2p-2f2417669e1d";
-import { canAccessModule, resolveAllowedModules, getBackendBaseUrl, calculateOrderTotals, taxPercentFromSettings, getBusinessDate, normalizeResetTime, installAppSafety, registerCleanup, guardedAction, closeStaleOverlays, readValidatedLocal, debounce, setHtmlIfChanged, formatBillSerial, billDisplayNumber, allocateFromCounter, currencyFormatter, takeWindow, resetWindow, openWindowFully, showMoreMarkup, bindShowMore, reconcileKeyedList, resetKeyedList, resolveActiveRestaurantId } from "./common.js?v=s2p-2f2417669e1d";
-import { subscribeOrders, refreshOrders, getLoadedOrders } from "./orders-store.js?v=s2p-2f2417669e1d";
-import { applyBusinessTypeUi, typeSpecificSettingFields } from "./business-type-ui.js?v=s2p-2f2417669e1d";
-import { resolveBusinessType } from "./business-types.js?v=s2p-2f2417669e1d";
-import { loadPlanLimits, checkLimit, checkLimitFor } from "./plan-limits.js?v=s2p-2f2417669e1d";
-import { normalizeOrderType, orderTypeLabel, orderTypeOf, needsTable, needsDeliveryAddress, deliveryFeeFor, formatDeliveryAddress, orderDestinationText, validateOrderTypeDetails } from "./order-types.js?v=s2p-2f2417669e1d";
-import { CLOSED_WORKFLOW_STATUSES, openBillForTable, tableSelectionPlan } from "./table-bills.js?v=s2p-2f2417669e1d";
-import { ALL_CATEGORIES, categoryListModel, resolveSelectedCategory, itemMatches } from "./menu-categories.js?v=s2p-2f2417669e1d";
-import { PAYMENT_METHODS, billActionState, paymentMethodLabel } from "./billing-actions.js?v=s2p-2f2417669e1d";
+import { mountSafeReset } from "./safe-reset.js?v=s2p-cd85f9b19a5b";
+import { extractTextFromPdf, parseSupplierBillText, renderPdfFirstPage } from "./bill-import-service.js?v=s2p-cd85f9b19a5b";
+import { canAccessModule, resolveAllowedModules, getBackendBaseUrl, calculateOrderTotals, taxPercentFromSettings, getBusinessDate, normalizeResetTime, installAppSafety, registerCleanup, guardedAction, closeStaleOverlays, readValidatedLocal, debounce, setHtmlIfChanged, formatBillSerial, billDisplayNumber, allocateFromCounter, currencyFormatter, takeWindow, resetWindow, openWindowFully, showMoreMarkup, bindShowMore, reconcileKeyedList, resetKeyedList, resolveActiveRestaurantId } from "./common.js?v=s2p-cd85f9b19a5b";
+import { subscribeOrders, refreshOrders, getLoadedOrders } from "./orders-store.js?v=s2p-cd85f9b19a5b";
+import { applyBusinessTypeUi, typeSpecificSettingFields } from "./business-type-ui.js?v=s2p-cd85f9b19a5b";
+import { resolveBusinessType } from "./business-types.js?v=s2p-cd85f9b19a5b";
+import { loadPlanLimits, checkLimit, checkLimitFor } from "./plan-limits.js?v=s2p-cd85f9b19a5b";
+import { normalizeOrderType, orderTypeLabel, orderTypeOf, needsTable, needsDeliveryAddress, deliveryFeeFor, formatDeliveryAddress, orderDestinationText, validateOrderTypeDetails } from "./order-types.js?v=s2p-cd85f9b19a5b";
+import { CLOSED_WORKFLOW_STATUSES, openBillForTable, tableSelectionPlan } from "./table-bills.js?v=s2p-cd85f9b19a5b";
+import { ALL_CATEGORIES, categoryListModel, resolveSelectedCategory, itemMatches } from "./menu-categories.js?v=s2p-cd85f9b19a5b";
+import { PAYMENT_METHODS, billActionState, paymentMethodLabel } from "./billing-actions.js?v=s2p-cd85f9b19a5b";
 
 installAppSafety({ pageName: "Admin Dashboard", stuckTimeoutMs: 18000 });
 
@@ -689,7 +689,7 @@ function ensureOnlineOrdersUi() {
     // nothing had changed.
     if (typeof window.switchSection === "function") window.switchSection("online-orders");
     document.getElementById("pageTitle").textContent = "Online Orders";
-    document.getElementById("pageSubtitle").textContent = "Pre-orders, delivery and takeaway";
+    document.getElementById("pageSubtitle").textContent = "Delivery and takeaway orders";
   });
   if (!document.getElementById("section-online-orders")) {
     document.querySelector("main.main-content")?.insertAdjacentHTML("beforeend", `
@@ -699,7 +699,6 @@ function ensureOnlineOrdersUi() {
             <h3 class="card-title"><i class="fas fa-globe"></i> Online Orders</h3>
             <div class="order-filters">
               <button class="filter-btn active" data-online-tab="dine_in" type="button">Dine-in Orders</button>
-              <button class="filter-btn" data-online-tab="preorder" type="button">Pre-Orders</button>
               <button class="filter-btn" data-online-tab="delivery" type="button">Delivery Orders</button>
               <button class="filter-btn" data-online-tab="takeaway" type="button">Takeaway Orders</button>
             </div>
@@ -723,20 +722,14 @@ function ensureOnlineOrderSettingsUi() {
   if (document.getElementById("onlineOrderSettingsCard")) return;
   document.getElementById("section-settings")?.querySelector(".settings-grid")?.insertAdjacentHTML("beforeend", `
     <div class="card" id="onlineOrderSettingsCard">
-      <div class="card-header"><h3 class="card-title"><i class="fas fa-calendar-check"></i> Pre-Order Settings</h3></div>
+      <div class="card-header"><h3 class="card-title"><i class="fas fa-bag-shopping"></i> Online Order Settings</h3></div>
       <div class="card-body">
-        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;margin-bottom:12px;"><input id="preorderEnabledField" type="checkbox" /> Enable pre-order</label>
-        <div class="form-row">
-          <div class="form-group"><label class="form-label">Minimum advance %</label><input class="form-input" id="preorderAdvancePercentageField" type="number" min="0" max="100" value="25" /></div>
-          <div class="form-group"><label class="form-label">Max booking days</label><input class="form-input" id="maxAdvanceBookingDaysField" type="number" min="0" value="7" /></div>
-        </div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Minimum lead time minutes</label><input class="form-input" id="minimumPreparationLeadTimeField" type="number" min="0" value="30" /></div>
           <div class="form-group"><label class="form-label">Cancellation window minutes</label><input class="form-input" id="cancellationWindowMinutesField" type="number" min="0" value="30" /></div>
         </div>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;margin-bottom:10px;"><input id="allowFullPaymentField" type="checkbox" checked /> Allow full payment</label>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;margin-bottom:10px;"><input id="allowPayAtRestaurantField" type="checkbox" /> Allow pay-at-restaurant</label>
-        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;margin-bottom:10px;"><input id="enableTableReservationField" type="checkbox" checked /> Enable table reservation</label>
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;"><input id="automaticAcceptanceField" type="checkbox" /> Automatic acceptance</label>
       </div>
     </div>
@@ -771,7 +764,7 @@ function orderTypeGroup(order = {}) {
   const type = String(order.orderType || order.orderMode || "").toLowerCase();
   if (type === "delivery") return "delivery";
   if (type === "takeaway") return "takeaway";
-  if (type === "preorder_dine_in") return "preorder";
+  // Orders already placed as a dine-in pre-order (a type that is no longer offered) stay visible under Dine-in.
   return "dine_in";
 }
 
@@ -2877,14 +2870,10 @@ async function loadSettings() {
     ensureOnlineOrderSettingsUi();
     const setChecked = (id, value, fallback = false) => { const el = document.getElementById(id); if (el) el.checked = value === undefined ? fallback : value === true; };
     const setValue = (id, value) => { const el = document.getElementById(id); if (el) el.value = value ?? ""; };
-    setChecked("preorderEnabledField", restaurantSettings.preorderEnabled, false);
-    setValue("preorderAdvancePercentageField", restaurantSettings.preorderAdvancePercentage ?? restaurantSettings.minimumAdvancePercentage ?? 25);
-    setValue("maxAdvanceBookingDaysField", restaurantSettings.maxAdvanceBookingDays ?? 7);
     setValue("minimumPreparationLeadTimeField", restaurantSettings.minimumPreparationLeadTime ?? 30);
     setValue("cancellationWindowMinutesField", restaurantSettings.cancellationWindowMinutes ?? 30);
     setChecked("allowFullPaymentField", restaurantSettings.allowFullPayment, true);
     setChecked("allowPayAtRestaurantField", restaurantSettings.allowPayAtRestaurant, false);
-    setChecked("enableTableReservationField", restaurantSettings.enableTableReservation, true);
     setChecked("automaticAcceptanceField", restaurantSettings.automaticAcceptance, false);
     setChecked("deliveryEnabledField", restaurantSettings.deliveryEnabled, false);
     setValue("deliveryRadiusKmField", restaurantSettings.deliveryRadiusKm ?? restaurantSettings.deliveryRadius ?? 3);
@@ -3064,15 +3053,9 @@ async function saveSettings() {
       autoClosePrintWindow: autoClosePrintWindowFieldEl?.checked !== false,
       locationProtectionEnabled: document.getElementById("locationProtectionEnabled")?.checked === true,
       tableCount: Math.max(1, Number(document.getElementById("tableCountField")?.value || restaurantSettings.tableCount || 20)),
-      preorderEnabled: document.getElementById("preorderEnabledField")?.checked === true,
-      preOrderEnabled: document.getElementById("preorderEnabledField")?.checked === true,
-      minimumAdvancePercentage: Math.min(100, Math.max(0, Number(document.getElementById("preorderAdvancePercentageField")?.value || 25))),
-      preorderAdvancePercentage: Math.min(100, Math.max(0, Number(document.getElementById("preorderAdvancePercentageField")?.value || 25))),
       allowFullPayment: document.getElementById("allowFullPaymentField")?.checked !== false,
       allowPayAtRestaurant: document.getElementById("allowPayAtRestaurantField")?.checked === true,
-      maxAdvanceBookingDays: Math.max(0, Number(document.getElementById("maxAdvanceBookingDaysField")?.value || 7)),
       minimumPreparationLeadTime: Math.max(0, Number(document.getElementById("minimumPreparationLeadTimeField")?.value || 30)),
-      enableTableReservation: document.getElementById("enableTableReservationField")?.checked !== false,
       automaticAcceptance: document.getElementById("automaticAcceptanceField")?.checked === true,
       cancellationWindowMinutes: Math.max(0, Number(document.getElementById("cancellationWindowMinutesField")?.value || 30)),
       deliveryEnabled: document.getElementById("deliveryEnabledField")?.checked === true,
@@ -3097,12 +3080,8 @@ async function saveSettings() {
           businessMode: payload.businessMode,
           orderMode: payload.orderMode,
           tableCount: payload.tableCount,
-          preorderEnabled: payload.preorderEnabled,
-          preOrderEnabled: payload.preOrderEnabled,
           deliveryEnabled: payload.deliveryEnabled,
           enableDelivery: payload.enableDelivery,
-          minimumAdvancePercentage: payload.minimumAdvancePercentage,
-          preorderAdvancePercentage: payload.preorderAdvancePercentage,
           deliveryRadiusKm: payload.deliveryRadiusKm,
           minimumOrderValue: payload.minimumOrderValue,
           deliveryFee: payload.deliveryFee,
@@ -7390,9 +7369,10 @@ async function askAiHelp(messageText) {
   const diagnostics = await collectAiDiagnostics();
   try {
     const backendUrl = purchaseBackendUrl();
+    const aiToken = await auth.currentUser?.getIdToken();
     const response = await withTimeout(fetch(`${backendUrl}/api/ai/help`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(aiToken ? { Authorization: `Bearer ${aiToken}` } : {}) },
       body: JSON.stringify({
         restaurantId,
         pageName: currentAiPageName(),
@@ -7541,7 +7521,7 @@ try {
     // Subscription panel, the plans for THIS business type, and the offer
     // popup. Imported lazily and not awaited, so a slow plan read can never
     // delay the dashboard itself.
-    import("./business-subscription.js?v=s2p-2f2417669e1d").then(module => module.mountBusinessSubscription({
+    import("./business-subscription.js?v=s2p-cd85f9b19a5b").then(module => module.mountBusinessSubscription({
       businessId: restaurantId,
       businessType: restaurantSettings.businessType || currentUser.businessType || "restaurant",
       businessName: restaurantSettings.restaurantName || "",

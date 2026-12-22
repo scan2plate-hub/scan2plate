@@ -1,4 +1,4 @@
-import { db } from "./firebase.js?v=s2p-2f2417669e1d";
+import { db } from "./firebase.js?v=s2p-cd85f9b19a5b";
 import {
   collection,
   getDocs,
@@ -7,24 +7,21 @@ import {
   addDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, normalizeCustomerPhone, installAppSafety, guardedAction } from "./common.js?v=s2p-2f2417669e1d";
+import { calculateOrderTotals, normalizeCustomerPhone, installAppSafety, guardedAction } from "./common.js?v=s2p-cd85f9b19a5b";
 
 installAppSafety({ pageName: "Customer Order Workflow", stuckTimeoutMs: 18000 });
 
-const params = new URLSearchParams(location.search);
-let mode = params.get("mode") === "delivery" ? "delivery" : "preorder";
+// This page takes delivery and takeaway orders. There is no pre-order or table reservation.
 let restaurants = [];
 let filteredRestaurants = [];
 let selectedRestaurant = null;
 let menuItems = [];
 let activeCategory = "All";
 let cart = [];
-let selectedTable = "";
 let geoPosition = null;
 
 const $ = id => document.getElementById(id);
 const panels = ["locationPanel", "restaurantsPanel", "menuPanel", "detailsPanel", "paymentPanel"];
-const modeButtons = [ $("preorderModeBtn"), $("deliveryModeBtn") ].filter(Boolean);
 
 function escapeHtml(value = "") {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -47,8 +44,8 @@ function norm(value = "") { return text(value).toLowerCase(); }
 function canonicalCity(data = {}) { return text(data.district || data.city || data.locationCity || data.addressCity || ""); }
 function canonicalState(data = {}) { return text(data.state || data.locationState || ""); }
 function canonicalCountry(data = {}) { return text(data.country || data.locationCountry || "India"); }
-function settingNumber(data = {}, key, fallback = 0) {
-  const value = Number(data[key]);
+function settingNumber(data, key, fallback = 0) {
+  const value = Number((data || {})[key]);
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -61,21 +58,12 @@ function status(message = "", type = "info") {
   el.style.color = type === "error" ? "#aa2e12" : "#805400";
 }
 
-function setMode(nextMode) {
-  mode = nextMode === "delivery" ? "delivery" : "preorder";
-  modeButtons.forEach(button => button.classList.toggle("active", button.dataset.mode === mode));
-  document.body.classList.toggle("delivery-mode", mode === "delivery");
-  document.querySelectorAll(".delivery-only").forEach(el => el.classList.toggle("hidden", mode !== "delivery"));
-  $("pageTitle").textContent = mode === "delivery" ? "Order food from home." : "Choose food before you arrive.";
-  $("pageCopy").textContent = mode === "delivery"
-    ? "Select your location, choose a delivery-enabled restaurant, add food, enter your address and track the restaurant confirmation."
-    : "Select your location, choose a restaurant, add menu items, reserve a table or request takeaway, then track confirmation from the restaurant.";
+function setupPage() {
+  document.body.classList.add("delivery-mode");
+  document.querySelectorAll(".delivery-only").forEach(el => el.classList.remove("hidden"));
   const deliveryRadio = document.querySelector('input[name="diningType"][value="delivery"]');
-  const dineInRadio = document.querySelector('input[name="diningType"][value="preorder_dine_in"]');
-  if (mode === "delivery" && deliveryRadio) deliveryRadio.checked = true;
-  if (mode === "preorder" && dineInRadio) dineInRadio.checked = true;
+  if (deliveryRadio) deliveryRadio.checked = true;
   updateDiningVisibility();
-  history.replaceState(null, "", `./customer-order.html?mode=${mode}`);
 }
 
 function showPanel(id) {
@@ -89,10 +77,6 @@ function isRestaurantAccepting(data = {}) {
   const status = norm(data.status || data.subscriptionStatus || "active");
   const accepting = boolSetting(data.acceptingOrders ?? data.isAcceptingOrders ?? data.onlineOrderingEnabled, true);
   return accepting && !["suspended", "expired", "inactive", "closed"].includes(status);
-}
-
-function preorderEnabled(data = {}) {
-  return boolSetting(data.preorderEnabled ?? data.preOrderEnabled ?? data.enablePreOrder, false);
 }
 
 function deliveryEnabled(data = {}) {
@@ -131,9 +115,9 @@ async function loadRestaurants() {
       city: canonicalCity(item),
       cuisine: item.cuisine || item.category || item.businessType || item.restaurantType || "Restaurant"
     }))
-    .filter(item => item.restaurantName && (preorderEnabled(item) || deliveryEnabled(item)));
+    .filter(item => item.restaurantName && deliveryEnabled(item));
   populateLocationOptions();
-  status(restaurants.length ? "" : "No restaurants have public pre-order or delivery enabled yet.");
+  status(restaurants.length ? "" : "No restaurants have delivery or takeaway ordering enabled yet.");
 }
 
 function uniqueValues(key, parentFilter = () => true) {
@@ -165,11 +149,10 @@ function updateCityOptions() {
 }
 
 function restaurantMatchesMode(item) {
-  return mode === "delivery" ? deliveryEnabled(item) : preorderEnabled(item);
+  return deliveryEnabled(item);
 }
 
 function restaurantInsideDeliveryArea(item) {
-  if (mode !== "delivery") return true;
   const radius = settingNumber(item, "deliveryRadiusKm", settingNumber(item, "deliveryRadius", 0));
   if (!geoPosition || !radius || !Number(item.restaurantLat) || !Number(item.restaurantLng)) return true;
   const distanceKm = distanceInKm(geoPosition.lat, geoPosition.lng, Number(item.restaurantLat), Number(item.restaurantLng));
@@ -198,8 +181,8 @@ function findRestaurants() {
     if (state && item.state !== state) return false;
     if (city && item.city !== city) return false;
     if (openOnly && !isRestaurantAccepting(item)) return false;
-    if (mode === "delivery" && deliveryOnly && !deliveryEnabled(item)) return false;
-    if (mode === "delivery" && !restaurantInsideDeliveryArea(item)) return false;
+    if (deliveryOnly && !deliveryEnabled(item)) return false;
+    if (!restaurantInsideDeliveryArea(item)) return false;
     if (search && !`${item.restaurantName} ${item.cuisine} ${item.address}`.toLowerCase().includes(search)) return false;
     return true;
   });
@@ -220,14 +203,13 @@ function renderRestaurants() {
         <div class="badge-row">
           <span class="badge">${escapeHtml(item.cuisine)}</span>
           <span class="badge">${isRestaurantAccepting(item) ? "Accepting orders" : "Not accepting"}</span>
-          ${preorderEnabled(item) ? `<span class="badge">Pre-order</span>` : ""}
           ${deliveryEnabled(item) ? `<span class="badge">Delivery</span>` : ""}
           ${prep ? `<span class="badge">${escapeHtml(prep)} min</span>` : ""}
         </div>
       </div>
       <button class="primary-btn select-restaurant-btn" type="button" data-id="${escapeHtml(item.id)}">Select Restaurant</button>
     </article>`;
-  }).join("") : `<div class="status-message">No restaurants match this location and mode. Restaurants must enable ${mode === "delivery" ? "delivery" : "pre-order"} in settings before appearing here.</div>`;
+  }).join("") : `<div class="status-message">No restaurants match this location. Restaurants must enable delivery in settings before appearing here.</div>`;
   wrap.querySelectorAll(".select-restaurant-btn").forEach(button => button.addEventListener("click", () => selectRestaurant(button.dataset.id)));
 }
 
@@ -241,12 +223,10 @@ async function selectRestaurant(id) {
     .sort((a, b) => String(a.category || "Other").localeCompare(String(b.category || "Other")) || Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
   activeCategory = "All";
   cart = [];
-  selectedTable = "";
   $("menuRestaurantTitle").textContent = selectedRestaurant.restaurantName;
   renderCategories();
   renderMenu();
   renderCart();
-  renderTables();
   updatePaymentOptions();
   status("");
   showPanel("menuPanel");
@@ -352,42 +332,28 @@ function summaryHtml(summary = totals(), extraFee = deliveryFee()) {
 }
 
 function selectedDiningType() {
-  return document.querySelector('input[name="diningType"]:checked')?.value || (mode === "delivery" ? "delivery" : "preorder_dine_in");
+  return document.querySelector('input[name="diningType"]:checked')?.value || "delivery";
 }
 
 function updateDiningVisibility() {
   const type = selectedDiningType();
-  $("tableSection")?.classList.toggle("hidden", type !== "preorder_dine_in");
   $("deliveryAddressSection")?.classList.toggle("hidden", type !== "delivery");
-  updatePaymentOptions();
+  if (selectedRestaurant) updatePaymentOptions();
 }
 
-function renderTables() {
-  const count = Math.max(0, Number(selectedRestaurant?.tableCount || 0));
-  const tables = Array.isArray(selectedRestaurant?.tables) ? selectedRestaurant.tables : Array.from({ length: count || 12 }, (_, i) => ({ tableNo: String(i + 1).padStart(2, "0") }));
-  $("tableGrid").innerHTML = tables.map(table => {
-    const tableNo = text(table.tableNo || table.number || table.id);
-    const unavailable = boolSetting(table.unavailable || table.disabled, false);
-    return `<button class="table-btn ${unavailable ? "unavailable" : ""}" type="button" data-table="${escapeHtml(tableNo)}" ${unavailable ? "disabled" : ""}>${escapeHtml(tableNo)}<br><small>${unavailable ? "Unavailable" : table.capacity ? `${escapeHtml(table.capacity)} seats` : "Available"}</small></button>`;
-  }).join("");
-  $("tableGrid").querySelectorAll(".table-btn:not(.unavailable)").forEach(button => button.addEventListener("click", () => {
-    selectedTable = button.dataset.table;
-    document.querySelectorAll(".table-btn").forEach(btn => btn.classList.toggle("selected", btn === button));
-  }));
-}
-
-function advanceOptions() {
-  const min = Math.max(0, settingNumber(selectedRestaurant, "preorderAdvancePercentage", settingNumber(selectedRestaurant, "minimumAdvancePercentage", 25)));
-  const options = [{ label: `Pay ${min}% advance`, value: min, method: "advance" }];
-  if (boolSetting(selectedRestaurant?.allowHalfAdvance, false) || boolSetting(selectedRestaurant?.allow50Advance, false)) options.push({ label: "Pay 50% advance", value: 50, method: "advance_50" });
+function paymentChoices() {
+  const type = selectedDiningType();
+  const options = [];
   if (boolSetting(selectedRestaurant?.allowFullPayment, true)) options.push({ label: "Pay full amount", value: 100, method: "full" });
-  if (boolSetting(selectedRestaurant?.allowPayAtRestaurant, false) && selectedDiningType() !== "delivery") options.push({ label: "Pay at restaurant", value: 0, method: "pay_at_restaurant" });
-  if (selectedDiningType() === "delivery" && boolSetting(selectedRestaurant?.cashOnDeliveryEnabled, false)) options.push({ label: "Cash on delivery", value: 0, method: "cod" });
+  if (boolSetting(selectedRestaurant?.allowPayAtRestaurant, false) && type !== "delivery") options.push({ label: "Pay at restaurant", value: 0, method: "pay_at_restaurant" });
+  if (type === "delivery" && boolSetting(selectedRestaurant?.cashOnDeliveryEnabled, false)) options.push({ label: "Cash on delivery", value: 0, method: "cod" });
+  // Never leave the customer with no way to order.
+  if (!options.length) options.push(type === "delivery" ? { label: "Pay on delivery", value: 0, method: "cod" } : { label: "Pay at restaurant", value: 0, method: "pay_at_restaurant" });
   return options;
 }
 
 function updatePaymentOptions() {
-  const options = advanceOptions();
+  const options = paymentChoices();
   $("paymentOptions").innerHTML = options.map((option, index) => `<label><input type="radio" name="paymentOption" value="${option.value}" data-method="${option.method}" ${index === 0 ? "checked" : ""} /> ${escapeHtml(option.label)}<span>${option.value ? "Advance is recorded now; online gateway remains the existing restaurant payment setup." : "No online amount collected now."}</span></label>`).join("");
   renderFinalSummary();
 }
@@ -400,7 +366,7 @@ function renderFinalSummary() {
   const pct = Number(selected?.value || 0);
   const amountPaid = Math.round(total * pct / 100);
   $("finalSummary").innerHTML = `${summaryHtml(summary, fee)}
-    <div class="summary-row"><span>Advance payable now</span><strong>${money(amountPaid)}</strong></div>
+    <div class="summary-row"><span>Paid now</span><strong>${money(amountPaid)}</strong></div>
     <div class="summary-row"><span>Remaining balance</span><strong>${money(Math.max(0, total - amountPaid))}</strong></div>
     <div class="summary-row"><span>Confirmation status</span><strong>Pending</strong></div>`;
 }
@@ -411,7 +377,6 @@ function validateDetails() {
   if (normalizeCustomerPhone($("customerPhone").value).length !== 10) return "Enter a valid 10 digit mobile number.";
   if (!$("arrivalTime").value) return "Select expected arrival or delivery time.";
   const type = selectedDiningType();
-  if (type === "preorder_dine_in" && !selectedTable) return "Select an available table.";
   if (type === "delivery" && !$("deliveryAddress").value.trim()) return "Enter delivery address.";
   if (type === "delivery" && !deliveryEnabled(selectedRestaurant)) return "This restaurant has not enabled delivery.";
   if (type === "delivery") {
@@ -442,7 +407,7 @@ async function confirmOrder() {
     orderId,
     restaurantId: selectedRestaurant.id,
     restaurantName: selectedRestaurant.restaurantName,
-    source: mode === "delivery" ? "delivery_web" : "preorder_web",
+    source: "delivery_web",
     orderType: type,
     orderMode: type === "delivery" ? "delivery" : type === "takeaway" ? "takeaway" : "table",
     businessType: selectedRestaurant.businessType || "Restaurant",
@@ -468,8 +433,8 @@ async function confirmOrder() {
     note: $("customerNote").value.trim(),
     specialInstructions: $("customerNote").value.trim(),
     expectedArrivalTime: $("arrivalTime").value,
-    tableNo: type === "preorder_dine_in" ? selectedTable : null,
-    tableNumber: type === "preorder_dine_in" ? selectedTable : null,
+    tableNo: null,
+    tableNumber: null,
     country: $("countryField").value,
     state: $("stateField").value,
     district: $("cityField").value,
@@ -480,7 +445,6 @@ async function confirmOrder() {
     postalCode: type === "delivery" ? $("postalCodeField").value.trim() : "",
     coordinates: geoPosition,
     scheduledPreparationTime: $("arrivalTime").value,
-    tableHoldExpiresAt: type === "preorder_dine_in" ? new Date(Date.now() + 10 * 60 * 1000).toISOString() : null,
     billClosed: false,
     etaMinutes: settingNumber(selectedRestaurant, type === "delivery" ? "estimatedDeliveryTime" : "preparationTimeMinutes", 30),
     createdAt: serverTimestamp(),
@@ -523,7 +487,5 @@ document.querySelectorAll('input[name="diningType"]').forEach(input => input.add
 document.addEventListener("change", event => {
   if (event.target?.name === "paymentOption") renderFinalSummary();
 });
-modeButtons.forEach(button => button.addEventListener("click", () => setMode(button.dataset.mode)));
-
-setMode(mode);
+setupPage();
 await loadRestaurants();

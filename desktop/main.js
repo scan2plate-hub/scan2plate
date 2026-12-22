@@ -95,7 +95,11 @@ async function attemptBackgroundSync() {
     const summary = await runSyncPass(bg.webContents, offlineDb, currentRestaurantId);
 
     if (mainWindow && !mainWindow.isDestroyed()) {
-      if (summary.failed > 0) {
+      if (summary.skipped > 0) {
+        // The "already uploaded?" check was refused or failed (for example a signed-out session). Nothing was
+        // sent, so no bill can be duplicated; the next pass retries once the session works again.
+        pushSyncStatus(mainWindow, { state: "error", text: `⚠ ${summary.skipped} bill${summary.skipped === 1 ? "" : "s"} waiting: sign in again to sync` });
+      } else if (summary.failed > 0) {
         pushSyncStatus(mainWindow, { state: "error", text: `⚠ ${summary.failed} bill${summary.failed === 1 ? "" : "s"} could not sync` });
       } else if (summary.synced > 0) {
         pushSyncStatus(mainWindow, { state: "success", text: "✓ All offline bills synced" });

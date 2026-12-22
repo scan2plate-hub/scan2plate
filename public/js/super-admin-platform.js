@@ -1,0 +1,146 @@
+import { auth } from "./firebase.js?v=s2p-cd85f9b19a5b";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getBackendBaseUrl } from "./common.js?v=s2p-cd85f9b19a5b";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-cd85f9b19a5b";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-cd85f9b19a5b";
+
+const state = { busy: false, products: [], company: null };
+const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
+
+async function request(method, path, body) {
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(`${getBackendBaseUrl()}${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+const api = (path, body) => request(body === undefined ? "GET" : "POST", `/api/superadmin${path}`, body);
+async function guarded(button, work) {
+  if (state.busy) return;
+  state.busy = true; if (button) button.disabled = true;
+  try { await work(); } catch (error) { notify(error.message); }
+  finally { state.busy = false; if (button) button.disabled = false; }
+}
+const when = value => (value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
+const day = value => (value ? new Date(value).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "—");
+
+onAuthStateChanged(auth, async user => {
+  if (!user) return location.replace("./super-admin-login.html");
+  try { await api("/overview").then(renderOverview); }
+  catch (error) { document.body.innerHTML = `<p style="padding:24px;font-family:sans-serif">${esc(error.message)} <a href="./super-admin-login.html">Back to login</a></p>`; return; }
+  loadBusinesses(); loadCompany(); loadProducts();
+});
+
+function showTab(name) {
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
+  if (name === "audit") loadAudit();
+  if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
+}
+$("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+
+/* ================= overview ================= */
+function renderOverview({ counts: c, truncated }) {
+  $("ovKpis").innerHTML = [["Businesses", c.total], ["Active", c.active], ["Expiring in 7 days", c.expiringIn7Days], ["Awaiting first payment", c.awaitingFirstPayment], ["Suspended", c.suspended], ["Staging", c.staging], ["New in 30 days", c.createdLast30Days]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
+  $("ovNote").textContent = truncated ? "Showing the first 2,000 businesses only." : "";
+  $("ovTypes").innerHTML = Object.entries(c.byType).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="ph-tag ok" style="margin:4px">${esc(t)}: ${esc(n)}</span>`).join("");
+  const types = Object.keys(c.byType).sort(), keep = $("bType").value;
+  $("bType").innerHTML = `<option value="">All types</option>${types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("")}`; $("bType").value = keep;
+}
+
+/* ================= businesses ================= */
+async function loadBusinesses() {
+  const qs = new URLSearchParams({ q: $("bQ").value.trim(), type: $("bType").value, status: $("bStatus").value, limit: "100" });
+  try {
+    const r = await api(`/businesses?${qs}`);
+    $("bCount").textContent = `${r.total} match${r.total === 1 ? "" : "es"}${r.total > r.businesses.length ? `, showing ${r.businesses.length}` : ""}`;
+    $("bRows").innerHTML = r.businesses.map(b => {
+      const suspended = String(b.status).toLowerCase() === "suspended";
+      return `<tr><td><strong>${esc(b.name)}</strong>${b.staging ? ' <span class="ph-tag warn">staging</span>' : ""}<br><small>${esc(b.id)}${b.city ? " · " + esc(b.city) : ""}</small></td><td>${esc(b.businessType || "—")}</td>
+        <td>${esc(b.subscriptionStatus || "—")}${b.billingState === "awaiting_first_payment" ? " <small>(awaiting first payment)</small>" : ""}<br><small>to ${day(b.planExpiryDate)}</small></td>
+        <td>${suspended ? `<span class="ph-tag bad">suspended</span><br><small>${esc(b.suspendedReason)}</small>` : '<span class="ph-tag ok">active</span>'}</td>
+        <td><div class="ph-actions" style="margin:0">${suspended ? `<button class="ph-btn small" type="button" data-un="${esc(b.id)}">Reactivate</button>` : `<button class="ph-btn ghost small" type="button" data-sus="${esc(b.id)}">Suspend</button>`}<button class="ph-btn ghost small" type="button" data-log="${esc(b.id)}">Audit</button></div></td></tr>`;
+    }).join("") || '<tr><td colspan="5" class="ph-muted">No businesses match.</td></tr>';
+  } catch (error) { notify(error.message); }
+}
+let timer; $("bQ").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(loadBusinesses, 300); });
+$("bType").addEventListener("change", loadBusinesses); $("bStatus").addEventListener("change", loadBusinesses);
+$("bRows").addEventListener("click", event => {
+  const sus = event.target.closest("[data-sus]"), un = event.target.closest("[data-un]"), log = event.target.closest("[data-log]");
+  if (log) { $("auId").value = log.dataset.log; showTab("audit"); return; }
+  if (sus) {
+    const reason = prompt("Why is this business being suspended? Its staff are locked out of every application until you reactivate it. Nothing is deleted."); if (!reason) return;
+    guarded(sus, async () => { await api(`/businesses/${encodeURIComponent(sus.dataset.sus)}/suspend`, { reason }); notify("Business suspended.", true); await loadBusinesses(); });
+  }
+  if (un && confirm("Reactivate this business?")) guarded(un, async () => { await api(`/businesses/${encodeURIComponent(un.dataset.un)}/reactivate`, {}); notify("Business reactivated.", true); await loadBusinesses(); });
+});
+
+/* ================= company ================= */
+async function loadCompany() {
+  const { company } = await api("/company"); state.company = company;
+  $("coFields").innerHTML = COMPANY_FIELDS.map(k => `<div${k === "address" ? ' style="grid-column:1/-1"' : ""}><label for="co_${k}">${LABEL[k]}</label><input id="co_${k}" value="${esc(company[k] || "")}" maxlength="${k === "address" ? 300 : 120}" autocomplete="off" /></div>`).join("");
+  $("coMeta").textContent = company.version ? `Version ${company.version}, last saved ${when(company.updatedAt)}.` : "Not yet edited here: showing the details the website was built with.";
+}
+$("coForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
+  const body = Object.fromEntries(COMPANY_FIELDS.map(k => [k, $(`co_${k}`).value]));
+  const r = await api("/company", body);
+  notify(`Saved as version ${r.version}. Changed: ${r.changed.map(k => LABEL[k]).join(", ")}.`, true); await loadCompany();
+}); });
+
+/* ================= products and staging ================= */
+async function loadProducts() {
+  state.products = (await api("/products")).products;
+  $("prRows").innerHTML = state.products.map(p => `<tr><td><strong>${esc(p.name)}</strong></td><td>${p.launched ? '<span class="ph-tag ok">launched</span>' : '<span class="ph-tag">coming soon</span>'}</td>
+    <td>${p.launched ? "—" : !p.buildable ? '<span class="ph-muted">nothing built yet</span>' : `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-stage="${esc(p.id)}" ${p.staging ? "checked" : ""}> enabled for super admins</label>`}</td></tr>`).join("");
+  $("stProduct").innerHTML = state.products.filter(p => !p.launched && p.buildable && p.staging).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("") || '<option value="">Enable staging for a product first</option>';
+}
+$("prRows").addEventListener("change", event => {
+  const box = event.target.closest("[data-stage]"); if (!box) return;
+  guarded(box, async () => { try { await api(`/products/${encodeURIComponent(box.dataset.stage)}/staging`, { enabled: box.checked }); } catch (e) { box.checked = !box.checked; throw e; } await loadProducts(); });
+});
+$("stForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
+  const r = await request("POST", "/api/platform/businesses", { productId: $("stProduct").value, name: $("stName").value, phone: $("stPhone").value });
+  notify(`Staging business created (${r.business.id}). Open it from My businesses.`, true); $("stName").value = "";
+  await Promise.all([loadBusinesses(), api("/overview").then(renderOverview)]);
+}); });
+
+/* ================= audit ================= */
+async function loadAudit() {
+  try {
+    const r = await api(`/audit?businessId=${encodeURIComponent($("auId").value.trim())}&limit=100`);
+    $("auRows").innerHTML = r.entries.map(e => `<tr><td>${esc(when(e.at))}</td><td>${esc(e.action)}</td><td>${esc(e.by)}<br><small>${esc(e.role)}</small></td><td><small>${esc(JSON.stringify(e.details))}</small></td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No entries.</td></tr>';
+  } catch (error) { notify(error.message); }
+}
+$("auGo").addEventListener("click", loadAudit);
+
+/* ================= GST invoices ================= */
+const inr = paise => `₹${(Number(paise) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+async function loadInvoiceSettings() {
+  const { settings, pendingCount } = await request("GET", "/api/superadmin/invoices/settings");
+  $("ivSac").value = settings.sac || ""; $("ivRate").value = settings.rate === "" ? "" : String(settings.rate); $("ivPrefix").value = settings.prefix || "";
+  $("ivState").innerHTML = settings.confirmed
+    ? `<b style="color:#15803d">Invoicing is on.</b> ${pendingCount ? `${pendingCount} payment(s) are waiting: press "Issue waiting invoices".` : "No payments are waiting."}`
+    : `<b style="color:#b45309">Invoicing is OFF.</b> ${pendingCount} payment(s) are waiting and will be invoiced once you save confirmed settings.`;
+}
+async function loadInvoiceBook() {
+  const q = new URLSearchParams(); if ($("ivFrom").value) q.set("from", $("ivFrom").value); if ($("ivTo").value) q.set("to", $("ivTo").value);
+  const { invoices } = await request("GET", `/api/superadmin/invoices?${q}`);
+  $("ivRows").innerHTML = invoices.map(i => `<tr><td>${esc(i.number)}</td><td>${esc(i.date)}</td><td>${esc(i.recipient.name)}</td><td>${inr(i.taxablePaise)}</td><td>${inr(i.cgstPaise)}</td><td>${inr(i.sgstPaise)}</td><td>${inr(i.igstPaise)}</td><td>${inr(i.totalPaise)}</td></tr>`).join("") || `<tr><td colspan="8" class="ph-muted">No invoices in this range.</td></tr>`;
+}
+$("ivForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
+  await request("POST", "/api/superadmin/invoices/settings", { sac: $("ivSac").value, rate: Number($("ivRate").value), prefix: $("ivPrefix").value, confirm: $("ivConfirm").checked });
+  notify("Invoice settings saved.", true); $("ivConfirm").checked = false; await loadInvoiceSettings();
+}); });
+$("ivIssue").addEventListener("click", event => guarded(event.currentTarget, async () => {
+  const r = await request("POST", "/api/superadmin/invoices/issue-pending", {});
+  notify(`${r.issued} invoice(s) issued. ${r.stillPending} still waiting${r.errors ? `, ${r.errors} failed (see server log)` : ""}.`, true);
+  await loadInvoiceSettings(); await loadInvoiceBook();
+}));
+$("ivGo").addEventListener("click", () => loadInvoiceBook().catch(e => notify(e.message)));
+$("ivCsv").addEventListener("click", () => guarded($("ivCsv"), async () => {
+  const q = new URLSearchParams({ format: "csv" }); if ($("ivFrom").value) q.set("from", $("ivFrom").value); if ($("ivTo").value) q.set("to", $("ivTo").value);
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(`${getBackendBaseUrl()}/api/superadmin/invoices?${q}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error("Could not download the CSV.");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await response.blob()); a.download = "scan2plate-invoices.csv"; a.click(); URL.revokeObjectURL(a.href);
+}));

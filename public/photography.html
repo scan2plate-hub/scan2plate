@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photography Studio · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">Studio</strong><span id="phRole" class="ph-role"></span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="bookings" class="on">Bookings</button>
+      <button data-tab="calendar">Calendar</button>
+      <button data-tab="payments">Payments</button>
+      <button data-tab="setup" data-need="manage">Packages &amp; team</button>
+    </nav>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+
+  <main>
+    <section data-panel="bookings">
+      <div class="ph-card">
+        <div class="ph-head"><h2>Bookings</h2><button id="bNew" class="ph-btn" type="button">+ New booking</button></div>
+        <div class="ph-inline"><input id="bFilter" type="search" placeholder="Search client, phone or invoice" /><select id="bStatus" aria-label="Status"><option value="">Active bookings</option><option value="enquiry">Enquiries</option><option value="confirmed">Confirmed</option><option value="shot">Shot, to deliver</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option><option value="all">Everything</option></select></div>
+        <div id="bKpis" class="ph-kpis"></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Date</th><th>Client</th><th>Event / package</th><th>Team</th><th>Total / balance</th><th>Status</th><th></th></tr></thead><tbody id="bRows"></tbody></table></div>
+      </div>
+      <form id="bForm" class="ph-card" hidden>
+        <h2 id="bFormTitle">New booking</h2><input type="hidden" id="bId" />
+        <div class="ph-grid three">
+          <div><label for="bClient">Client name *</label><input id="bClient" maxlength="100" /></div>
+          <div><label for="bPhone">Phone *</label><input id="bPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="bType">Event *</label><select id="bType"></select></div>
+          <div><label for="bDate">Event date *</label><input id="bDate" type="date" /></div>
+          <div><label for="bTime">Start time</label><input id="bTime" type="time" /></div>
+          <div><label for="bVenue">Venue</label><input id="bVenue" maxlength="200" /></div>
+          <div><label for="bPackage">Package *</label><select id="bPackage"></select></div>
+          <div><label for="bDisc">Discount %</label><input id="bDisc" type="number" min="0" max="100" step="0.5" value="0" /></div>
+        </div>
+        <label>Photographers</label><div id="bTeam" class="ph-inline"></div>
+        <label for="bNotes">Notes</label><input id="bNotes" maxlength="400" />
+        <p id="bSummary" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save booking</button><button class="ph-btn ghost" type="button" id="bCancelForm">Close</button></div>
+      </form>
+      <form id="payForm" class="ph-card" hidden>
+        <h2 id="payTitle">Take payment</h2><input type="hidden" id="payBooking" />
+        <div class="ph-grid three">
+          <div><label for="payAmount">Amount ₹ *</label><input id="payAmount" type="number" min="0.01" step="0.01" /></div>
+          <div><label for="payMode">Payment</label><select id="payMode"><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option></select></div>
+          <div><label for="payRef">Reference</label><input id="payRef" maxlength="60" /></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Take payment &amp; issue receipt</button><button class="ph-btn ghost" type="button" id="payCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="calendar" hidden>
+      <div class="ph-card"><h2>Upcoming confirmed shoots</h2><div id="calList"></div></div>
+    </section>
+
+    <section data-panel="payments" hidden>
+      <div class="ph-card"><h2>Today</h2><div id="phToday" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Recent payments</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Receipt</th><th>Date</th><th>Client</th><th>Mode</th><th>Amount</th><th>Balance after</th><th></th></tr></thead><tbody id="rRows"></tbody></table></div></div>
+    </section>
+
+    <section data-panel="setup" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Packages</h2><button id="pkNew" class="ph-btn" type="button">+ Add package</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Package</th><th>Price (incl. GST)</th><th>GST</th><th></th></tr></thead><tbody id="pkRows"></tbody></table></div></div>
+      <form id="pkForm" class="ph-card" hidden>
+        <h2 id="pkFormTitle">Add package</h2><input type="hidden" id="pkId" />
+        <div class="ph-grid three">
+          <div><label for="pkName">Name *</label><input id="pkName" maxlength="80" /></div>
+          <div><label for="pkPrice">Price ₹ (incl. GST) *</label><input id="pkPrice" type="number" min="1" step="0.01" /></div>
+          <div><label for="pkGst">GST %</label><select id="pkGst"><option>0</option><option>5</option><option>12</option><option selected>18</option><option>28</option></select></div>
+          <div><label for="pkActive">Offered</label><select id="pkActive"><option value="1">Yes</option><option value="0">Switched off</option></select></div>
+        </div>
+        <label for="pkInc">What is included</label><input id="pkInc" maxlength="400" placeholder="2 photographers, 400 edited photos, album…" />
+        <p class="ph-muted">Changing a package does not change bookings already quoted.</p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save package</button><button class="ph-btn ghost" type="button" id="pkCancel">Cancel</button></div>
+      </form>
+      <div class="ph-card"><div class="ph-head"><h2>Photographers</h2></div>
+        <form id="tmForm" class="ph-inline"><input id="tmName" maxlength="80" placeholder="Name" /><input id="tmPhone" inputmode="numeric" maxlength="10" placeholder="Phone (optional)" /><button class="ph-btn" type="submit">Add</button></form>
+        <div id="tmList"></div></div>
+    </section>
+  </main>
+
+  <div id="phInvoice" class="ph-invoice" hidden></div>
+  <script type="module" src="./js/photography.js?v=s2p-cd85f9b19a5b"></script>
+</body>
+</html>

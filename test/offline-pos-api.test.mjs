@@ -1,11 +1,12 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import { hashApiKey } from "../backend/offline-pos-core.js";
 
 // Boot the REAL backend with firebase-admin and razorpay stubbed.
-process.env.PORT = String(4900 + Math.floor(Math.random() * 300));
+process.env.PORT = testPort(4900, 300);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";
@@ -16,9 +17,10 @@ register("./stubs/backend-loader.mjs", pathToFileURL(`${import.meta.dirname}/`))
 
 const admin = await import("./stubs/firebase-admin-stub.mjs");
 await import("../backend/server.js");
-await new Promise(resolve => setTimeout(resolve, 300));
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
+// Wait for the server to accept connections instead of guessing a delay: a slow machine used to fail whole files here.
+for (let i = 0; i < 100; i++) { try { await fetch(BASE); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } }
 const KEY_A = "s2p_pos_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const KEY_B = "s2p_pos_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const REVOKED = "s2p_pos_cccccccccccccccccccccccccccccccccccccccccccccccc";

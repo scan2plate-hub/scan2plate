@@ -22,15 +22,35 @@ import { findCouponOffer, normalizeCouponCode, discountAmount, isCouponOffer } f
 // The offline billing app's backup/restore API. Kept in its own module: it
 // authenticates with device API keys rather than Firebase ID tokens, so it
 // shares none of this file's auth middleware and would only tangle with it.
+import { createPlatformRouter } from "./platform.js";
+import { createPublicOrdersRouter } from "./public-orders.js";
+import { createPharmacyRouter } from "./pharmacy.js";
+import { createRetailRouter } from "./retail.js";
+import { createSalonRouter } from "./salon.js";
+import { createGymRouter } from "./gym.js";
+import { createSchoolRouter } from "./school.js";
+import { createPhotographyRouter } from "./photography.js";
+import { createHospitalRouter } from "./hospital.js";
+import { createLabRouter } from "./lab.js";
+import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
+import { createBridgeRouters } from "./bridge.js";
+import { createInvoiceRouter, createInvoiceAdminRouter, queuePayment } from "./invoices.js";
+import { todayIST as invoiceTodayIST } from "../public/js/invoice-core.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
 const app = express();
 const corsAllowedOrigins = new Set([
   "https://scan2plate.com",
+  "https://www.scan2plate.com",
   "http://localhost:5502",
-  "http://127.0.0.1:5502"
+  "http://127.0.0.1:5502",
+  // Extra origins (comma separated), e.g. the Capacitor app's origin.
+  ...String(process.env.CORS_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)
 ]);
+if (process.env.CORS_STRICT !== "true") {
+  console.warn("CORS_STRICT is not 'true': every browser origin is accepted. Set CORS_STRICT=true (and CORS_ORIGINS for the mobile/desktop apps) once those origins are confirmed.");
+}
 app.use(cors({
   origin(origin, callback) {
     if (!origin || corsAllowedOrigins.has(origin) || process.env.CORS_STRICT !== "true") return callback(null, true);
@@ -44,6 +64,34 @@ app.use(express.json({
   limit: "2mb",
   verify: (req, _res, buffer) => { req.rawBody = buffer; }
 }));
+
+
+/* ---------- minimal in-memory rate limiter ----------
+   For endpoints that must stay reachable without a login (customer order
+   notifications, public checkout). Per-instance and best-effort: it stops
+   casual abuse and runaway loops, it is not a substitute for auth. */
+// RATE_LIMIT_SCALE multiplies every limit; test suites that fire hundreds of requests from one address raise it.
+const RATE_SCALE = Math.max(1, Number(process.env.RATE_LIMIT_SCALE) || 1);
+function rateLimit({ windowMs = 60_000, max = 20, name = "route" } = {}) {
+  max *= RATE_SCALE;
+  const hits = new Map();
+  setInterval(() => {
+    const cutoff = Date.now() - windowMs;
+    for (const [key, entry] of hits) if (entry.start < cutoff) hits.delete(key);
+  }, windowMs).unref();
+  return (req, res, next) => {
+    const key = `${name}:${req.ip}`;
+    const now = Date.now();
+    const entry = hits.get(key);
+    if (!entry || now - entry.start >= windowMs) { hits.set(key, { start: now, count: 1 }); return next(); }
+    entry.count += 1;
+    if (entry.count > max) {
+      res.set("Retry-After", String(Math.ceil((entry.start + windowMs - now) / 1000)));
+      return res.status(429).json({ success: false, ok: false, error: "Too many requests. Please wait a moment and try again." });
+    }
+    next();
+  };
+}
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -446,7 +494,8 @@ async function assertRestaurantAccess(uid, restaurantId, user = {}) {
   const directEmails = [data.ownerEmail, data.adminEmail, data.email, data.createdByEmail].map(lowerEmail).filter(Boolean);
   if (loggedInEmail && directEmails.includes(loggedInEmail)) return restaurant;
   if (emailListIncludes(data.adminEmails, loggedInEmail)) return restaurant;
-  if (emailListIncludes(data.staffEmails, loggedInEmail)) return restaurant;
+  // data.staffEmails is deliberately NOT honoured here: it lists ordinary staff,
+  // and this check guards owner/manager-level backend actions.
 
   const docIdsToCheck = [...new Set([requestedRestaurantId, restaurant.id].filter(Boolean))];
   for (const docId of docIdsToCheck) {
@@ -480,6 +529,109 @@ async function findRestaurantDocByBusinessId(restaurantId) {
   return null;
 }
 
+// Multi-business owner layer: my businesses, create business, branches, members.
+app.use("/api/platform", createPlatformRouter({
+  getFirestore: () => getFirestore(),
+  getAuth: () => getAuth(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  verifySuperAdmin,
+  limiter: rateLimit({ name: "platform", max: 60 })
+}));
+
+// Pharmacy application: catalogue, purchases, billing, voids.
+app.use("/api/pharmacy/:businessId", createPharmacyRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "pharmacy", max: 120 })
+}));
+
+// Retail / clothing store application.
+app.use("/api/retail/:businessId", createRetailRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "retail", max: 120 })
+}));
+
+// Salon / beauty parlour application.
+app.use("/api/salon/:businessId", createSalonRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "salon", max: 120 })
+}));
+
+// Gym / fitness centre application.
+app.use("/api/gym/:businessId", createGymRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "gym", max: 120 })
+}));
+
+// School / college application.
+app.use("/api/school/:businessId", createSchoolRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "school", max: 120 })
+}));
+
+// Photography / wedding studio application.
+app.use("/api/photography/:businessId", createPhotographyRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "photography", max: 120 })
+}));
+
+// Hospital front-office application (no clinical records).
+app.use("/api/hospital/:businessId", createHospitalRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "hospital", max: 120 })
+}));
+app.use("/api/lab/:businessId", createLabRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "lab", max: 120 })
+}));
+
+// Company details: public read (website footer, About, Contact); edited only through /api/superadmin.
+app.get("/api/platform/company", rateLimit({ name: "company", max: 120 }), companyPublicHandler({ getFirestore: () => getFirestore() }));
+
+// Super Admin console API. verifySuperAdmin decides, server-side, on every request.
+// GST invoices. The super-admin routes must come BEFORE the general /api/superadmin mount so they match first.
+app.use("/api/superadmin/invoices", rateLimit({ name: "superadmin-invoices", max: 60 }), verifySuperAdmin, createInvoiceAdminRouter({ getFirestore: () => getFirestore(), FieldValue }));
+app.use("/api/invoices", createInvoiceRouter({ getFirestore: () => getFirestore(), FieldValue, verifyUser: verifyAdmin, limiter: rateLimit({ name: "invoices", max: 60 }) }));
+app.use("/api/superadmin", rateLimit({ name: "superadmin", max: 120 }), verifySuperAdmin, createSuperAdminRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue
+}));
+
+// SCAN2PLATE Bridge: connects a shop computer (and its printer) to the platform.
+const bridgeRouters = createBridgeRouters({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "bridge", max: 60 }),
+  pairLimiter: rateLimit({ name: "bridge-pair", max: 10 }),
+  agentLimiter: rateLimit({ name: "bridge-agent", max: 240 })
+});
+app.use("/api/bridge/agent", bridgeRouters.agent);
+app.use("/api/bridge/:businessId", bridgeRouters.staff);
+
+// Order lookups for customers who are not signed in (tracking page, table QR).
+app.use("/api/public", createPublicOrdersRouter({
+  getFirestore: () => getFirestore(),
+  isReady: () => adminReady,
+  limiter: rateLimit({ name: "public-orders", max: 60 })
+}));
+
 app.get("/", (_, res) => res.send("Scan2Plate backend is running"));
 app.get("/health", (_, res) => res.json({ ok: true, twilioEnabled, missing, inventoryBackendReady: adminReady }));
 app.get("/api/health", (_, res) => res.json({
@@ -509,7 +661,7 @@ app.get("/api/health", (_, res) => res.json({
   menuImageProvider: String(process.env.AI_IMAGE_PROVIDER || process.env.AI_PROVIDER || "openai").toLowerCase(),
   time: new Date().toISOString()
 }));
-app.post("/api/ai/help", async (req, res) => {
+app.post("/api/ai/help", rateLimit({ name: "ai-help", max: 15 }), verifyAdmin, async (req, res) => {
   const { restaurantId = "", pageName = "", userMessage = "", recentError = "", appContext = {}, diagnostics = {} } = req.body || {};
   const cleanMessage = safeString(userMessage, 1500);
   if (!cleanMessage) return res.status(400).json({ success: false, answer: fallbackHelpAnswer(""), error: "userMessage is required" });
@@ -1800,13 +1952,14 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
     const payment = event.payload?.payment?.entity || null;
     const razorpaySubscriptionId = entity?.id || payment?.subscription_id || "";
 
-    let subscriptionDocId = "";
+    let subscriptionDocId = "", matchedSub = null;
     if (razorpaySubscriptionId) {
       const matches = await db.collection("subscriptions").where("razorpaySubscriptionId", "==", razorpaySubscriptionId).limit(1).get();
       if (!matches.empty) {
         const doc = matches.docs[0];
         subscriptionDocId = doc.id;
         const current = doc.data();
+        matchedSub = current;
         const status = RAZORPAY_EVENT_STATUS[eventName] || null;
         const update = { updatedAt: FieldValue.serverTimestamp(), lastEvent: eventName, lastEventAt: FieldValue.serverTimestamp() };
 
@@ -1872,6 +2025,16 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
       }
     }
 
+    // A recurring charge is real money: record it for a GST invoice. Throwing here is deliberate: a non-2xx makes Razorpay retry the event.
+    if (eventName === "subscription.charged" && payment?.id && Number(payment.amount) > 0) {
+      const day = ms => (ms ? invoiceTodayIST(new Date(ms)) : "");
+      await queuePayment(db, FieldValue, {
+        paymentId: payment.id, source: "subscription", amountPaise: Number(payment.amount), businessId: matchedSub?.businessId || "", subscriptionId: subscriptionDocId,
+        billingCycle: matchedSub?.billingCycle || "", periodStart: day(entity?.current_start * 1000), periodEnd: day(entity?.current_end * 1000), paymentDate: day((payment.created_at || 0) * 1000) || invoiceTodayIST(),
+        recipient: { name: payment.notes?.restaurantName || "", email: payment.email || "", phone: payment.contact || "" }
+      });
+    }
+
     await eventRef.set({
       eventId,
       event: eventName,
@@ -1898,7 +2061,7 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
    from the client. Payment success is decided by server-side
    signature verification, not the Razorpay checkout callback alone.
 ========================================================= */
-app.post("/api/subscriptions/create-order", async (req, res) => {
+app.post("/api/subscriptions/create-order", rateLimit({ name: "sub-create-order", max: 10 }), async (req, res) => {
   try {
     if (!razorpayReady) return res.status(503).json({ success: false, error: "Payments are temporarily unavailable. Please try again shortly." });
     if (!adminReady) return res.status(503).json({ success: false, error: firebaseAdminError });
@@ -1948,7 +2111,7 @@ app.post("/api/subscriptions/create-order", async (req, res) => {
   }
 });
 
-app.post("/api/subscriptions/verify-payment", async (req, res) => {
+app.post("/api/subscriptions/verify-payment", rateLimit({ name: "sub-verify", max: 20 }), async (req, res) => {
   try {
     if (!razorpayReady) return res.status(503).json({ success: false, error: "Payments are temporarily unavailable." });
     if (!adminReady) return res.status(503).json({ success: false, error: firebaseAdminError });
@@ -1965,12 +2128,19 @@ app.post("/api/subscriptions/verify-payment", async (req, res) => {
     const signup = signupDoc.data();
 
     // Idempotency: a repeated/duplicate callback for an already-verified payment is a no-op.
+    const queueSignupInvoice = async () => {
+      try {
+        await queuePayment(db, FieldValue, { paymentId: razorpay_payment_id, source: "signup", amountPaise: Number(signup.amount), billingCycle: signup.billingCycle || "monthly", recipient: { name: signup.restaurantName, email: signup.email, phone: signup.phone, city: signup.city } });
+      } catch (error) { console.error("could not record the payment for invoicing:", razorpay_payment_id, error.message); }
+    };
     if (signup.status === "paid" && signup.razorpayPaymentId === razorpay_payment_id) {
+      await queueSignupInvoice();                    // idempotent: heals a first attempt that failed
       return res.json({ success: true, alreadyProcessed: true });
     }
 
     const expectedSignature = crypto.createHmac("sha256", razorpayKeySecret).update(`${razorpay_order_id}|${razorpay_payment_id}`).digest("hex");
-    const signatureValid = expectedSignature === razorpay_signature;
+    const signatureValid = expectedSignature.length === String(razorpay_signature).length
+      && crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(String(razorpay_signature)));
     if (!signatureValid) {
       await signupDoc.ref.set({ status: "payment_failed", signatureVerified: false, failedAt: FieldValue.serverTimestamp() }, { merge: true });
       return res.status(400).json({ success: false, error: "Payment verification failed." });
@@ -1982,6 +2152,7 @@ app.post("/api/subscriptions/verify-payment", async (req, res) => {
       razorpayPaymentId: razorpay_payment_id,
       paidAt: FieldValue.serverTimestamp()
     }, { merge: true });
+    await queueSignupInvoice();
 
     res.json({ success: true });
   } catch (error) {
@@ -2059,16 +2230,31 @@ app.post("/api/ocr/parse", verifyAdmin, express.json({ limit: "1mb" }), async (r
     res.json({ ...parsed, billNo: parsed.billNumber, date: parsed.billDate, total: parsed.grandTotal });
   } catch (error) { res.status(422).json({ error: error.message || "OCR parse failed." }); }
 });
-app.post("/notify-order", async (req, res) => {
+app.post("/notify-order", rateLimit({ name: "notify-order", max: 30 }), async (req, res) => {
   try {
-    const { customerPhone, customerName, kitchenPhone, orderId, tableNo, tokenNumber, items, grandTotal, status, etaMinutes, restaurantName, billUrl } = req.body || {};
-    const itemLine = Array.isArray(items) ? items.map(item => `${item.name} x ${item.qty}`).join(", ") : "";
-    const location = tokenNumber ? `Token: #${tokenNumber}` : `Table: ${tableNo || "-"}`;
-    const body = ["🍽️ Order Update", restaurantName && `Restaurant: ${restaurantName}`, `Order: ${orderId || "-"}`, location, `Customer: ${customerName || "Guest"}`, itemLine && `Items: ${itemLine}`, grandTotal != null && `Total: ₹${Number(grandTotal).toFixed(2)}`, etaMinutes != null && `ETA: ${etaMinutes} min`, billUrl && `Bill: ${billUrl}`].filter(Boolean).join("\n");
-    res.json({ success: true, results: { kitchen: await sendMessage(kitchenPhone, body), customer: await sendMessage(customerPhone, body) } });
-  } catch (error) { res.status(500).json({ success: false, error: error.message }); }
-});
+    if (!adminReady) return res.status(503).json({ success: false, error: firebaseAdminError });
+    const { orderId, status, etaMinutes, billUrl } = req.body || {};
+    const cleanOrderId = String(orderId || "").trim();
+    if (!cleanOrderId) return res.status(400).json({ success: false, error: "orderId is required." });
 
+    // Recipients come from the stored order and the restaurant's own settings,
+    // never from the request body. Otherwise this endpoint is a free WhatsApp
+    // relay to any number, billed to the platform's Twilio account.
+    const db = getFirestore();
+    const orderSnap = await db.collection("orders").where("orderId", "==", cleanOrderId).limit(1).get();
+    if (orderSnap.empty) return res.status(404).json({ success: false, error: "Order not found." });
+    const order = orderSnap.docs[0].data();
+    const restaurantId = String(order.restaurantId || "");
+    const settingsSnap = restaurantId ? await db.doc(`restaurants/${restaurantId}/settings/general`).get() : null;
+    const settings = settingsSnap?.exists ? settingsSnap.data() : {};
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemLine = items.map(item => `${safeString(item.name, 60)} x ${Number(item.qty || item.quantity || 0)}`).join(", ");
+    const location = order.tokenNumber ? `Token: #${order.tokenNumber}` : `Table: ${order.tableNo || "-"}`;
+    const restaurantName = settings.restaurantName || order.restaurantName || "";
+    const body = ["🍽️ Order Update", restaurantName && `Restaurant: ${restaurantName}`, `Order: ${cleanOrderId}`, location, `Customer: ${order.customerName || "Guest"}`, itemLine && `Items: ${itemLine}`, order.grandTotal != null && `Total: ₹${order.grandTotal}`, status && `Status: ${safeString(status, 40)}`, etaMinutes && `ETA: ${Number(etaMinutes) || 0} min`, billUrl && /^https:\/\/scan2plate\.com\//.test(String(billUrl)) && `Bill: ${billUrl}`].filter(Boolean).join("\n");
+    res.json({ success: true, results: { kitchen: await sendMessage(settings.kitchenWhatsApp, body), customer: order.whatsappConsent === false ? { skipped: true, reason: "No consent" } : await sendMessage(order.customerPhone, body) } });
+  } catch (error) { console.error("notify-order failed:", error.message); res.status(500).json({ success: false, error: "Could not send the notification." }); }
+});
 app.post("/api/restaurants/:restaurantId/logo", verifyAdmin, (req, res, next) => {
   logoUpload.fields([{ name: "logo", maxCount: 1 }, { name: "file", maxCount: 1 }, { name: "image", maxCount: 1 }])(req, res, error => {
     if (!error) return next();

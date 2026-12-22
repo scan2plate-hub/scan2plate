@@ -1,9 +1,9 @@
-import { auth, db } from "./firebase.js?v=s2p-2f2417669e1d";
-import { mergeRestaurantProfile, ownerEmailOf, ownerNameOf } from "./restaurant-private.js?v=s2p-2f2417669e1d";
+import { auth, db } from "./firebase.js?v=s2p-cd85f9b19a5b";
+import { mergeRestaurantProfile, ownerEmailOf, ownerNameOf } from "./restaurant-private.js?v=s2p-cd85f9b19a5b";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, getDocs, getDoc, updateDoc, setDoc, doc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { escapeHtml, fmtCurrency } from "./common.js?v=s2p-2f2417669e1d";
-import { mountSafeReset } from "./safe-reset.js?v=s2p-2f2417669e1d";
+import { escapeHtml, fmtCurrency } from "./common.js?v=s2p-cd85f9b19a5b";
+import { mountSafeReset } from "./safe-reset.js?v=s2p-cd85f9b19a5b";
 
 const $ = selector => document.querySelector(selector);
 const logoutBtn = $("#logoutBtn");
@@ -24,7 +24,7 @@ let subscriptionPlans = [];
 let subscriptionRows = [];
 const storageKey = "scan2plate_super_settings";
 const legacyStorageKey = "scan2plate_super_admin_settings";
-const defaultSuperSettings = { companyName:"Scan2Plate", supportPhone:"", supportEmail:"", basicPrice:249, advancePrice:999, enterprisePrice:1999, aiHelpEnabled:"true", aiProvider:"openai", aiModel:"gpt-4o-mini", dailyAiLimitBasic:20, dailyAiLimitAdvanced:100 };
+const defaultSuperSettings = { companyName:"Scan2Plate", supportPhone:"", supportEmail:"", aiHelpEnabled:"true", aiProvider:"openai", aiModel:"gpt-4o-mini", dailyAiLimitBasic:20, dailyAiLimitAdvanced:100 };
 let superSettings = { ...defaultSuperSettings };
 let restaurants = [];
 let orders = [];
@@ -41,7 +41,11 @@ const session = (() => {
 if (session.role !== "super_admin") window.location.href = "./admin-login.html";
 $("#superAdminName").textContent = session.name || session.email || "Super Admin";
 
-const planPrices = () => ({ basic: Number(superSettings.basicPrice) || 249, advance: Number(superSettings.advancePrice) || 999, enterprise: Number(superSettings.enterprisePrice) || 1999 });
+// The one price the platform actually charges: Rs 499 per business per month, inclusive of GST
+// (the backend charges 49,900 paise). It is the fallback only; a plan in the
+// Subscription Plans catalogue, when one matches, takes precedence. The old
+// Basic/Advance/Enterprise prices that used to live here were never charged.
+const PLATFORM_MONTHLY_PRICE = 499;
 const normalizePlan = value => ({ pro: "advance", premium: "enterprise" }[String(value || "").toLowerCase()] || String(value || "basic").toLowerCase());
 const dateFrom = value => { if (!value) return null; if (value.toDate) return value.toDate(); if (typeof value.seconds === "number") return new Date(value.seconds * 1000); const date = new Date(value); return Number.isNaN(date.getTime()) ? null : date; };
 const dateLabel = value => { const date = dateFrom(value); return date ? date.toLocaleDateString("en-IN") : "—"; };
@@ -125,9 +129,9 @@ function renewalPlansFor(business) {
 
 function renewalPriceFor(planId) {
   const plan = subscriptionPlans.find(item => item.id === planId);
-  // Falls back to the legacy tier prices only for a business still on the old
-  // basic/advance/enterprise vocabulary, so existing records keep renewing.
-  if (!plan) return Number(planPrices()[normalizePlan(planId)] || 0);
+  // No catalogue plan matches (a record on the old basic/advance/enterprise
+  // vocabulary): bill the one real platform price, not an invented tier price.
+  if (!plan) return PLATFORM_MONTHLY_PRICE;
   return Number(plan.monthlyPrice) || Math.round(Number(plan.yearlyPrice || 0) / 12);
 }
 
@@ -172,12 +176,15 @@ document.querySelectorAll("[data-section-target]").forEach(button => button.addE
 function renderSummary() {
   const active = restaurants.filter(restaurant => effectiveStatus(restaurant) === "active");
   const inactive = restaurants.filter(restaurant => ["suspended", "expired"].includes(effectiveStatus(restaurant)));
-  const counts = { basic:0, advance:0, enterprise:0 };
-  restaurants.forEach(restaurant => { counts[normalizePlan(restaurant.plan)] = (counts[normalizePlan(restaurant.plan)] || 0) + 1; });
-  const monthlyRevenue = active.reduce((sum, restaurant) => sum + Number(planPrices()[normalizePlan(restaurant.plan)] || 0), 0);
+  // Estimated recurring revenue: paying businesses only (not trials or staging), priced from the
+  // plan catalogue when the business is on one, else the real Rs 499.
+  const isPaying = r => String(r.subscriptionStatus || "").toLowerCase() === "active" && !r.staging && r.billingState !== "staging";
+  const monthlyRevenue = active.filter(isPaying).reduce((sum, r) => sum + renewalPriceFor(r.subscriptionPlanId || r.planId || ""), 0);
+  const trialing = restaurants.filter(r => String(r.subscriptionStatus || "").toLowerCase() === "trial" || r.staging || r.billingState === "staging").length;
+  const failed = restaurants.filter(r => effectiveStatus(r) === "payment failed").length;
   const totalOrders = orders.length;
   const openTickets = supportTickets.filter(ticket => ["open", "in_progress"].includes(String(ticket.status || "open").toLowerCase())).length;
-  const cards = [["Total Businesses",restaurants.length,"fa-store","totalRestaurants"],["Active Businesses",active.length,"fa-circle-check","activeRestaurants"],["Suspended / Expired",inactive.length,"fa-triangle-exclamation","inactiveRestaurants"],["Open Tickets",openTickets,"fa-headset","openTickets"],["Monthly Revenue",fmtCurrency(monthlyRevenue),"fa-indian-rupee-sign","monthlyRevenue"],["Basic Plans",counts.basic,"fa-seedling","basicPlans"],["Advance Plans",counts.advance,"fa-bolt","advancePlans"],["Total Orders",totalOrders,"fa-receipt","totalOrders"]];
+  const cards = [["Total Businesses",restaurants.length,"fa-store","totalRestaurants"],["Active Businesses",active.length,"fa-circle-check","activeRestaurants"],["Suspended / Expired",inactive.length,"fa-triangle-exclamation","inactiveRestaurants"],["Open Tickets",openTickets,"fa-headset","openTickets"],["Est. monthly revenue (incl. GST)",fmtCurrency(monthlyRevenue),"fa-indian-rupee-sign","monthlyRevenue"],["Trial / staging",trialing,"fa-flask","trialBusinesses"],["Payment failed",failed,"fa-circle-exclamation","paymentFailed"],["Total Orders",totalOrders,"fa-receipt","totalOrders"]];
   summaryCards.innerHTML = cards.map(([label,value,icon,id]) => `<div class="sa-stat"><div class="sa-stat-top"><span>${label}</span><span class="sa-stat-icon"><i class="fa-solid ${icon}"></i></span></div><b id="${id}">${value}</b><small>Across all businesses</small></div>`).join("");
 }
 
@@ -266,7 +273,7 @@ function renderPlans() {
 const PLAN_FEATURE_LABELS = {
   qrOrdering: "QR Ordering", tableManagement: "Table Management", kitchen: "Kitchen Display",
   kot: "KOT / Kitchen", inventory: "Inventory", reports: "Reports", onlineOrders: "Online Orders",
-  preOrder: "Pre-Orders", whatsapp: "WhatsApp Alerts", advancedReports: "Advanced Reports",
+  whatsapp: "WhatsApp Alerts", advancedReports: "Advanced Reports",
   hotelRooms: "Rooms", appointments: "Appointments"
 };
 
@@ -345,7 +352,7 @@ $("#renewalPlan")?.addEventListener("change",updateRenewalPreview); $("#renewalD
 $("#refreshTicketsBtn")?.addEventListener("click",loadData);
 $("#exportCsvBtn")?.addEventListener("click",()=>{const header=["Restaurant","ID","Plan","Status","Owner","Email","Orders","Revenue","Expiry"];const rows=restaurants.map(restaurant=>{const stats=orderStats(restaurant.id);return [restaurant.name||"",restaurant.id,normalizePlan(restaurant.plan),effectiveStatus(restaurant),restaurant.ownerName||"",restaurant.adminEmail||restaurant.email||"",stats.count,stats.revenue,restaurant.expiryDate||""]});const csv=[header,...rows].map(row=>row.map(value=>`"${String(value).replaceAll('"','""')}"`).join(",")).join("\n");const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));link.download="scan2plate-saas-report.csv";link.click();URL.revokeObjectURL(link.href);});
 
-function loadSettings(){try{const raw=localStorage.getItem(storageKey) || localStorage.getItem(legacyStorageKey) || "{}"; superSettings={...defaultSuperSettings,...JSON.parse(raw)}; localStorage.setItem(storageKey,JSON.stringify(superSettings)); ["companyName","supportPhone","supportEmail","basicPrice","advancePrice","enterprisePrice","aiHelpEnabled","aiProvider","aiModel","dailyAiLimitBasic","dailyAiLimitAdvanced"].forEach(id=>{if($("#"+id)) $("#"+id).value=superSettings[id] ?? defaultSuperSettings[id];});}catch{superSettings={...defaultSuperSettings};}} $("#saveCompanySettings")?.addEventListener("click",()=>{const settings={};["companyName","supportPhone","supportEmail","basicPrice","advancePrice","enterprisePrice","aiHelpEnabled","aiProvider","aiModel","dailyAiLimitBasic","dailyAiLimitAdvanced"].forEach(id=>settings[id]=$("#"+id)?.value||"");superSettings={...defaultSuperSettings,...settings,basicPrice:Number(settings.basicPrice)||1999,advancePrice:Number(settings.advancePrice)||2999,enterprisePrice:Number(settings.enterprisePrice)||4999,dailyAiLimitBasic:Number(settings.dailyAiLimitBasic)||20,dailyAiLimitAdvanced:Number(settings.dailyAiLimitAdvanced)||100};localStorage.setItem(storageKey,JSON.stringify(superSettings));renderSummary();renderPlans();renderRestaurants();alert("Settings saved. Plan prices are updated everywhere immediately.");});
+function loadSettings(){try{const raw=localStorage.getItem(storageKey) || localStorage.getItem(legacyStorageKey) || "{}"; superSettings={...defaultSuperSettings,...JSON.parse(raw)}; localStorage.setItem(storageKey,JSON.stringify(superSettings)); ["companyName","supportPhone","supportEmail","aiHelpEnabled","aiProvider","aiModel","dailyAiLimitBasic","dailyAiLimitAdvanced"].forEach(id=>{if($("#"+id)) $("#"+id).value=superSettings[id] ?? defaultSuperSettings[id];});}catch{superSettings={...defaultSuperSettings};}} $("#saveCompanySettings")?.addEventListener("click",()=>{const settings={};["companyName","supportPhone","supportEmail","aiHelpEnabled","aiProvider","aiModel","dailyAiLimitBasic","dailyAiLimitAdvanced"].forEach(id=>settings[id]=$("#"+id)?.value||"");superSettings={...defaultSuperSettings,...settings,dailyAiLimitBasic:Number(settings.dailyAiLimitBasic)||20,dailyAiLimitAdvanced:Number(settings.dailyAiLimitAdvanced)||100};localStorage.setItem(storageKey,JSON.stringify(superSettings));renderSummary();renderPlans();renderRestaurants();alert("Settings saved. Plan prices are updated everywhere immediately.");});
 
 async function loadBusinessCollection(collectionName) { try { const snapshot = await getDocs(collection(db,collectionName)); return snapshot.docs.map(item => ({ id:item.id, sourceCollection:collectionName, ...item.data() })); } catch(error) { console.warn(`Could not load ${collectionName}`, error); return []; } }
 async function loadData() { try { const [restaurantDocs,businessDocs,settingsDocs,orderSnap,ticketSnap,planSnap,subSnap] = await Promise.all([loadBusinessCollection("restaurants"),loadBusinessCollection("businesses"),loadBusinessCollection("restaurantSettings"),getDocs(collection(db,"orders")),getDocs(collection(db,"supportTickets")),getDocs(collection(db,"subscriptionPlans")).catch(()=>({docs:[]})),getDocs(collection(db,"subscriptions")).catch(()=>({docs:[]}))]);

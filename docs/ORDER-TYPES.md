@@ -22,11 +22,13 @@ changes.
 
 Three things already handled delivery and were **not** rebuilt:
 
-1. **`customer-order.html`** — the public pre-order / delivery site. It already
-   offered Dine-in Pre-Order, Takeaway and Delivery, and already captured the
+1. **`customer-order.html`** — the public ordering site. It originally offered
+   Dine-in Pre-Order, Takeaway and Delivery; **the pre-order option, table
+   selection and advance-payment options have since been removed**, leaving
+   Takeaway and Delivery. It already captured the
    address, landmark and pincode.
 2. **The "Online Orders" section** of the admin dashboard — already had
-   Pre-orders / Delivery Orders / Takeaway Orders tabs with *Out for Delivery*,
+   Dine-in / Delivery Orders / Takeaway Orders tabs (the Pre-Orders tab was removed; orders already placed as dine-in pre-orders still show under Dine-in) with *Out for Delivery*,
    *Delivered* and *Ready for Pickup* actions.
 3. **"Delivery Integrations"** — Zomato / Swiggy / ONDC aggregator settings.
    Unrelated to taking an order at the counter.

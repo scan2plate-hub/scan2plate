@@ -129,9 +129,77 @@ service cloud.firestore {
       match /users/{userId} {
         // A staff member may read their own record so the app can
         // resolve their role at login; the rest is owner-only.
-        allow get: if signedIn();
+        // Own record only (the document id is derived from the caller's
+        // e-mail, exactly as login.js reads it). Before, any signed-in account
+        // could read any restaurant's staff e-mails and roles.
+        allow get: if signedIn() && (isOwnerOf(rid) || (request.auth.token.email != null && userId == staffDocId()));
         allow list, write: if isOwnerOf(rid);
       }
+
+      // Branches of this business (created through /api/platform). Staff may
+      // read them; creating and editing goes through the backend.
+      match /branches/{branchId}      { allow read: if isStaffOf(rid); }
+
+      // Pharmacy application. Staff may READ; every write (stock, batches,
+      // invoices, counters) goes through /api/pharmacy, which re-prices the
+      // bill and deducts stock in a transaction. The business owner can still
+      // write directly through the owner rule below, as everywhere else.
+      match /pharmacy_medicines/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_batches/{docId}   { allow read: if isStaffOf(rid); }
+      match /pharmacy_suppliers/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_customers/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_purchases/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_sales/{docId}     { allow read: if isStaffOf(rid); }
+
+      // Retail application: same model as pharmacy. Staff read; the backend writes.
+      match /retail_products/{docId}  { allow read: if isStaffOf(rid); }
+      match /retail_suppliers/{docId} { allow read: if isStaffOf(rid); }
+      match /retail_purchases/{docId} { allow read: if isStaffOf(rid); }
+      match /retail_sales/{docId}     { allow read: if isStaffOf(rid); }
+      match /retail_returns/{docId}   { allow read: if isStaffOf(rid); }
+
+      // Salon application: staff read; the backend writes. salon_locks (the
+      // double-booking guard) is not readable by clients at all.
+      match /salon_services/{docId}     { allow read: if isStaffOf(rid); }
+      match /salon_stylists/{docId}     { allow read: if isStaffOf(rid); }
+      match /salon_appointments/{docId} { allow read: if isStaffOf(rid); }
+      match /salon_sales/{docId}        { allow read: if isStaffOf(rid); }
+      match /salon_config/{docId}       { allow read: if isStaffOf(rid); }
+
+      // Gym application: staff read; the backend writes. gym_checkins uses a
+      // deterministic id (member + day) so a day's check-in can only exist once.
+      match /gym_plans/{docId}        { allow read: if isStaffOf(rid); }
+      match /gym_members/{docId}      { allow read: if isStaffOf(rid); }
+      match /gym_sales/{docId}        { allow read: if isStaffOf(rid); }
+      match /gym_checkins/{docId}     { allow read: if isStaffOf(rid); }
+
+      // School application: staff read; the backend writes. Attendance has the
+      // deterministic id <classId>_<date>: one register per class per day.
+      match /school_classes/{docId}    { allow read: if isStaffOf(rid); }
+      match /school_students/{docId}   { allow read: if isStaffOf(rid); }
+      match /school_fees/{docId}       { allow read: if isStaffOf(rid); }
+      match /school_charges/{docId}    { allow read: if isStaffOf(rid); }
+      match /school_receipts/{docId}   { allow read: if isStaffOf(rid); }
+      match /school_attendance/{docId} { allow read: if isStaffOf(rid); }
+
+      // Photography studio application: staff read; the backend writes.
+      match /photo_packages/{docId}    { allow read: if isStaffOf(rid); }
+      match /photo_team/{docId}        { allow read: if isStaffOf(rid); }
+      match /photo_bookings/{docId}    { allow read: if isStaffOf(rid); }
+      match /photo_payments/{docId}    { allow read: if isStaffOf(rid); }
+      match /photo_locks/{docId}       { allow read: if isStaffOf(rid); }
+
+      // Hospital front office. Holds no clinical data, but does hold patients' names and phone numbers.
+      // Only the doctor list (no personal data) is readable from a browser. Patients, visits, receipts and token
+      // counters live under /hospitalData/{id}/ (see below), not here.
+      match /hospital_doctors/{docId}  { allow read: if isStaffOf(rid); }
+
+      // Laboratory front office. Staff read; the backend writes.
+      match /lab_tests/{docId}         { allow read: if isStaffOf(rid); }
+
+      // Bridge: connected computers and print jobs. Staff read; the backend writes.
+      match /bridge_devices/{docId}    { allow read: if isStaffOf(rid); }
+      match /bridge_jobs/{docId}       { allow read: if isStaffOf(rid); }
 
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
@@ -246,18 +314,44 @@ service cloud.firestore {
       }
     }
 
+    /* ---------------- laboratory personal data ---------------- */
+    // Patients, orders and bills (labData/{businessId}/lab_*). Closed to every browser, owners included: read and
+    // written only by /api/lab, which limits each read to a role and logs it. Not under restaurants/{id}/ because
+    // the owner's wildcard grant there cannot be cancelled by a deny. The test catalogue stays readable by staff.
+    match /labData/{document=**} {
+      allow read, write: if false;
+    }
+
+    /* ---------------- hospital personal data ---------------- */
+    // Patients, visits, receipts and token counters (hospitalData/{businessId}/hospital_*). Closed to every
+    // browser, owners included: they are read and written only by /api/hospital, which limits each read to a
+    // role and logs it. They are NOT under restaurants/{id}/ because the owner's wildcard grant there cannot
+    // be cancelled by a deny.
+    match /hospitalData/{document=**} {
+      allow read, write: if false;
+    }
+
     /* ---------------- orders ---------------- */
 
     match /orders/{orderId} {
-      // A customer creates their own order and then watches it on the
-      // tracking page, neither of which involves signing in.
-      allow get, list: if true;
+      // A customer creates their own order, then watches it on the tracking
+      // page by reading that ONE document by its id. The id is a random
+      // 20-character Firestore id, so it works as a capability link.
+      allow get: if true;
       allow create: if true;
 
+      // LISTING is staff-only, and a staff query must include
+      // where("restaurantId", "==", <their restaurant>). It used to be public,
+      // which let anyone enumerate every restaurant's orders, customer names
+      // and phone numbers. Customers' lookups (by Order ID, by phone, "is there
+      // an open bill on this table") now go through the backend:
+      // POST /api/public/orders/lookup and
+      // POST /api/public/restaurants/:id/table-order.
+      allow list: if signedIn() && (isSuperAdmin() || isStaffOf(resource.data.restaurantId));
+
       // Updating an order is how a bill gets marked paid, items get
-      // added and totals change. Staff only — this was wide open.
-      allow update: if signedIn();
-      allow delete: if signedIn();
+      // added and totals change. Staff of THAT restaurant only.
+      allow update, delete: if signedIn() && (isSuperAdmin() || isStaffOf(resource.data.restaurantId));
     }
 
     /* ---------------- audit log ---------------- */
@@ -315,7 +409,7 @@ service cloud.firestore {
       // Append-only. The customer app writes login and order events.
       // Nothing may edit or erase history, including staff.
       allow create: if true;
-      allow get, list: if signedIn();
+      allow get, list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.restaurantId));
       allow update, delete: if false;
     }
 
@@ -337,8 +431,20 @@ service cloud.firestore {
     // A business's own subscription record. Written by the backend with
     // the Admin SDK, which bypasses these rules entirely.
     match /subscriptions/{subId} {
-      allow get, list: if signedIn();
+      // Own business only (clients always query by businessId); was any
+      // signed-in account, which exposed every tenant's billing state.
+      allow get, list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.businessId));
       allow write: if isSuperAdmin();
+    }
+
+    /* ---------------- memberships ---------------- */
+
+    // Who belongs to which business, and in what role. A person may read their
+    // own memberships; only the backend (Admin SDK) writes them, so nobody can
+    // grant themselves access to a business.
+    match /memberships/{membershipId} {
+      allow get, list: if signedIn() && (isSuperAdmin() || resource.data.uid == uid());
+      allow write: if false;
     }
 
     /* ---------------- accounts ---------------- */
@@ -346,6 +452,22 @@ service cloud.firestore {
     // Membership of these collections is what grants super admin. If a
     // client could write here, anyone could promote themselves. Managed
     // through the Firebase console or the backend Admin SDK only.
+    // Platform settings (company details, staging switches) are read and written
+    // only by the backend; the website reads company details through the API.
+    // Bridge pairing codes and device secrets (hashes). Backend only.
+    match /bridgePairings/{docId}      { allow read, write: if false; }
+    match /bridgeSecrets/{docId}       { allow read, write: if false; }
+    match /bridgeDevicesIndex/{docId}  { allow read, write: if false; }
+
+    // GST invoices, their queue and counters. Backend only: owners read their invoices through the API.
+    match /invoiceQueue/{docId}         { allow read, write: if false; }
+    match /subscriptionInvoices/{docId} { allow read, write: if false; }
+    match /invoiceCounters/{docId}      { allow read, write: if false; }
+
+    match /platformSettings/{document=**} {
+      allow read, write: if false;
+    }
+
     match /superAdmins/{docId} {
       allow get: if signedIn() && docId == uid();
       allow list, write: if false;

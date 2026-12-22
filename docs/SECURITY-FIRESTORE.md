@@ -262,3 +262,17 @@ e-mails in its business list.
 is several hundred megabytes. Run `npm install` once before `npm run test:rules`.
 
 Nothing in the customer-facing app depends on these; they are test tooling only.
+
+## Phase 1.5 hardening (cross-tenant access)
+
+- `orders` update/delete: staff of the order's own restaurant (or super admin) only. Previously any signed-in account.
+- `subscriptions` get/list: staff of that `businessId`, or super admin. Previously any signed-in account.
+- `auditLogs` get/list: staff of that `restaurantId`, or super admin.
+- `restaurants/{rid}/users/{id}` get: the owner, or the caller's own e-mail-derived record.
+- Backend: `/api/ai/help` requires a Firebase ID token; `/notify-order` derives recipients from the stored order and restaurant settings (not the request body); public checkout and notify routes are rate limited; Razorpay signature compare is constant-time; `staffEmails` no longer grants owner-level API access.
+
+**Phase 1.5b (order lookups):** `orders` can no longer be listed by the public. A customer reads one order by its random document id (tracking page); lookups by Order ID or phone, and "is a bill open on this table", go through `POST /api/public/orders/lookup` and `POST /api/public/restaurants/:id/table-order` (rate limited, no customer name/phone in the response). Staff list queries must include `where("restaurantId","==",<their restaurant>)`; the desktop and Android offline-sync checks were updated to do so.
+
+**Still open:** a phone number still resolves to that customer's latest order id (as before, now rate limited). `counters`, `auditLogs`/`supportTickets` create remain open for the customer app. The customer "add items to my open bill" write (`updateDoc` on `orders`) was already rejected for signed-out customers by the previous rule and still is.
+
+**Rollback:** revert the commit and re-run the "Deploy Firestore rules" workflow. No data is changed by any of this.

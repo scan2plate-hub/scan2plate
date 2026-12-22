@@ -1,7 +1,7 @@
 {
   "name": "Scan2Plate",
   "short_name": "Scan2Plate",
-  "description": "Restaurant billing, QR ordering, kitchen display, inventory, analytics, pre-order, and restaurant management software.",
+  "description": "Restaurant billing, QR ordering, kitchen display, inventory, analytics, and restaurant management software.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

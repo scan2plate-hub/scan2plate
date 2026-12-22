@@ -4,8 +4,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pre-Order & Delivery - Scan2Plate</title>
-  <meta name="description" content="Order food before arrival or for delivery from Scan2Plate restaurants that support online ordering." />
+  <title>Delivery & Takeaway - Scan2Plate</title>
+  <meta name="description" content="Order food for delivery or takeaway from Scan2Plate restaurants that support online ordering." />
   <link rel="icon" href="./assets/logo.PNG" />
   <link rel="stylesheet" href="./css/customer-order.css" />
 </head>
@@ -13,11 +13,11 @@
   <header class="customer-topbar">
     <a class="brand" href="./index.html">
       <img src="./assets/logo.PNG" alt="Scan2Plate" />
-      <span><strong>Scan2Plate</strong><small>Pre-order and delivery</small></span>
+      <span><strong>Scan2Plate</strong><small>Delivery and takeaway</small></span>
     </a>
     <nav>
       <a href="./track.html">Track Order</a>
-      <a href="./admin-login.html?v=s2p-2f2417669e1d">Restaurant Admin</a>
+      <a href="./admin-login.html?v=s2p-cd85f9b19a5b">Restaurant Admin</a>
     </nav>
   </header>
 
@@ -25,12 +25,8 @@
     <section class="customer-hero">
       <div>
         <span class="kicker">Customer ordering</span>
-        <h1 id="pageTitle">Choose food before you arrive.</h1>
-        <p id="pageCopy">Select your location, choose a restaurant, add menu items, reserve a table or request takeaway, then track confirmation from the restaurant.</p>
-      </div>
-      <div class="mode-switch" role="tablist" aria-label="Order mode">
-        <button class="active" id="preorderModeBtn" type="button" data-mode="preorder">Pre-Order</button>
-        <button id="deliveryModeBtn" type="button" data-mode="delivery">Delivery</button>
+        <h1 id="pageTitle">Order food from home.</h1>
+        <p id="pageCopy">Select your location, choose a delivery-enabled restaurant, add food, choose delivery or takeaway, and track the restaurant confirmation.</p>
       </div>
     </section>
 
@@ -92,19 +88,14 @@
       <section class="panel" id="detailsPanel">
         <div class="panel-head"><div><span class="kicker">Step 4</span><h2>Dining and customer details</h2></div></div>
         <div class="type-grid" id="diningTypeGroup">
-          <label><input type="radio" name="diningType" value="preorder_dine_in" checked /> Dine-in Pre-Order<span>Reserve a table for arrival.</span></label>
-          <label><input type="radio" name="diningType" value="takeaway" /> Takeaway<span>No table required.</span></label>
-          <label><input type="radio" name="diningType" value="delivery" /> Delivery<span>Deliver to your address.</span></label>
+                    <label><input type="radio" name="diningType" value="takeaway" /> Takeaway<span>No table required.</span></label>
+          <label><input type="radio" name="diningType" value="delivery" checked /> Delivery<span>Deliver to your address.</span></label>
         </div>
         <div class="form-grid">
           <label>Full name<input id="customerName" autocomplete="name" /></label>
           <label>Mobile number<input id="customerPhone" inputmode="numeric" autocomplete="tel" /></label>
           <label>Email optional<input id="customerEmail" type="email" autocomplete="email" /></label>
           <label>Expected arrival / delivery time<input id="arrivalTime" type="datetime-local" /></label>
-        </div>
-        <div id="tableSection">
-          <h3>Available tables</h3>
-          <div id="tableGrid" class="table-grid"></div>
         </div>
         <div id="deliveryAddressSection" class="hidden">
           <h3>Delivery address</h3>
@@ -131,6 +122,6 @@
     </section>
   </main>
 
-  <script type="module" src="./js/customer-order.js?v=s2p-2f2417669e1d"></script>
+  <script type="module" src="./js/customer-order.js?v=s2p-cd85f9b19a5b"></script>
 </body>
 </html>

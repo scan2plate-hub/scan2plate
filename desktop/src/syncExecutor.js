@@ -15,8 +15,9 @@ function chunk(array, size) {
 // the page's own already-initialized Firebase app (getApp()) and its
 // existing auth session - the sync executor never handles credentials
 // itself and never touches Firebase Admin.
-function buildCheckExistingScript(offlineIds) {
+function buildCheckExistingScript(offlineIds, restaurantId = "") {
   const idsJson = JSON.stringify(offlineIds);
+  const ridJson = JSON.stringify(String(restaurantId || ""));
   return `
     (async () => {
       try {
@@ -27,7 +28,7 @@ function buildCheckExistingScript(offlineIds) {
         const found = [];
         for (let i = 0; i < ids.length; i += 10) {
           const batch = ids.slice(i, i + 10);
-          const snap = await getDocs(query(collection(db, "orders"), where("offlineId", "in", batch)));
+          const snap = await getDocs(query(collection(db, "orders"), where("restaurantId", "==", ${ridJson}), where("offlineId", "in", batch)));
           snap.docs.forEach(d => found.push(d.data().offlineId));
         }
         return { ok: true, existing: found };
@@ -87,15 +88,21 @@ async function runSyncPass(webContents, offlineDb, restaurantId) {
   const pending = offlineDb.listPendingOrders(restaurantId);
   if (!pending.length) return { total: 0, synced: 0, failed: 0 };
 
-  let existingIds = [];
+  // Which of these orders already reached Firestore? This MUST succeed before anything is uploaded.
+  // Creating an order is open to any caller, but listing orders is staff-only, so the check can be
+  // refused (signed out, expired session, wrong account). Uploading anyway would re-send an order
+  // whose earlier upload succeeded but was never recorded locally, creating a duplicate. So a failed
+  // check stops the pass: nothing is uploaded, nothing is marked failed, and the next pass retries.
+  let existingIds;
+  let checkError = "";
   try {
-    const checkResult = await webContents.executeJavaScript(buildCheckExistingScript(pending.map(o => o.offlineId)));
-    if (checkResult && checkResult.ok) existingIds = checkResult.existing;
-  } catch {
-    // Couldn't even check - treat everything as still needing upload; the
-    // idempotency check on the next successful pass will catch any that
-    // actually made it through.
+    const checkResult = await webContents.executeJavaScript(buildCheckExistingScript(pending.map(o => o.offlineId), restaurantId));
+    if (checkResult && checkResult.ok && Array.isArray(checkResult.existing)) existingIds = checkResult.existing;
+    else checkError = String((checkResult && checkResult.error) || "The check for already-uploaded orders did not complete.");
+  } catch (error) {
+    checkError = String((error && error.message) || error);
   }
+  if (!existingIds) return { total: pending.length, synced: 0, failed: 0, skipped: pending.length, checkError };
 
   const plan = buildSyncPlan(pending, new Set(existingIds));
   plan.alreadySynced.forEach(order => offlineDb.markSynced(order.offlineId, order.firebaseOrderId || null));

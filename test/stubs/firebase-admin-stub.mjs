@@ -7,6 +7,7 @@ export const authUsers = new Map();      // idToken -> decoded claims
 export function resetStore() {
   store.clear();
   authUsers.clear();
+  knownAuthEmails.clear();
 }
 
 export function seed(path, data) {
@@ -47,14 +48,24 @@ function refFor(path) {
   };
 }
 
-function collectionRef(prefix, filters = [], max = Infinity) {
+function collectionRef(prefix, filters = [], max = Infinity, group = false) {
   const runQuery = () => {
-    let rows = readAll(prefix);
+    // A collection-group query matches every document whose parent collection
+    // has the given id, at any depth.
+    let rows = group
+      ? [...store.entries()].filter(([path]) => { const parts = path.split("/"); return parts.length % 2 === 0 && parts[parts.length - 2] === prefix; })
+          .map(([path, data]) => ({ id: path.split("/").pop(), path, data }))
+      : readAll(prefix);
     filters.forEach(({ field, op, value }) => {
       rows = rows.filter(row => {
         const actual = row.data?.[field];
         if (op === "==") return actual === value;
         if (op === "in") return Array.isArray(value) && value.includes(actual);
+        if (op === "array-contains") return Array.isArray(actual) && actual.includes(value);
+        if (op === ">=") return actual !== undefined && actual !== null && actual >= value;
+        if (op === "<=") return actual !== undefined && actual !== null && actual <= value;
+        if (op === ">") return actual !== undefined && actual !== null && actual > value;
+        if (op === "<") return actual !== undefined && actual !== null && actual < value;
         return true;
       });
     });
@@ -67,9 +78,9 @@ function collectionRef(prefix, filters = [], max = Infinity) {
       store.set(`${prefix}/${id}`, { ...value });
       return refFor(`${prefix}/${id}`);
     },
-    where: (field, op, value) => collectionRef(prefix, [...filters, { field, op, value }], max),
-    limit: n => collectionRef(prefix, filters, n),
-    orderBy: () => collectionRef(prefix, filters, max),
+    where: (field, op, value) => collectionRef(prefix, [...filters, { field, op, value }], max, group),
+    limit: n => collectionRef(prefix, filters, n, group),
+    orderBy: () => collectionRef(prefix, filters, max, group),
     get: async () => {
       const rows = runQuery();
       return { empty: rows.length === 0, size: rows.length, docs: rows.map(row => snapshotFor(row.path)) };
@@ -79,11 +90,21 @@ function collectionRef(prefix, filters = [], max = Infinity) {
 
 const firestore = {
   collection: name => collectionRef(name),
+  collectionGroup: name => collectionRef(name, [], Infinity, true),
   doc: path => refFor(path),
+  batch: () => {
+    const ops = [];
+    return {
+      set: (ref, value, options) => { ops.push(() => ref.set(value, options)); },
+      update: (ref, value) => { ops.push(() => ref.update(value)); },
+      commit: async () => { for (const op of ops) await op(); }
+    };
+  },
   runTransaction: async fn => fn({
     get: async ref => ref.get(),
     set: async (ref, value, options) => ref.set(value, options),
-    update: async (ref, value) => ref.update(value)
+    update: async (ref, value) => ref.update(value),
+    delete: async ref => ref.delete()
   })
 };
 
@@ -94,6 +115,8 @@ export const FieldValue = {
   delete: () => ({ __delete: true })
 };
 
+export const knownAuthEmails = new Map();   // email -> uid, for getUserByEmail
+
 export function getAuth() {
   return {
     verifyIdToken: async token => {
@@ -101,7 +124,7 @@ export function getAuth() {
       if (!claims) throw new Error("invalid token");
       return claims;
     },
-    getUserByEmail: async () => { const e = new Error("not found"); e.code = "auth/user-not-found"; throw e; },
+    getUserByEmail: async email => { if (knownAuthEmails.has(email)) return { uid: knownAuthEmails.get(email), email }; const e = new Error("not found"); e.code = "auth/user-not-found"; throw e; },
     createUser: async attrs => ({ uid: `uid-${attrs.email}`, ...attrs }),
     updateUser: async () => ({}),
     deleteUser: async () => ({})

@@ -58,6 +58,10 @@ more pages; it is making each existing page genuinely about one thing.
 | `/cloud-kitchen-software` | cloud kitchen software India | cloud kitchen POS, delivery-only restaurant software | Commercial | How does a delivery-only kitchen with no dine-in use Scan2Plate? |
 | `/restaurant-management-software` | restaurant management software India | all-in-one restaurant software | Commercial | What does running the whole restaurant on one system look like? |
 | `/petpooja-alternative` | Petpooja alternative | Petpooja vs Scan2Plate, cheaper Petpooja alternative | Commercial | How does Scan2Plate compare with Petpooja, and when is Petpooja the better choice? |
+| `/products` | business management software India | multi-business software, software for small businesses | Commercial | What can one Scan2Plate account run, and what does each application cost? |
+| `/industries` | software for Indian businesses by industry | industry-specific business software | Commercial | Which Scan2Plate application fits my kind of business? |
+| `/products/restaurant` | restaurant software for multiple outlets | run several restaurants one login | Commercial | How do I run more than one restaurant under one account, and what does it cost? |
+| `/products/hotel` | hotel management software India | hotel PMS India, guest house software | Commercial | What does the hotel application cover, and is it separate from the restaurant plan? |
 | `/pricing` | restaurant billing software price India | affordable restaurant POS ₹499 | Transactional | What does Scan2Plate cost and what is not included? |
 | `/download` | offline restaurant POS software | restaurant billing software without internet, restaurant POS for Windows | Commercial | What keeps working when the internet goes down mid-service? |
 
@@ -148,3 +152,6 @@ Only these. Anything else needs a source or an owner TODO.
 schema. A fabricated statistic is worse than a missing one: it is the thing
 that gets a manual penalty and destroys the AEO trust this whole exercise is
 meant to build.
+
+
+> **Pre-order removed.** The pre-order feature has been removed from the product, so the planned `/restaurant-pre-order-system` page will not be built and no page should promote pre-orders or advance payment. Entries above that mention it are historical.

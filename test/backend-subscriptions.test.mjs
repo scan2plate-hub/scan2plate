@@ -1,11 +1,12 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
 // Boot the REAL backend routes with firebase-admin and razorpay stubbed.
-process.env.PORT = String(4600 + Math.floor(Math.random() * 300));
+process.env.PORT = testPort(4600, 300);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";
@@ -20,6 +21,8 @@ await import("../backend/server.js");
 await new Promise(resolve => setTimeout(resolve, 300)); // let app.listen bind
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
+// Wait for the server to accept connections instead of guessing a delay: a slow machine used to fail whole files here.
+for (let i = 0; i < 100; i++) { try { await fetch(BASE); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } }
 const SUPER = "super-token";
 const OWNER = "owner-token";
 
