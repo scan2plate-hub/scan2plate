@@ -16,10 +16,10 @@
    showing an empty pricing section to someone deciding whether
    to buy.
 ========================================================= */
-import { db } from "./firebase.js?v=s2p-446523fef143";
+import { db } from "./firebase.js?v=s2p-1eeb456a3343";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { listBusinessTypes, normalizeBusinessType, businessTypeLabel } from "./business-types.js?v=s2p-446523fef143";
-import { plansForBusinessType, quotePlan, formatMoney } from "./subscription-core.js?v=s2p-446523fef143";
+import { listBusinessTypes, normalizeBusinessType, businessTypeLabel } from "./business-types.js?v=s2p-1eeb456a3343";
+import { plansForBusinessType, quotePlan, formatMoney } from "./subscription-core.js?v=s2p-1eeb456a3343";
 
 const esc = value => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -28,7 +28,7 @@ const esc = value => String(value ?? "")
 const FEATURE_LABELS = {
   qrOrdering: "QR Ordering", tableManagement: "Table Management", kitchen: "Kitchen Display",
   kot: "KOT / Kitchen", inventory: "Inventory", reports: "Reports & Analytics",
-  onlineOrders: "Online Orders", preOrder: "Pre-Orders", whatsapp: "WhatsApp Alerts",
+  onlineOrders: "Online Orders", whatsapp: "WhatsApp Alerts",
   advancedReports: "Advanced Reports", hotelRooms: "Rooms", appointments: "Appointments"
 };
 

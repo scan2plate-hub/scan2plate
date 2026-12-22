@@ -26,7 +26,6 @@ export const MODULES = {
   liveOrders: "Live Orders",
   quickBilling: "Quick Billing",
   onlineOrders: "Online Orders",
-  preOrder: "Pre-Orders",
   kot: "KOT / Kitchen",
   kitchenDisplay: "Kitchen Display",
   tables: "Tables",
@@ -140,7 +139,7 @@ const COMMON_MODULES = ["dashboard", "quickBilling", "reports", "staff"];
 
 // Food businesses that seat customers at tables and run a kitchen.
 const DINE_IN = {
-  modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "preOrder", "kot", "kitchenDisplay", "tables", "menu", "inventory", "qrOrdering", "payroll"],
+  modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "kot", "kitchenDisplay", "tables", "menu", "inventory", "qrOrdering", "payroll"],
   settings: [...COMMON_SETTINGS, "tables", "kitchen", "menu", "inventory", "onlineOrders"]
 };
 
@@ -205,7 +204,7 @@ const TYPES = [
   {
     id: "bakery",
     label: "Bakery",
-    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "preOrder", "products", "menu", "inventory", "qrOrdering", "customOrders"],
+    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "products", "menu", "inventory", "qrOrdering", "customOrders"],
     settings: [...COMMON_SETTINGS, "products", "menu", "inventory", "onlineOrders"]
   },
   {
@@ -219,7 +218,7 @@ const TYPES = [
   {
     id: "cloud_kitchen",
     label: "Cloud Kitchen",
-    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "preOrder", "kot", "kitchenDisplay", "menu", "inventory", "payroll"],
+    modules: [...COMMON_MODULES, "liveOrders", "onlineOrders", "kot", "kitchenDisplay", "menu", "inventory", "payroll"],
     settings: [...COMMON_SETTINGS, "kitchen", "menu", "inventory", "onlineOrders"]
   },
   {

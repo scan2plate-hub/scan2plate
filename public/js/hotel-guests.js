@@ -37,7 +37,7 @@
 import {
   RESERVATION_STATUS, normalizeReservationStatus, asStayDate, nightsOf,
   round2, normalizeHotelRole
-} from "./hotel-core.js?v=s2p-446523fef143";
+} from "./hotel-core.js?v=s2p-1eeb456a3343";
 
 export const GUESTS = "hotel_guests";
 export const GUEST_DOCUMENTS = "hotel_guest_documents";

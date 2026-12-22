@@ -73,7 +73,7 @@ const pages = [
     intro: "Scan2Plate helps food businesses move daily operations from disconnected manual processes to a practical web platform for orders, billing, QR menus, KOT, stock, and reports.",
     sections: [
       ["Our Mission", "Scan2Plate is built to make restaurant digitization simpler for Indian food businesses. The goal is to help owners manage service, billing, kitchen visibility, inventory, payments, and reports without replacing the character of their restaurant."],
-      ["Who We Serve", "The platform is designed for restaurants, cafes, cloud kitchens, hotels, food courts, and street-vendor style counters that need practical digital workflows for dine-in, takeaway, pre-order, token, and table ordering."],
+      ["Who We Serve", "The platform is designed for restaurants, cafes, cloud kitchens, hotels, food courts, and street-vendor style counters that need practical digital workflows for dine-in, takeaway, token, and table ordering."],
       ["Product Purpose", "Scan2Plate connects customer ordering, staff order handling, kitchen preparation, billing, payment tracking, inventory updates, and analytics so teams can work with clearer information during busy hours."]
     ],
     benefits: ["Clearer order flow from customer to kitchen", "Faster billing and payment status tracking", "Better owner visibility into menu, stock, and sales", "Configurable workflows for different food-service formats"]
@@ -88,7 +88,7 @@ const pages = [
     form: "contact",
     sections: [
       ["Support and Demo Enquiries", `Restaurant teams can contact Scan2Plate at ${CONTACT_PHONE} or ${CONTACT_EMAIL}. Include your business name, restaurant ID if available, and the page or workflow where you need help.`],
-      ["What to Include", "For faster support, include your business type, current billing or ordering workflow, whether you need QR ordering, kitchen display, inventory, analytics, or pre-order support, and any launch timeline."]
+      ["What to Include", "For faster support, include your business type, current billing or ordering workflow, whether you need QR ordering, kitchen display, inventory, or analytics, and any launch timeline."]
     ],
     benefits: ["Demo enquiry", "Onboarding help", "Billing and QR ordering support", "Technical issue reporting"]
   },
@@ -154,14 +154,14 @@ const pages = [
     slug: "features",
     title: "Scan2Plate Features",
     priority: "0.9",
-    description: "Explore Scan2Plate features for billing, QR ordering, digital menu, KOT, kitchen display, inventory, tables, payments, reports, analytics, staff access, and pre-orders.",
+    description: "Explore Scan2Plate features for billing, QR ordering, digital menu, KOT, kitchen display, inventory, tables, payments, reports, analytics, and staff access.",
     intro: "Scan2Plate combines the restaurant workflows that owners and staff use every day into one web-based system.",
     sections: [
-      ["Core Features", "Billing, QR ordering, digital menu, KOT, kitchen display, inventory, table management, payment tracking, reports, analytics, staff access, and pre-orders work together so restaurant teams can reduce disconnected manual steps."],
+      ["Core Features", "Billing, QR ordering, digital menu, KOT, kitchen display, inventory, table management, payment tracking, reports, analytics, and staff access work together so restaurant teams can reduce disconnected manual steps."],
       ["For Different Businesses", "Restaurants can use table ordering, cafes can use token or takeaway workflows, cloud kitchens can focus on kitchen flow, and hotels or food courts can adapt the ordering model to their service style."],
       ["Operational Visibility", "Owners can review orders, payment methods, stock movement, best-selling items, and date-based reports to make better daily decisions."]
     ],
-    benefits: ["Billing and bill printing", "QR menus and table ordering", "KOT and kitchen display", "Inventory and reports", "Analytics and staff access", "Pre-order workflows"]
+    benefits: ["Billing and bill printing", "QR menus and table ordering", "KOT and kitchen display", "Inventory and reports", "Analytics and staff access"]
   },
   {
     slug: "pricing",
@@ -180,11 +180,11 @@ const pages = [
     slug: "demo",
     title: "Request a Scan2Plate Demo",
     priority: "0.8",
-    description: "Request a Scan2Plate demo for restaurant billing, QR ordering, digital menu, KOT, kitchen display, inventory, analytics, and pre-order workflows.",
+    description: "Request a Scan2Plate demo for restaurant billing, QR ordering, digital menu, KOT, kitchen display, inventory, and analytics.",
     intro: "Use the demo request form to share your restaurant requirements and see how Scan2Plate can fit your daily operations.",
     form: "demo",
     sections: [
-      ["What the Demo Covers", "A demo can cover menu setup, QR ordering, billing, tax setup, kitchen display, table flow, payment status, reports, inventory, analytics, pre-orders, and admin workflows."],
+      ["What the Demo Covers", "A demo can cover menu setup, QR ordering, billing, tax setup, kitchen display, table flow, payment status, reports, inventory, analytics, and admin workflows."],
       ["Prepare for the Demo", "Share your restaurant type, current tools, pain points, outlet count, and whether you need dine-in, token, takeaway, hotel, cloud kitchen, or food-court workflows."]
     ],
     benefits: ["Workflow walkthrough", "Setup discussion", "Feature fit review", "Support and onboarding planning"]
@@ -196,7 +196,7 @@ const pages = [
     description: "Restaurant billing software for taxes, payment methods, bill printing, cashier workflow, reports, KOT, and order-to-bill operations.",
     intro: "Scan2Plate helps restaurants turn live orders into clear bills while connecting cashier, kitchen, payment, and reporting workflows.",
     sections: [
-      ["Billing Workflow", "Create bills from dine-in, QR, takeaway, token, or pre-order workflows. Staff can track payment status, tax details, printable receipts, and order history."],
+      ["Billing Workflow", "Create bills from dine-in, QR, takeaway, or token workflows. Staff can track payment status, tax details, printable receipts, and order history."],
       ["Cashier and Kitchen Connection", "Billing connects with KOT and kitchen display so the cashier and preparation team work from the same order information."],
       ["Reports and Payments", "Owners can review sales, payment methods, bill status, menu item performance, and daily totals."]
     ],
@@ -223,7 +223,7 @@ const pages = [
     intro: "Scan2Plate provides POS-related workflows for restaurants that need billing, QR ordering, kitchen status, and reporting in a web-based system.",
     sections: [
       ["POS Workflows", "Staff can manage order details, bills, taxes, payment status, KOT, and reports while customers can also place orders through QR menus where enabled."],
-      ["For Counter and Table Service", "Restaurants can adapt Scan2Plate for cashier billing, table ordering, takeaway, tokens, and pre-order workflows."],
+      ["For Counter and Table Service", "Restaurants can adapt Scan2Plate for cashier billing, table ordering, takeaway, and tokens."],
       ["Reporting", "POS data can support daily sales review, payment method checks, and item-level visibility."]
     ],
     benefits: ["Counter billing", "Table ordering", "KOT support", "Payment tracking", "Daily POS reports"]
@@ -250,7 +250,7 @@ const pages = [
     sections: [
       ["Mobile Menu Experience", "Customers can view categories, item names, prices, images, and availability on their phone."],
       ["Operational Updates", "Restaurants can update menu data from admin workflows so customer-facing ordering reflects current options."],
-      ["QR Access", "Digital menus connect naturally with table ordering, token ordering, and pre-order use cases."]
+      ["QR Access", "Digital menus connect naturally with table ordering and token ordering use cases."]
     ],
     benefits: ["Mobile-friendly menus", "Category organization", "Item pricing and images", "Availability control", "QR access"]
   },
@@ -340,7 +340,7 @@ const pages = [
     intro: "Restaurants comparing Scan2Plate with other restaurant software should choose based on their own workflow, team needs, integrations, support, and budget.",
     sections: [
       ["Balanced Comparison", "Petpooja and Scan2Plate may fit different restaurant requirements. Consider your current workflow, billing needs, QR ordering expectations, kitchen process, inventory complexity, reporting needs, and support preferences."],
-      ["When to Consider Scan2Plate", "Scan2Plate may be useful if you want a web-based system that combines QR ordering, digital menu, billing, KOT, kitchen display, inventory, analytics, and pre-order workflows."],
+      ["When to Consider Scan2Plate", "Scan2Plate may be useful if you want a web-based system that combines QR ordering, digital menu, billing, KOT, kitchen display, inventory, and analytics."],
       ["Evaluate Carefully", "Do not choose based on slogans. Test the workflows that matter to your restaurant, including billing speed, kitchen usability, reporting, menu setup, staff access, and support response."]
     ],
     benefits: ["Neutral comparison", "Workflow-based decision", "QR ordering focus", "Billing and KOT fit", "Inventory and analytics review"]
@@ -526,7 +526,7 @@ function footer() {
     <div class="container seo-footer-grid">
       <div>
         <strong>Scan2Plate</strong>
-        <p>Restaurant billing, QR ordering, digital menu, KOT, kitchen display, inventory, analytics, pre-order, cafe, cloud-kitchen, hotel, food-court, and vendor management software.</p>
+        <p>Restaurant billing, QR ordering, digital menu, KOT, kitchen display, inventory, analytics, cafe, cloud-kitchen, hotel, food-court, and vendor management software.</p>
       </div>
       <nav aria-label="Footer navigation">${links.map(([slug, label]) => `<a href="/${slug}">${esc(label)}</a>`).join("")}</nav>
       <div>
@@ -611,7 +611,7 @@ ${head(page)}
         <h2>How it works</h2>
         <ol>
           <li>Set up business details, menu, tables or service type, tax, payments, and staff access.</li>
-          <li>Customers or staff place orders through QR menu, counter, table, token, or pre-order workflows.</li>
+          <li>Customers or staff place orders through QR menu, counter, table, or token workflows.</li>
           <li>Kitchen and admin teams manage KOT, preparation, billing, payment status, inventory, and reports.</li>
         </ol>
         <h2>Related Scan2Plate pages</h2>

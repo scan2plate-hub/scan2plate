@@ -30,7 +30,7 @@ const SOLUTIONS = ["products/restaurant", "products/hotel", "restaurant-billing-
   "restaurant-management-software", "petpooja-alternative",
   // Phase 4 additions appear here automatically once the files exist.
   "gst-billing-software-restaurant", "kot-software", "food-court-billing-software",
-  "hotel-restaurant-billing-software", "restaurant-pre-order-system"];
+  "hotel-restaurant-billing-software"];
 
 const exists = n => { try { return statSync(`public/${n}.html`).isFile(); } catch { return false; } };
 

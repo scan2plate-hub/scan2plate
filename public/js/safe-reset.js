@@ -1,4 +1,4 @@
-import { auth, db } from "./firebase.js?v=s2p-446523fef143";
+import { auth, db } from "./firebase.js?v=s2p-1eeb456a3343";
 import { EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 

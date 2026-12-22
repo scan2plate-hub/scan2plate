@@ -1,9 +1,9 @@
-import { auth, db } from "./firebase.js?v=s2p-446523fef143";
-import { mergeRestaurantProfile, ownerEmailOf, ownerNameOf } from "./restaurant-private.js?v=s2p-446523fef143";
+import { auth, db } from "./firebase.js?v=s2p-1eeb456a3343";
+import { mergeRestaurantProfile, ownerEmailOf, ownerNameOf } from "./restaurant-private.js?v=s2p-1eeb456a3343";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, getDocs, getDoc, updateDoc, setDoc, doc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { escapeHtml, fmtCurrency } from "./common.js?v=s2p-446523fef143";
-import { mountSafeReset } from "./safe-reset.js?v=s2p-446523fef143";
+import { escapeHtml, fmtCurrency } from "./common.js?v=s2p-1eeb456a3343";
+import { mountSafeReset } from "./safe-reset.js?v=s2p-1eeb456a3343";
 
 const $ = selector => document.querySelector(selector);
 const logoutBtn = $("#logoutBtn");
@@ -273,7 +273,7 @@ function renderPlans() {
 const PLAN_FEATURE_LABELS = {
   qrOrdering: "QR Ordering", tableManagement: "Table Management", kitchen: "Kitchen Display",
   kot: "KOT / Kitchen", inventory: "Inventory", reports: "Reports", onlineOrders: "Online Orders",
-  preOrder: "Pre-Orders", whatsapp: "WhatsApp Alerts", advancedReports: "Advanced Reports",
+  whatsapp: "WhatsApp Alerts", advancedReports: "Advanced Reports",
   hotelRooms: "Rooms", appointments: "Appointments"
 };
 

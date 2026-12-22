@@ -339,7 +339,7 @@ export const POSTS = [
               table("What each format needs most", [
                 ["Table-service restaurant", "Floor view, one running bill per table, orders from staff and guests"],
                 ["Cafe or counter service", "Speed at the counter, token numbers, payment before preparation"],
-                ["Cloud kitchen", "Pre-orders, dispatch sequencing, no floor management at all"],
+                ["Cloud kitchen", "Delivery orders, dispatch sequencing, no floor management at all"],
                 ["Food court counter", "Token service, fast repeat orders, shared seating that nobody owns"],
                 ["Hotel restaurant", "Charges posted to a room, different GST treatment"]
               ]),

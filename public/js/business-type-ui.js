@@ -22,7 +22,7 @@
    cards writing into settings/general, which is schemaless — so
    this is additive and backward compatible.
 ========================================================= */
-import { businessTypeConfig, businessTypeLabel, normalizeBusinessType, showsSettingsGroup, supportsModule } from "./business-types.js?v=s2p-446523fef143";
+import { businessTypeConfig, businessTypeLabel, normalizeBusinessType, showsSettingsGroup, supportsModule } from "./business-types.js?v=s2p-1eeb456a3343";
 
 // Which settings group each existing card belongs to, keyed by a stable
 // element inside it. Cards are matched by the id of a field they contain, so
@@ -32,7 +32,7 @@ const CARD_GROUPS = [
   { group: "payments", anchor: "upiField" },
   { group: "tables", anchor: "allowedOrderRadiusField" },   // Order Location Protection
   { group: "billing", anchor: "printModeField" },           // Print Settings
-  { group: "onlineOrders", anchor: "preorderEnabledField" },
+  { group: "onlineOrders", anchor: "allowFullPaymentField" },
   { group: "onlineOrders", anchor: "deliveryEnabledField" }
 ];
 

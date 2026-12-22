@@ -15,12 +15,12 @@
    as it was. Access returns only when Razorpay's webhook says
    the payment happened.
 ========================================================= */
-import { auth, db } from "./firebase.js?v=s2p-446523fef143";
+import { auth, db } from "./firebase.js?v=s2p-1eeb456a3343";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { pricingFor, startSubscription, openRazorpayCheckout, watchSubscription, loadBusiness, validateCoupon, redeemCoupon } from "./subscription-client.js?v=s2p-446523fef143";
-import { formatMoney, isEntitled } from "./subscription-core.js?v=s2p-446523fef143";
-import { businessTypeLabel } from "./business-types.js?v=s2p-446523fef143";
+import { pricingFor, startSubscription, openRazorpayCheckout, watchSubscription, loadBusiness, validateCoupon, redeemCoupon } from "./subscription-client.js?v=s2p-1eeb456a3343";
+import { formatMoney, isEntitled } from "./subscription-core.js?v=s2p-1eeb456a3343";
+import { businessTypeLabel } from "./business-types.js?v=s2p-1eeb456a3343";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "")
@@ -230,7 +230,7 @@ async function applyCoupon() {
 const FEATURE_LABELS = {
   qrOrdering: "QR Ordering", tableManagement: "Table Management", kitchen: "Kitchen Display",
   kot: "KOT / Kitchen", inventory: "Inventory", reports: "Reports", onlineOrders: "Online Orders",
-  preOrder: "Pre-Orders", whatsapp: "WhatsApp Alerts", advancedReports: "Advanced Reports",
+  whatsapp: "WhatsApp Alerts", advancedReports: "Advanced Reports",
   hotelRooms: "Rooms", appointments: "Appointments"
 };
 

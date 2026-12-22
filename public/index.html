@@ -23,7 +23,7 @@
   <meta name="twitter:description" content="Run billing, QR ordering and KOT from one screen. Flat ₹499 a month per restaurant, every feature included, and it keeps billing when the internet drops." />
   <meta name="twitter:image" content="https://scan2plate.com/assets/scan2plate-hero.jpg" />
   <link rel="preload" as="image" href="/assets/scan2plate-hero.webp" type="image/webp" fetchpriority="high" />
-  <link rel="stylesheet" href="./css/style.css?v=s2p-446523fef143" />
+  <link rel="stylesheet" href="./css/style.css?v=s2p-1eeb456a3343" />
   <link rel="stylesheet" href="./css/seo.css" />
   <style>
     :root{
@@ -720,7 +720,7 @@
       #landingPage .footer-row{justify-content:center;text-align:center;font-size:12px;}
     }
 
-    /* Pre-order focused landing redesign */
+    /* Landing redesign */
     body:not(.customer-menu-mode){
       --s2p-cream:#fff8ef;
       --s2p-cream-2:#fffdf8;
@@ -777,56 +777,6 @@
     }
     #landingPage .landing-hero::before{left:-130px;top:72px;}
     #landingPage .landing-hero::after{right:-100px;bottom:120px;}
-    .preorder-hero-grid{
-      display:grid;
-      grid-template-columns:minmax(0,.86fr) minmax(520px,1.14fr);
-      gap:42px;
-      align-items:center;
-    }
-    .preorder-label{
-      display:inline-flex;
-      align-items:center;
-      gap:8px;
-      padding:9px 14px;
-      border-radius:999px;
-      background:#fff;
-      border:1px solid #f4ddc2;
-      color:#d86600;
-      font-size:12px;
-      font-weight:900;
-      letter-spacing:.06em;
-      text-transform:uppercase;
-      box-shadow:0 12px 28px rgba(96,52,10,.08);
-    }
-    .preorder-label::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--s2p-orange);}
-    .preorder-copy h1{
-      margin:18px 0 12px;
-      max-width:560px;
-      font-size:clamp(42px,4.8vw,66px);
-      line-height:.98;
-      letter-spacing:-.055em;
-    }
-    .preorder-copy h1 span{color:var(--s2p-orange);}
-    .preorder-copy p{
-      max-width:610px;
-      margin:0;
-      color:#5f5348;
-      font-size:18px;
-      line-height:1.58;
-    }
-    .preorder-copy .hero-cta{margin:24px 0 26px;}
-    .preorder-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;max-width:660px;}
-    .preorder-chip{
-      display:flex;
-      gap:9px;
-      align-items:center;
-      min-height:48px;
-      padding:8px 10px;
-      border:1px solid #f0dfcc;
-      border-radius:12px;
-      background:rgba(255,255,255,.72);
-      box-shadow:0 10px 24px rgba(71,43,14,.05);
-    }
     .chip-icon,.step-icon,.platform-icon,.benefit-icon{
       display:grid;
       place-items:center;
@@ -839,18 +789,6 @@
       font-weight:900;
       font-size:12px;
       border:1px solid #f2d3ac;
-    }
-    .preorder-chip strong{display:block;font-size:12px;line-height:1.1;}
-    .preorder-chip span{display:block;margin-top:2px;color:#776a5d;font-size:10px;line-height:1.2;}
-    .preorder-product{
-      position:relative;
-      min-height:468px;
-      border:1px solid rgba(126,76,24,.13);
-      border-radius:26px;
-      background:rgba(255,255,255,.78);
-      box-shadow:var(--s2p-shadow);
-      padding:18px;
-      transform:rotate(-1deg);
     }
     .browser-mock{
       height:100%;
@@ -912,7 +850,6 @@
     .step-card::after{content:">";position:absolute;right:-9px;color:#b8895b;font-weight:900;}
     .step-card:last-child::after{display:none;}
     .step-card strong{display:block;font-size:12px;line-height:1.1}.step-card span{display:block;color:#77695c;font-size:10px;margin-top:2px;}
-    .preorder-panel-section{padding:8px 0 22px;background:#fffdf8;}
     .journey-board{
       display:grid;
       grid-template-columns:1.08fr 1.2fr 1.35fr 1.08fr 1.18fr 1.08fr;
@@ -969,23 +906,23 @@
     .trust-item{min-width:145px;padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.1);font-size:11px;font-weight:800;}
     .trust-item span{display:block;margin-top:3px;color:rgba(255,255,255,.72);font-size:9px;}
     @media (max-width:1180px){
-      .preorder-hero-grid{grid-template-columns:1fr;}.preorder-product{max-width:820px;margin:0 auto;}.phone-mock{left:8px;}
+      .phone-mock{left:8px;}
       .steps-row{grid-template-columns:repeat(4,1fr);}.step-card:nth-child(4)::after,.step-card:nth-child(8)::after{display:none;}
       .journey-board{grid-template-columns:repeat(3,1fr);}.journey-card:nth-child(3){border-right:0}.journey-card{border-bottom:1px solid #f2e4d4;padding-bottom:12px}.journey-card:nth-child(n+4){border-bottom:0}
     }
     @media (max-width:820px){
       .landing-nav-links{display:none}.nav-actions{margin-left:auto}
-      .preorder-chips,.steps-row,.platform-grid,.feature-mini-grid,.restaurant-benefits,.trust-bar{grid-template-columns:1fr;}
+      .steps-row,.platform-grid,.feature-mini-grid,.restaurant-benefits,.trust-bar{grid-template-columns:1fr;}
       .journey-board{grid-template-columns:1fr;}.journey-card{border-right:0!important;border-bottom:1px solid #f2e4d4!important}.journey-card:last-child{border-bottom:0!important}
-      .browser-body{grid-template-columns:1fr}.phone-mock{display:none}.preorder-product{min-height:auto;transform:none}.restaurant-story{grid-template-columns:1fr}.trust-main{font-size:16px}
+      .browser-body{grid-template-columns:1fr}.phone-mock{display:none}.restaurant-story{grid-template-columns:1fr}.trust-main{font-size:16px}
     }
     @media (max-width:520px){
       body:not(.customer-menu-mode) .nav{align-items:center}.nav-actions .btn-outline{display:none}.nav-actions .btn-primary{padding:10px 12px;font-size:12px}
-      #landingPage .landing-hero{padding-top:24px}.preorder-copy h1{font-size:40px}.preorder-copy p{font-size:15px}.preorder-copy .hero-cta{display:grid;grid-template-columns:1fr}
+      #landingPage .landing-hero{padding-top:24px}
       .browser-steps{grid-template-columns:repeat(3,1fr);padding:12px}.browser-step{font-size:9px}.table-confirm{right:16px;bottom:16px}.step-card::after{display:none}
     }
   </style>
-  <link rel="stylesheet" href="./css/landing-redesign.css?v=s2p-446523fef143" />
+  <link rel="stylesheet" href="./css/landing-redesign.css?v=s2p-1eeb456a3343" />
   <link rel="stylesheet" href="./css/downloads.css" />
   <script type="application/ld+json">
 {
@@ -1114,7 +1051,7 @@
       "name": "How is Scan2Plate different from traditional POS?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Traditional POS tools often focus on counter billing. Scan2Plate combines billing, QR ordering, table ordering, digital menus, KOT, inventory, analytics, pre-order, and restaurant automation."
+        "text": "Traditional POS tools often focus on counter billing. Scan2Plate combines billing, QR ordering, table ordering, digital menus, KOT, inventory, analytics, and restaurant automation."
       }
     },
     {
@@ -1147,7 +1084,6 @@
         <a href="/products">Products</a>
         <a href="/industries">Industries</a>
         <a href="#features">Features</a>
-        <a href="#preorder">Pre-Order</a>
         <a href="#pricing">Pricing</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
@@ -1169,13 +1105,13 @@
         <div class="hero-copy reveal">
           <span class="section-kicker">Restaurant Billing &amp; Ordering Software</span>
           <h1>Restaurant Billing &amp; QR Ordering Software — Run Your Restaurant From One Platform</h1>
-          <p class="hero-highlight"><span>Billing. QR Ordering. Kitchen. Pre-Orders.</span></p>
-          <p>Scan2Plate connects restaurant billing, QR table ordering, KOT, kitchen operations, inventory, payments, reports, pre-orders and delivery in one easy-to-use platform.</p>
+          <p class="hero-highlight"><span>Billing. QR Ordering. Kitchen. Reports.</span></p>
+          <p>Scan2Plate connects restaurant billing, QR table ordering, KOT, kitchen operations, inventory, payments, reports and delivery in one easy-to-use platform.</p>
           <div class="hero-cta">
             <button type="button" class="btn btn-primary" data-open-checkout>Start for ₹499/month</button>
             <a href="/contact" class="btn btn-outline">Book Free Demo</a>
             <a href="/download" class="btn btn-outline" data-open-download-modal>Download App</a>
-            <a href="./admin-login.html?v=s2p-446523fef143" class="text-link">Restaurant Admin</a>
+            <a href="./admin-login.html?v=s2p-1eeb456a3343" class="text-link">Restaurant Admin</a>
           </div>
           <p class="hero-reassurance">Everything included • No feature-based plans</p>
           <div class="hero-proof" aria-label="Scan2Plate core capabilities">
@@ -1247,16 +1183,10 @@
             <a href="#qr-ordering-note" class="btn btn-dark">Scan & Order</a>
           </article>
           <article class="customer-action-card">
-            <span class="customer-action-icon">PO</span>
-            <h3>Pre-Order Before Arrival</h3>
-            <p>Choose a restaurant, order food in advance, reserve a table and arrive when your meal is ready.</p>
-            <a href="./customer-order.html?mode=preorder" class="btn btn-primary">Start Pre-Order</a>
-          </article>
-          <article class="customer-action-card">
             <span class="customer-action-icon">DL</span>
-            <h3>Food Delivery</h3>
-            <p>Choose a nearby restaurant, order food and get it delivered to your address.</p>
-            <a href="./customer-order.html?mode=delivery" class="btn btn-outline">Order for Delivery</a>
+            <h3>Delivery and Takeaway</h3>
+            <p>Choose a nearby restaurant, order food and get it delivered to your address or collect it.</p>
+            <a href="./customer-order.html" class="btn btn-outline">Order for Delivery</a>
           </article>
         </div>
         <div class="qr-ordering-note" id="qr-ordering-note">
@@ -1304,7 +1234,7 @@
         <div class="section-head">
           <span class="section-kicker">Core product modules</span>
           <h2>Everything your restaurant needs in one place.</h2>
-          <p>Use only the modules you need today, then expand into billing, inventory, analytics and pre-order as your restaurant workflow grows.</p>
+          <p>Use only the modules you need today, then expand into billing, inventory and analytics as your restaurant workflow grows.</p>
         </div>
         <div class="modules-grid">
           <article class="module-card"><span class="module-icon">QR</span><h3>QR Ordering</h3><p>Let customers scan, browse and order directly from their table.</p><div class="module-ui"><span class="ui-line"><span style="width:72%"></span></span><span class="ui-line"><span style="width:48%"></span></span></div></article>
@@ -1315,42 +1245,6 @@
           <article class="module-card"><span class="module-icon">AN</span><h3>Reports & Analytics</h3><p>Monitor daily sales, popular dishes, payment status and restaurant performance.</p><div class="module-ui"><span class="ui-line"><span style="width:91%"></span></span><span class="ui-line"><span style="width:68%"></span></span></div></article>
           <article class="module-card"><span class="module-icon">IN</span><h3>Inventory & Expenses</h3><p>Track stock, purchases, operational expenses and low-inventory items.</p><div class="module-ui"><span class="ui-line"><span style="width:53%"></span></span><span class="ui-line"><span style="width:83%"></span></span></div></article>
           <article class="module-card"><span class="module-icon">ST</span><h3>Staff Management</h3><p>Manage staff access, attendance, payroll and role-based permissions.</p><div class="module-ui"><span class="ui-line"><span style="width:64%"></span></span><span class="ui-line"><span style="width:46%"></span></span></div></article>
-        </div>
-      </div>
-    </section>
-
-    <section class="landing-section preorder-section" id="preorder">
-      <div class="container">
-        <div class="split-layout">
-          <div class="section-copy">
-            <span class="section-kicker">Customer pre-order</span>
-            <h2>Let customers order before they arrive.</h2>
-            <p>Pre-order stays available as a dedicated customer workflow while the homepage now explains the full restaurant operating system.</p>
-            <ul class="preorder-list">
-              <li>Choose location and restaurant</li>
-              <li>Browse menu and select table</li>
-              <li>Pay 25% advance or full amount</li>
-              <li>Restaurant confirms and prepares before arrival</li>
-            </ul>
-            <div class="hero-cta">
-              <a href="./customer-order.html?mode=preorder" class="btn btn-primary">Start Pre-Order</a>
-              <a href="/demo" class="btn btn-outline">View How It Works</a>
-            </div>
-          </div>
-          <div class="preorder-demo-card" aria-label="Pre-order workflow preview">
-            <div class="preorder-phone">
-              <div class="preorder-screen">
-                <div class="app-head"><span>Pre-Order</span><span>A12</span></div>
-                <div class="order-progress">
-                  <div class="progress-row"><span class="progress-dot">1</span><div><strong>Location selected</strong><span>Darbhanga, Bihar</span></div></div>
-                  <div class="progress-row"><span class="progress-dot">2</span><div><strong>Menu added</strong><span>4 items in cart</span></div></div>
-                  <div class="progress-row"><span class="progress-dot">3</span><div><strong>Advance paid</strong><span>25% payment received</span></div></div>
-                  <div class="progress-row"><span class="progress-dot">4</span><div><strong>Restaurant confirms</strong><span>Food prepared before arrival</span></div></div>
-                </div>
-                <div class="pay-box"><div><span>Total</span><strong>₹560</strong></div><div><span>Pay now</span><strong>₹140</strong></div></div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -1390,7 +1284,6 @@
             <button type="button" data-preview-tab="Kitchen Panel">Kitchen Panel</button>
             <button type="button" data-preview-tab="Billing">Billing</button>
             <button type="button" data-preview-tab="Analytics">Analytics</button>
-            <button type="button" data-preview-tab="Pre-Order">Pre-Order</button>
           </div>
           <div class="preview-panel" id="previewPanel">
             <div class="preview-copy">
@@ -1425,7 +1318,7 @@
           <div class="benefit-card"><strong>Reduce paper menu dependency</strong><span>Menu changes can be reflected digitally.</span></div>
           <div class="benefit-card"><strong>Improve order visibility</strong><span>Owners and staff can see what is active and unpaid.</span></div>
           <div class="benefit-card"><strong>Access sales reports</strong><span>Daily performance and popular items are easier to review.</span></div>
-          <div class="benefit-card"><strong>Offer pre-order</strong><span>Advance ordering works without a separate platform.</span></div>
+          <div class="benefit-card"><strong>Take delivery and takeaway orders</strong><span>Online orders work without a separate platform.</span></div>
         </div>
       </div>
     </section>
@@ -1491,7 +1384,6 @@
               <li>Staff Management</li>
               <li>Attendance</li>
               <li>Payroll</li>
-              <li>Pre-Orders</li>
               <li>Delivery Orders</li>
               <li>Payment Tracking</li>
               <li>Customer Order Tracking</li>
@@ -1528,14 +1420,14 @@
       <div class="container seo-content">
         <aside class="seo-answer-box">
           <h2>What is Scan2Plate?</h2>
-          <p>Scan2Plate is an all-in-one restaurant billing software, QR ordering system, kitchen display, inventory, analytics, pre-order, and restaurant management software for India.</p>
+          <p>Scan2Plate is an all-in-one restaurant billing software, QR ordering system, kitchen display, inventory, analytics, and restaurant management software for India.</p>
         </aside>
 
         <h2>Who should use Scan2Plate?</h2>
         <p>Scan2Plate is built for restaurants, cafes, cloud kitchens, hotels, food courts, and vendors that need restaurant POS software, QR menu software, table ordering, kitchen display, billing, stock tracking, and reports from one web platform.</p>
 
         <h2>How does Scan2Plate work?</h2>
-        <p>Restaurants add menu items, tables, billing settings, payment details, kitchen workflows, and inventory records. Customers scan QR codes or place pre-orders, staff receive live orders, kitchens update preparation status, and owners review billing and analytics.</p>
+        <p>Restaurants add menu items, tables, billing settings, payment details, kitchen workflows, and inventory records. Customers scan QR codes to order, staff receive live orders, kitchens update preparation status, and owners review billing and analytics.</p>
 
         <h2>Features</h2>
         <ul>
@@ -1544,11 +1436,10 @@
           <li>Kitchen display system and KOT workflow for preparation visibility.</li>
           <li>Restaurant inventory software with stock, supplier bills, and low-stock alerts.</li>
           <li>Restaurant analytics for sales, orders, payments, and menu performance.</li>
-          <li>Pre-order support with advance or full payment and table selection.</li>
         </ul>
 
         <h2>Pricing</h2>
-        <p>Scan2Plate Complete is ₹499 per month per restaurant, inclusive of GST, with every feature included — billing, QR ordering, kitchen display, inventory, reports, pre-orders, delivery, and staff tools. Taxes, if applicable, are shown at checkout.</p>
+        <p>Scan2Plate Complete is ₹499 per month per restaurant, inclusive of GST, with every feature included — billing, QR ordering, kitchen display, inventory, reports, delivery, and staff tools. Taxes, if applicable, are shown at checkout.</p>
 
         <h2>Explore Scan2Plate Use Cases</h2>
         <div class="seo-link-grid">
@@ -1570,7 +1461,7 @@
         <div class="seo-faq">
           <details><summary>What is restaurant billing software?</summary><p>Restaurant billing software helps restaurants create bills, calculate taxes, track payments, print receipts, and connect billing with kitchen and reporting workflows.</p></details>
           <details><summary>What is QR ordering?</summary><p>QR ordering lets customers scan a table or counter QR code, open a mobile digital menu, add items, and place orders without waiting for a paper menu.</p></details>
-          <details><summary>How is Scan2Plate different from traditional POS?</summary><p>Traditional POS tools often focus on counter billing. Scan2Plate combines billing, QR ordering, table ordering, digital menus, KOT, inventory, analytics, pre-order, and restaurant automation.</p></details>
+          <details><summary>How is Scan2Plate different from traditional POS?</summary><p>Traditional POS tools often focus on counter billing. Scan2Plate combines billing, QR ordering, table ordering, digital menus, KOT, inventory, analytics, and restaurant automation.</p></details>
           <details><summary>What are the benefits of Scan2Plate?</summary><p>Scan2Plate can reduce manual order errors, improve kitchen visibility, speed up billing, support restaurant QR ordering, track inventory, and give owners clearer sales analytics.</p></details>
         </div>
       </div>
@@ -1579,7 +1470,7 @@
     <section class="final-cta">
       <div class="container">
         <h2>Ready to simplify your restaurant operations?</h2>
-        <p>Manage ordering, billing, kitchen operations and pre-orders from one connected platform.</p>
+        <p>Manage ordering, billing, kitchen operations and delivery from one connected platform.</p>
         <div class="hero-cta" style="justify-content:center">
           <a href="/contact" class="btn btn-primary">Book a Free Demo</a>
           <a href="/my-businesses.html" class="btn btn-outline">Login</a>
@@ -1592,7 +1483,7 @@
         <div class="footer-grid">
           <div class="footer-brand">
             <strong>Scan2Plate</strong>
-            <p>Restaurant QR ordering, billing, kitchen order management, table management, analytics and pre-order SaaS for India.</p>
+            <p>Restaurant QR ordering, billing, kitchen order management, table management, analytics SaaS for India.</p>
           </div>
           <div class="footer-col"><h3>Product</h3><a href="#product">Overview</a><a href="/features">Features</a><a href="/demo">Demo</a><a href="/pricing">Pricing</a></div>
           <div class="footer-col"><h3>Features</h3><a href="/restaurant-billing-software">Billing</a><a href="/restaurant-qr-ordering">QR Ordering</a><a href="/kitchen-display-system">Kitchen Display</a><a href="/restaurant-inventory">Inventory</a></div>
@@ -1644,11 +1535,6 @@
           title: "Analytics",
           copy: "Owners can review daily sales, payment status, order activity and popular items from reports.",
           tiles: ["Sales|Daily restaurant revenue", "Payments|Paid and unpaid status", "Items|Popular dishes", "Reports|Performance view"]
-        },
-        "Pre-Order": {
-          title: "Pre-Order",
-          copy: "Customers choose a restaurant, menu, table and payment option before arriving at the venue.",
-          tiles: ["Location|Restaurant discovery", "Advance|25% or full payment", "Table|Selection before arrival", "Confirm|Restaurant preparation flow"]
         }
       };
 
@@ -1756,7 +1642,7 @@
   </main>
 
   <script type="module">
-  import { db } from "./js/firebase.js?v=s2p-446523fef143";
+  import { db } from "./js/firebase.js?v=s2p-1eeb456a3343";
 
 import {
   collection,
@@ -2743,7 +2629,7 @@ import {
 <!-- Renders the pricing section from the live subscriptionPlans catalogue.
      The static card above stays as the fallback: if this cannot load, a
      visitor still sees pricing rather than an empty section. -->
-<script type="module" src="/js/landing-pricing.js?v=s2p-446523fef143"></script>
+<script type="module" src="/js/landing-pricing.js?v=s2p-1eeb456a3343"></script>
 <script src="/js/checkout.js" defer></script>
 <script src="/js/downloads-config.js"></script>
 <script src="/js/download-modal.js"></script>

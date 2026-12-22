@@ -64,7 +64,7 @@ test("the restaurant's own modules and settings are byte-for-byte what they were
   // changed, which this work is not allowed to do.
   assert.deepEqual(modulesForBusinessType("restaurant"), [
     "dashboard", "quickBilling", "reports", "staff",
-    "liveOrders", "onlineOrders", "preOrder", "kot", "kitchenDisplay",
+    "liveOrders", "onlineOrders", "kot", "kitchenDisplay",
     "tables", "menu", "inventory", "qrOrdering", "payroll"
   ]);
   assert.deepEqual(settingsGroupsForBusinessType("restaurant").map(group => group.id), [

@@ -152,3 +152,6 @@ Only these. Anything else needs a source or an owner TODO.
 schema. A fabricated statistic is worse than a missing one: it is the thing
 that gets a manual penalty and destroys the AEO trust this whole exercise is
 meant to build.
+
+
+> **Pre-order removed.** The pre-order feature has been removed from the product, so the planned `/restaurant-pre-order-system` page will not be built and no page should promote pre-orders or advance payment. Entries above that mention it are historical.
