@@ -33,7 +33,7 @@
    button twice — or a retry after a dropped connection — posts
    once.
 ========================================================= */
-import { chargeFromPosOrder, roomsAcceptingCharges, FolioError } from "./hotel-folio.js?v=s2p-8cc2a45c7a45";
+import { chargeFromPosOrder, roomsAcceptingCharges, FolioError } from "./hotel-folio.js?v=s2p-90dbc2c7a171";
 
 /**
  * Which rooms this bill may be charged to.

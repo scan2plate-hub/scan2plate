@@ -18,10 +18,10 @@ export const ROLES = ["owner", "admin", "manager", "cashier", "kitchen", "waiter
 export const ASSIGNABLE_ROLES = ROLES.filter(role => role !== "owner");
 
 const PERMISSIONS = {
-  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void"],
-  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void"],
-  manager: ["business.view", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void"],
-  cashier: ["business.view", "pharmacy.sell", "retail.sell", "salon.book", "salon.sell"],
+  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void"],
+  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void"],
+  manager: ["business.view", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void"],
+  cashier: ["business.view", "pharmacy.sell", "retail.sell", "salon.book", "salon.sell", "gym.checkin", "gym.sell"],
   kitchen: ["business.view"],
   waiter:  ["business.view"],
   staff:   ["business.view"]

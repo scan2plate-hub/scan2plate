@@ -7,6 +7,7 @@ const ROUTES = {
   hotel: "./hotel-room-panel.html",
   pharmacy: "./pharmacy.html",
   retail: "./retail.html",
+  gym: "./gym.html",
   cloud_kitchen: "./cloud-kitchen-panel.html",
   food_court: "./food-court-panel.html",
   bakery: "./cafe-token-panel.html",

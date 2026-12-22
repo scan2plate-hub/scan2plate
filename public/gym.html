@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gym · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">Gym</strong><span id="phRole" class="ph-role"></span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="checkin" class="on">Check-in</button>
+      <button data-tab="members">Members <span id="expCount" class="ph-pill" hidden></span></button>
+      <button data-tab="plans" data-need="manage">Plans</button>
+      <button data-tab="sales">Sales</button>
+    </nav>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+
+  <main>
+    <section data-panel="checkin">
+      <div class="ph-card">
+        <h2>Front desk check-in</h2>
+        <form id="ciForm" class="ph-inline"><input id="ciCode" autocomplete="off" placeholder="Member code (M00001) or 10-digit phone" aria-label="Member code or phone" /><button class="ph-btn" type="submit">Check in</button></form>
+        <div id="ciResult" class="ph-result" hidden></div>
+      </div>
+      <div class="ph-card"><h2>Today's check-ins <span id="ciCount" class="ph-tag ok">0</span></h2><div id="ciList"></div></div>
+    </section>
+
+    <section data-panel="members" hidden>
+      <div class="ph-card">
+        <div class="ph-head"><h2>Members</h2><button id="mNew" class="ph-btn" type="button">+ Add member</button></div>
+        <div class="ph-inline"><input id="mFilter" type="search" placeholder="Search name, phone or code" /><select id="mStatus" aria-label="Status"><option value="">All</option><option value="active">Active</option><option value="expiring">Expiring in 7 days</option><option value="expired">Expired</option><option value="frozen">Frozen</option><option value="no-plan">No plan</option><option value="inactive">Switched off</option></select></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Member</th><th>Plan</th><th>Valid until</th><th>Status</th><th></th></tr></thead><tbody id="mRows"></tbody></table></div>
+      </div>
+      <form id="mForm" class="ph-card" hidden>
+        <h2 id="mFormTitle">Add member</h2><input type="hidden" id="mId" />
+        <div class="ph-grid three">
+          <div><label for="mName">Name *</label><input id="mName" maxlength="100" /></div>
+          <div><label for="mPhone">Phone *</label><input id="mPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="mGender">Gender</label><select id="mGender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+          <div><label for="mDob">Date of birth</label><input id="mDob" type="date" /></div>
+          <div><label for="mEName">Emergency contact</label><input id="mEName" maxlength="100" /></div>
+          <div><label for="mEPhone">Emergency phone</label><input id="mEPhone" inputmode="numeric" maxlength="10" /></div>
+          <div data-need="manage"><label for="mActive">Account</label><select id="mActive"><option value="active">On</option><option value="inactive">Switched off</option></select></div>
+        </div>
+        <label for="mNotes">Notes (injuries, goals)</label><input id="mNotes" maxlength="300" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save member</button><button class="ph-btn ghost" type="button" id="mCancel">Cancel</button></div>
+      </form>
+      <form id="sellForm" class="ph-card" hidden>
+        <h2 id="sellTitle">Sell membership</h2><input type="hidden" id="sellMember" />
+        <div class="ph-grid three">
+          <div><label for="sellPlan">Plan *</label><select id="sellPlan"></select></div>
+          <div><label for="sellStart">Start date (blank = as soon as possible)</label><input id="sellStart" type="date" /></div>
+          <div><label for="sellDisc">Discount %</label><input id="sellDisc" type="number" min="0" max="100" step="0.5" value="0" /></div>
+          <div><label for="sellPay">Payment</label><select id="sellPay"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="credit">Credit (pay later)</option></select></div>
+        </div>
+        <p id="sellSummary" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Take payment &amp; issue invoice</button><button class="ph-btn ghost" type="button" id="sellCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="plans" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Membership plans</h2><button id="pNew" class="ph-btn" type="button">+ Add plan</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Plan</th><th>Duration</th><th>Price</th><th>GST</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div></div>
+      <form id="pForm" class="ph-card" hidden>
+        <h2 id="pFormTitle">Add plan</h2><input type="hidden" id="pId" />
+        <div class="ph-grid three">
+          <div><label for="pName">Name *</label><input id="pName" maxlength="80" placeholder="Monthly, Quarterly…" /></div>
+          <div><label for="pDays">Duration (days) *</label><input id="pDays" type="number" min="1" max="1100" step="1" value="30" /></div>
+          <div><label for="pPrice">Price ₹ (incl. GST) *</label><input id="pPrice" type="number" min="1" step="0.01" /></div>
+          <div><label for="pGst">GST %</label><select id="pGst"><option>0</option><option>5</option><option>12</option><option selected>18</option><option>28</option></select></div>
+          <div><label for="pActive">Offered</label><select id="pActive"><option value="1">Yes</option><option value="0">Switched off</option></select></div>
+        </div>
+        <p class="ph-muted">Changing a plan does not change memberships already sold.</p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save plan</button><button class="ph-btn ghost" type="button" id="pCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="sales" hidden>
+      <div class="ph-card"><h2>Today</h2><div id="phToday" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Recent invoices</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Invoice</th><th>Date</th><th>Member</th><th>Plan</th><th>Payment</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="phSaleRows"></tbody></table></div></div>
+    </section>
+  </main>
+
+  <div id="phInvoice" class="ph-invoice" hidden></div>
+  <script type="module" src="./js/gym.js?v=s2p-90dbc2c7a171"></script>
+</body>
+</html>

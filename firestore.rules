@@ -166,6 +166,13 @@ service cloud.firestore {
       match /salon_sales/{docId}        { allow read: if isStaffOf(rid); }
       match /salon_config/{docId}       { allow read: if isStaffOf(rid); }
 
+      // Gym application: staff read; the backend writes. gym_checkins uses a
+      // deterministic id (member + day) so a day's check-in can only exist once.
+      match /gym_plans/{docId}        { allow read: if isStaffOf(rid); }
+      match /gym_members/{docId}      { allow read: if isStaffOf(rid); }
+      match /gym_sales/{docId}        { allow read: if isStaffOf(rid); }
+      match /gym_checkins/{docId}     { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }

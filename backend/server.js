@@ -27,6 +27,7 @@ import { createPublicOrdersRouter } from "./public-orders.js";
 import { createPharmacyRouter } from "./pharmacy.js";
 import { createRetailRouter } from "./retail.js";
 import { createSalonRouter } from "./salon.js";
+import { createGymRouter } from "./gym.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -552,6 +553,14 @@ app.use("/api/salon/:businessId", createSalonRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "salon", max: 120 })
+}));
+
+// Gym / fitness centre application.
+app.use("/api/gym/:businessId", createGymRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "gym", max: 120 })
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).

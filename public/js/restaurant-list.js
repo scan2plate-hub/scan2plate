@@ -1,7 +1,7 @@
-import { db, auth } from "./firebase.js?v=s2p-8cc2a45c7a45";
+import { db, auth } from "./firebase.js?v=s2p-90dbc2c7a171";
 import { collection, getDocs, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { qs, escapeHtml, fmtCurrency, toast } from "./common.js?v=s2p-8cc2a45c7a45";
-import { ownerEmailOf } from "./restaurant-private.js?v=s2p-8cc2a45c7a45";
+import { qs, escapeHtml, fmtCurrency, toast } from "./common.js?v=s2p-90dbc2c7a171";
+import { ownerEmailOf } from "./restaurant-private.js?v=s2p-90dbc2c7a171";
 
 /* -------------------------------------------------------------
    This page lists every restaurant with its owner e-mail, and its

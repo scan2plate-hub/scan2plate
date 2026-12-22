@@ -31,7 +31,7 @@ export const PRODUCTS = [
   { id: "retail",      name: "Retail / Clothing Store",     businessType: "retail", launched: false, icon: "fa-shirt" },
   { id: "photography", name: "Photography / Wedding Studio", businessType: null, launched: false, icon: "fa-camera" },
   { id: "salon",       name: "Salon / Beauty Parlour",      businessType: "salon", launched: false, icon: "fa-scissors" },
-  { id: "gym",         name: "Gym / Fitness Centre",        businessType: null, launched: false, icon: "fa-dumbbell" }
+  { id: "gym",         name: "Gym / Fitness Centre",        businessType: "gym", launched: false, icon: "fa-dumbbell" }
 ].map(product => ({ ...product, monthlyPricePaise: MONTHLY_PRICE_PAISE }));
 
 const BY_ID = new Map(PRODUCTS.map(product => [product.id, product]));

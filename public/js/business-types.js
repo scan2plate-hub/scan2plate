@@ -81,6 +81,10 @@ export const MODULES = {
   salonBooking: "Appointment Book",
   salonCheckout: "Salon Checkout",
   salonStylists: "Stylists & Commission",
+  gymCheckIn: "Check-in",
+  gymMembers: "Members",
+  gymPlans: "Membership Plans",
+  gymSales: "Gym Sales",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -143,6 +147,12 @@ const RETAIL = {
   settings: [...COMMON_SETTINGS]
 };
 
+// A gym: members, memberships, check-ins and renewals. No food modules.
+const GYM = {
+  modules: [...COMMON_MODULES, "gymCheckIn", "gymMembers", "gymPlans", "gymSales"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -187,6 +197,11 @@ const TYPES = [
     id: "retail",
     label: "Retail Store",
     ...RETAIL
+  },
+  {
+    id: "gym",
+    label: "Gym",
+    ...GYM
   },
   {
     id: "hotel",

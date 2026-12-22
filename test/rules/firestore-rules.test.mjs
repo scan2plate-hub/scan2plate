@@ -593,3 +593,22 @@ test("salon: staff read the book and sales but cannot write them; the booking lo
   await assertFails(getDoc(doc(staff, "restaurants", RID, "salon_locks", "st1_2026-10-01")));
   await assertFails(setDoc(doc(staff, "restaurants", RID, "salon_locks", "st1_2026-10-01"), { n: 0 }));
 });
+
+/* ================= phase 4: gym ================= */
+
+test("gym: staff read members, plans, invoices and check-ins but cannot write them; strangers see nothing", async () => {
+  const names = ["gym_plans", "gym_members", "gym_sales", "gym_checkins"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", endDate: "2026-12-31" });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // A member's expiry date can only be moved by the backend, never by a staff client.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { endDate: "2099-01-01" }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});

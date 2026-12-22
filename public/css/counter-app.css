@@ -53,3 +53,6 @@ input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-rad
 .ph-appt{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
 .ph-appt.done{opacity:.6}
 @media(max-width:700px){.ph-appt{grid-template-columns:1fr}}
+.ph-result{margin-top:14px;padding:18px;border-radius:14px;font-size:16px}
+.ph-result.ok{background:#e6f7ea;color:#14532d}.ph-result.warn{background:#fff3e0;color:#7c2d12}.ph-result.bad{background:#fde8e8;color:#7f1d1d}
+.ph-result b{display:block;font-size:22px;margin-bottom:4px}
