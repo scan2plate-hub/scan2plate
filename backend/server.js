@@ -32,6 +32,7 @@ import { createSchoolRouter } from "./school.js";
 import { createPhotographyRouter } from "./photography.js";
 import { createHospitalRouter } from "./hospital.js";
 import { createLabRouter } from "./lab.js";
+import { createLeadsRouter } from "./leads.js";
 import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
 import { createBridgeRouters } from "./bridge.js";
 import { createInvoiceRouter, createInvoiceAdminRouter, queuePayment } from "./invoices.js";
@@ -600,6 +601,9 @@ app.use("/api/lab/:businessId", createLabRouter({
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "lab", max: 120 })
 }));
+
+// Demo enquiries from the website: public, rate-limited, validated, stored for the team (see backend/leads.js).
+app.use("/api/leads", createLeadsRouter({ getFirestore: () => getFirestore(), FieldValue, limiter: rateLimit({ name: "leads", max: 5 }) }));
 
 // Company details: public read (website footer, About, Contact); edited only through /api/superadmin.
 app.get("/api/platform/company", rateLimit({ name: "company", max: 120 }), companyPublicHandler({ getFirestore: () => getFirestore() }));

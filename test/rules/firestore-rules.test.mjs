@@ -744,3 +744,13 @@ test("laboratory: staff can read the test catalogue only; patients, orders and b
     await assertFails(deleteDoc(doc(who, "labData", RID, n, "x1")));
   }
 });
+
+test("leads: demo enquiries cannot be read or written from any browser", async () => {
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "leads", "x1"), { name: "seed" }); });
+  for (const who of [staff, owner, other, anon]) {
+    await assertFails(getDoc(doc(who, "leads", "x1")));
+    await assertFails(getDocs(collection(who, "leads")));
+    await assertFails(setDoc(doc(who, "leads", "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(who, "leads", "x1")));
+  }
+});

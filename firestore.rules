@@ -460,6 +460,7 @@ service cloud.firestore {
     match /bridgeDevicesIndex/{docId}  { allow read, write: if false; }
 
     // GST invoices, their queue and counters. Backend only: owners read their invoices through the API.
+    match /leads/{docId}                { allow read, write: if false; }   // demo enquiries: written by the backend only
     match /invoiceQueue/{docId}         { allow read, write: if false; }
     match /subscriptionInvoices/{docId} { allow read, write: if false; }
     match /invoiceCounters/{docId}      { allow read, write: if false; }

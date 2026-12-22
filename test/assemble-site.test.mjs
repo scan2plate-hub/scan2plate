@@ -11,7 +11,7 @@ const has = p => existsSync(join(out, p));
 
 test("pages are published at the root so absolute links resolve", () => {
   for (const p of ["index.html", "products.html", "industries.html", "pricing.html", "js/landing-pricing.js", "css/style.css", "assets/scan2plate-hero.jpg", "sitemap.xml", "robots.txt"]) assert.ok(has(p), p);
-  assert.match(readFileSync(join(out, "index.html"), "utf8"), /businesses:start/, "root is the real home page, not the redirect stub");
+  assert.match(readFileSync(join(out, "index.html"), "utf8"), /home:main:start/, "root is the real home page, not the redirect stub");
 });
 
 test("old /public/... addresses, the app downloads and the custom domain still work", () => {
