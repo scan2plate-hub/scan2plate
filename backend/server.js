@@ -29,6 +29,7 @@ import { createRetailRouter } from "./retail.js";
 import { createSalonRouter } from "./salon.js";
 import { createGymRouter } from "./gym.js";
 import { createSchoolRouter } from "./school.js";
+import { createPhotographyRouter } from "./photography.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -570,6 +571,14 @@ app.use("/api/school/:businessId", createSchoolRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "school", max: 120 })
+}));
+
+// Photography / wedding studio application.
+app.use("/api/photography/:businessId", createPhotographyRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "photography", max: 120 })
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).

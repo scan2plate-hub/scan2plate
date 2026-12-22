@@ -89,6 +89,10 @@ export const MODULES = {
   schoolFees: "Fees & Dues",
   schoolAttendance: "Attendance",
   schoolReceipts: "Fee Receipts",
+  photoBookings: "Bookings",
+  photoPackages: "Packages",
+  photoTeam: "Photographers",
+  photoPayments: "Payments",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -163,6 +167,12 @@ const SCHOOL = {
   settings: [...COMMON_SETTINGS]
 };
 
+// A photography / wedding studio: bookings, packages, payments, delivery. No food modules.
+const PHOTOGRAPHY = {
+  modules: [...COMMON_MODULES, "photoBookings", "photoPackages", "photoTeam", "photoPayments"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -217,6 +227,11 @@ const TYPES = [
     id: "school",
     label: "School / College",
     ...SCHOOL
+  },
+  {
+    id: "photography",
+    label: "Photography Studio",
+    ...PHOTOGRAPHY
   },
   {
     id: "hotel",

@@ -631,3 +631,22 @@ test("school: staff read classes, students, fees, charges, receipts and register
     await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
   }
 });
+
+/* ================= phase 4: photography ================= */
+
+test("photography: staff read packages, team, bookings, payments and date locks but cannot write them; strangers see nothing", async () => {
+  const names = ["photo_packages", "photo_team", "photo_bookings", "photo_payments", "photo_locks"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", paid: 0 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // A photographer's date can only be reserved (or freed) by the backend.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { paid: 999999 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});

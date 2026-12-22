@@ -182,6 +182,13 @@ service cloud.firestore {
       match /school_receipts/{docId}   { allow read: if isStaffOf(rid); }
       match /school_attendance/{docId} { allow read: if isStaffOf(rid); }
 
+      // Photography studio application: staff read; the backend writes.
+      match /photo_packages/{docId}    { allow read: if isStaffOf(rid); }
+      match /photo_team/{docId}        { allow read: if isStaffOf(rid); }
+      match /photo_bookings/{docId}    { allow read: if isStaffOf(rid); }
+      match /photo_payments/{docId}    { allow read: if isStaffOf(rid); }
+      match /photo_locks/{docId}       { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }

@@ -99,7 +99,8 @@ const firestore = {
   runTransaction: async fn => fn({
     get: async ref => ref.get(),
     set: async (ref, value, options) => ref.set(value, options),
-    update: async (ref, value) => ref.update(value)
+    update: async (ref, value) => ref.update(value),
+    delete: async ref => ref.delete()
   })
 };
 

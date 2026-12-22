@@ -29,7 +29,7 @@ export const PRODUCTS = [
   { id: "pharmacy",    name: "Pharmacy Management",         businessType: "pharmacy", launched: false, icon: "fa-pills" },
   { id: "school",      name: "School / College Management", businessType: "school", launched: false, icon: "fa-school" },
   { id: "retail",      name: "Retail / Clothing Store",     businessType: "retail", launched: false, icon: "fa-shirt" },
-  { id: "photography", name: "Photography / Wedding Studio", businessType: null, launched: false, icon: "fa-camera" },
+  { id: "photography", name: "Photography / Wedding Studio", businessType: "photography", launched: false, icon: "fa-camera" },
   { id: "salon",       name: "Salon / Beauty Parlour",      businessType: "salon", launched: false, icon: "fa-scissors" },
   { id: "gym",         name: "Gym / Fitness Centre",        businessType: "gym", launched: false, icon: "fa-dumbbell" }
 ].map(product => ({ ...product, monthlyPricePaise: MONTHLY_PRICE_PAISE }));
