@@ -528,3 +528,30 @@ test("branches: staff of the business can read them, a stranger cannot", async (
   await assertFails(getDoc(doc(anon, "restaurants", RID, "branches", "main")));
   await assertFails(setDoc(doc(staff, "restaurants", RID, "branches", "x"), { name: "X" }));
 });
+
+/* ================= phase 4: pharmacy ================= */
+
+test("pharmacy: staff read the stock and invoices, cannot write them; strangers see nothing", async () => {
+  const names = ["pharmacy_medicines", "pharmacy_batches", "pharmacy_suppliers", "pharmacy_customers", "pharmacy_purchases", "pharmacy_sales"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", totalStock: 5 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // Stock and invoices are written by the backend only: a staff member's own
+    // client cannot raise stock or edit a bill.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { totalStock: 9999 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});
+
+test("pharmacy: another business's staff cannot read this pharmacy", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "restaurants", RID2, "pharmacy_sales", "s1"), { totalValue: 1 });
+  });
+  await assertFails(getDoc(doc(staff, "restaurants", RID2, "pharmacy_sales", "s1")));
+});

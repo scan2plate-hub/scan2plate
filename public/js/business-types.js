@@ -67,7 +67,12 @@ export const MODULES = {
   corporate: "Corporate & Agents",
   lostFound: "Lost & Found",
   linen: "Linen",
-  minibar: "Minibar"
+  minibar: "Minibar",
+  pharmacyBilling: "Pharmacy Billing",
+  pharmacyMedicines: "Medicine Catalogue",
+  pharmacyStock: "Batches & Stock",
+  pharmacyAlerts: "Expiry & Stock Alerts",
+  pharmacySales: "Pharmacy Sales",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -117,6 +122,13 @@ const COUNTER_SERVICE = {
   settings: [...COMMON_SETTINGS, "menu", "inventory", "onlineOrders"]
 };
 
+// A pharmacy: counter billing against batch-tracked stock. None of the food
+// modules apply, so none are listed.
+const PHARMACY = {
+  modules: [...COMMON_MODULES, "pharmacyBilling", "pharmacyMedicines", "pharmacyStock", "pharmacyAlerts", "pharmacySales"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -153,6 +165,11 @@ const TYPES = [
       other food business. Nothing here is subtracted from any other type —
       the PMS module ids appear on this type alone.
     */
+    id: "pharmacy",
+    label: "Pharmacy",
+    ...PHARMACY
+  },
+  {
     id: "hotel",
     label: "Hotel",
     modules: [

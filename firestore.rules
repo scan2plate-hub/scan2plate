@@ -140,6 +140,17 @@ service cloud.firestore {
       // read them; creating and editing goes through the backend.
       match /branches/{branchId}      { allow read: if isStaffOf(rid); }
 
+      // Pharmacy application. Staff may READ; every write (stock, batches,
+      // invoices, counters) goes through /api/pharmacy, which re-prices the
+      // bill and deducts stock in a transaction. The business owner can still
+      // write directly through the owner rule below, as everywhere else.
+      match /pharmacy_medicines/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_batches/{docId}   { allow read: if isStaffOf(rid); }
+      match /pharmacy_suppliers/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_customers/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_purchases/{docId} { allow read: if isStaffOf(rid); }
+      match /pharmacy_sales/{docId}     { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }

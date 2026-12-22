@@ -24,6 +24,7 @@ import { findCouponOffer, normalizeCouponCode, discountAmount, isCouponOffer } f
 // shares none of this file's auth middleware and would only tangle with it.
 import { createPlatformRouter } from "./platform.js";
 import { createPublicOrdersRouter } from "./public-orders.js";
+import { createPharmacyRouter } from "./pharmacy.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -522,6 +523,14 @@ app.use("/api/platform", createPlatformRouter({
   verifyUser: verifyAdmin,
   verifySuperAdmin,
   limiter: rateLimit({ name: "platform", max: 60 })
+}));
+
+// Pharmacy application: catalogue, purchases, billing, voids.
+app.use("/api/pharmacy/:businessId", createPharmacyRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "pharmacy", max: 120 })
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).

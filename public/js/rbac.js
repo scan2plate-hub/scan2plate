@@ -18,10 +18,10 @@ export const ROLES = ["owner", "admin", "manager", "cashier", "kitchen", "waiter
 export const ASSIGNABLE_ROLES = ROLES.filter(role => role !== "owner");
 
 const PERMISSIONS = {
-  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view"],
-  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view"],
-  manager: ["business.view", "billing.view"],
-  cashier: ["business.view"],
+  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void"],
+  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void"],
+  manager: ["business.view", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void"],
+  cashier: ["business.view", "pharmacy.sell"],
   kitchen: ["business.view"],
   waiter:  ["business.view"],
   staff:   ["business.view"]

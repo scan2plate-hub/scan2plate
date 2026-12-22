@@ -21,16 +21,12 @@
 ========================================================= */
 import express from "express";
 import { can, normalizeRole, ASSIGNABLE_ROLES } from "../public/js/rbac.js";
+import { resolveAccess, isSuperAdminUser, INACTIVE_MEMBER, clean, lower, membershipId } from "./access.js";
 import { getProduct, isLaunched, productForBusinessType } from "../public/js/products-catalog.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
 
 const MAX_BUSINESSES_PER_OWNER = 25;
-const INACTIVE_MEMBER = new Set(["disabled", "suspended", "inactive", "removed"]);
-
-const clean = (value, max = 120) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const lower = value => String(value || "").trim().toLowerCase();
 const emailKey = email => lower(email).replaceAll("@", "_").replaceAll(".", "_");
-const membershipId = (uid, businessId) => `${uid}_${businessId}`;
 
 function isoDate(value) {
   if (!value) return null;
@@ -66,32 +62,6 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
         role, source: "platform-api", details, createdAt: FieldValue.serverTimestamp()
       });
     } catch (error) { console.warn("platform audit log failed:", error.message); }
-  }
-
-  /* ---- who is this person in this business? ---- */
-  async function resolveAccess(db, user, businessId) {
-    const id = clean(businessId, 100);
-    if (!id || id.includes("/")) return null;
-    const businessSnap = await db.doc(`restaurants/${id}`).get();
-    if (!businessSnap.exists) return null;
-    const business = businessSnap.data() || {};
-    if (user.uid && [business.adminUid, business.ownerUid].includes(user.uid)) {
-      return { business, businessId: id, role: "owner", branchIds: [] };
-    }
-    const membership = await db.doc(`memberships/${membershipId(user.uid, id)}`).get();
-    if (membership.exists) {
-      const data = membership.data();
-      if (data.uid === user.uid && data.businessId === id && !INACTIVE_MEMBER.has(lower(data.status || "active"))) {
-        return { business, businessId: id, role: normalizeRole(data.role), branchIds: Array.isArray(data.branchIds) ? data.branchIds : [] };
-      }
-      return null;   // an explicit membership that is not active wins over any legacy record
-    }
-    const legacy = await db.collection(`restaurants/${id}/users`).where("uid", "==", user.uid).limit(1).get();
-    const record = legacy.docs[0]?.data();
-    if (record && !INACTIVE_MEMBER.has(lower(record.status || "active"))) {
-      return { business, businessId: id, role: normalizeRole(record.role), branchIds: [] };
-    }
-    return null;
   }
 
   async function requireAccess(req, res, permission) {

@@ -18,7 +18,8 @@ test("only products with a working application are launched, and they map to a r
   for (const product of PRODUCTS) {
     assert.equal(isLaunched(product.id), product.launched, product.id);
     if (product.launched) assert.equal(normalizeBusinessType(product.businessType), product.businessType, `${product.id} maps to a registered type`);
-    else assert.equal(product.businessType, null, `${product.id} has no application to run as`);
+    // A product whose application is built but not yet cleared for sale may already map to its type.
+    else if (product.businessType !== null) assert.equal(normalizeBusinessType(product.businessType), product.businessType, `${product.id} maps to a registered type`);
   }
   assert.equal(supportsModule("hotel", "frontDesk"), true);
   assert.equal(isLaunched("pharmacy"), false);
