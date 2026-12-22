@@ -10,6 +10,7 @@ const ROUTES = {
   gym: "./gym.html",
   school: "./school.html",
   photography: "./photography.html",
+  hospital: "./hospital.html",
   cloud_kitchen: "./cloud-kitchen-panel.html",
   food_court: "./food-court-panel.html",
   bakery: "./cafe-token-panel.html",

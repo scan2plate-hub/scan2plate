@@ -1,7 +1,7 @@
-import { auth, db } from "./firebase.js?v=s2p-15fb8619d6bb";
+import { auth, db } from "./firebase.js?v=s2p-cf52c4273720";
 import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, getDocs, doc, getDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { debugSuperAdminLogin, friendlyAuthError, resolveSuperAdminRole, saveSuperAdminSession } from "./super-admin-auth.js?v=s2p-15fb8619d6bb";
+import { debugSuperAdminLogin, friendlyAuthError, resolveSuperAdminRole, saveSuperAdminSession } from "./super-admin-auth.js?v=s2p-cf52c4273720";
 
 const $ = id => document.getElementById(id);
 const form = $("loginForm"), emailEl = $("email"), passwordEl = $("password"), typeEl = $("businessType"), loginButton = $("loginButton"), messageEl = $("loginMessage"), mismatchModal = $("typeMismatchModal");
@@ -40,7 +40,7 @@ form?.addEventListener("submit",async event=>{ event.preventDefault(); const ema
   // their room list and starting on a sales screen they cannot use.
   // Counter-style industry apps (created through the owner portal) have their own screens. A salon only
   // goes there when it was created as the Salon application; older salon records keep their dashboard.
-  const counterApp={pharmacy:"./pharmacy.html",retail:"./retail.html",gym:"./gym.html",school:"./school.html",photography:"./photography.html"}[canonical(business.businessType||"")] || (canonical(business.businessType||"")==="salon" && business.productId==="salon" ? "./salon.html" : "");
+  const counterApp={pharmacy:"./pharmacy.html",retail:"./retail.html",gym:"./gym.html",school:"./school.html",photography:"./photography.html",hospital:"./hospital.html"}[canonical(business.businessType||"")] || (canonical(business.businessType||"")==="salon" && business.productId==="salon" ? "./salon.html" : "");
   if(staff) return window.location.assign(counterApp || (canonical(business.businessType||"")==="hotel" ? "./hotel-room-panel.html" : "./admin-dashboard.html"));
   window.location.assign(routeByType[selected]||routeByType.restaurant);
 } catch(error) { console.error("Login error",error); if(selected==="super admin") debugSuperAdminLogin({email,selectedBusinessType:typeEl?.value || "Super Admin",loginSuccess:false,roleFound:false,redirectUrl:""}); showMessage(selected==="super admin"?friendlyAuthError(error):(error?.message||"Login failed. Please try again.")); } finally { setLoading(false); } });

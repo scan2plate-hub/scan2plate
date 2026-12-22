@@ -30,6 +30,7 @@ import { createSalonRouter } from "./salon.js";
 import { createGymRouter } from "./gym.js";
 import { createSchoolRouter } from "./school.js";
 import { createPhotographyRouter } from "./photography.js";
+import { createHospitalRouter } from "./hospital.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -579,6 +580,14 @@ app.use("/api/photography/:businessId", createPhotographyRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "photography", max: 120 })
+}));
+
+// Hospital front-office application (no clinical records).
+app.use("/api/hospital/:businessId", createHospitalRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "hospital", max: 120 })
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).

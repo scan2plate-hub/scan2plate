@@ -189,6 +189,13 @@ service cloud.firestore {
       match /photo_payments/{docId}    { allow read: if isStaffOf(rid); }
       match /photo_locks/{docId}       { allow read: if isStaffOf(rid); }
 
+      // Hospital front office: staff read; the backend writes. Holds no clinical data.
+      match /hospital_doctors/{docId}  { allow read: if isStaffOf(rid); }
+      match /hospital_patients/{docId} { allow read: if isStaffOf(rid); }
+      match /hospital_visits/{docId}   { allow read: if isStaffOf(rid); }
+      match /hospital_bills/{docId}    { allow read: if isStaffOf(rid); }
+      match /hospital_tokens/{docId}   { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }

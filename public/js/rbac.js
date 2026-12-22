@@ -18,13 +18,13 @@ export const ROLES = ["owner", "admin", "manager", "cashier", "kitchen", "waiter
 export const ASSIGNABLE_ROLES = ROLES.filter(role => role !== "owner");
 
 const PERMISSIONS = {
-  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void", "school.attend", "school.collect", "school.manage", "school.void", "photo.book", "photo.collect", "photo.manage"],
-  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void", "school.attend", "school.collect", "school.manage", "school.void", "photo.book", "photo.collect", "photo.manage"],
-  manager: ["business.view", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void", "school.attend", "school.collect", "school.manage", "school.void", "photo.book", "photo.collect", "photo.manage"],
-  cashier: ["business.view", "pharmacy.sell", "retail.sell", "salon.book", "salon.sell", "gym.checkin", "gym.sell", "school.attend", "school.collect", "photo.book", "photo.collect"],
+  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void", "school.attend", "school.collect", "school.manage", "school.void", "photo.book", "photo.collect", "photo.manage", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void"],
+  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void", "school.attend", "school.collect", "school.manage", "school.void", "photo.book", "photo.collect", "photo.manage", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void"],
+  manager: ["business.view", "billing.view", "pharmacy.sell", "pharmacy.stock", "pharmacy.void", "retail.sell", "retail.stock", "retail.void", "salon.book", "salon.sell", "salon.manage", "salon.void", "gym.checkin", "gym.sell", "gym.manage", "gym.void", "school.attend", "school.collect", "school.manage", "school.void", "photo.book", "photo.collect", "photo.manage", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void"],
+  cashier: ["business.view", "pharmacy.sell", "retail.sell", "salon.book", "salon.sell", "gym.checkin", "gym.sell", "school.attend", "school.collect", "photo.book", "photo.collect", "hospital.register", "hospital.bill"],
   kitchen: ["business.view"],
   waiter:  ["business.view"],
-  staff:   ["business.view", "school.attend"]
+  staff:   ["business.view", "school.attend", "hospital.register"]
 };
 
 export function normalizeRole(value) {

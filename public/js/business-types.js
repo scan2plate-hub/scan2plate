@@ -93,6 +93,10 @@ export const MODULES = {
   photoPackages: "Packages",
   photoTeam: "Photographers",
   photoPayments: "Payments",
+  hospitalQueue: "OPD Queue",
+  hospitalPatients: "Patients",
+  hospitalDoctors: "Doctors",
+  hospitalBilling: "OPD Billing",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -173,6 +177,12 @@ const PHOTOGRAPHY = {
   settings: [...COMMON_SETTINGS]
 };
 
+// A hospital FRONT OFFICE: patient registration, doctors, OPD queue and billing. No clinical records, no food modules.
+const HOSPITAL = {
+  modules: [...COMMON_MODULES, "hospitalQueue", "hospitalPatients", "hospitalDoctors", "hospitalBilling"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -232,6 +242,11 @@ const TYPES = [
     id: "photography",
     label: "Photography Studio",
     ...PHOTOGRAPHY
+  },
+  {
+    id: "hospital",
+    label: "Hospital / Clinic (front office)",
+    ...HOSPITAL
   },
   {
     id: "hotel",
