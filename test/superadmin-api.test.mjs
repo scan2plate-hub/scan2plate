@@ -143,9 +143,9 @@ test("staging: super admin switches an unlaunched product on, then can create a 
   const create = (t, productId = "pharmacy") => call("POST", "/api/platform/businesses", { name: "Stage Pharmacy", productId, phone: "9876543210" }, t);
   assert.equal((await create(SUPER)).status, 409, "not enabled yet");
   const list = (await get("/products")).body.products;
-  assert.equal(list.find(p => p.id === "pharmacy").launched, false); assert.equal(list.find(p => p.id === "laboratory").buildable, false);
+  assert.equal(list.find(p => p.id === "pharmacy").launched, false); assert.equal(list.find(p => p.id === "laboratory").buildable, true, "every product in the catalogue now has an application");
   assert.equal((await post("/products/restaurant/staging", { enabled: true })).status, 409, "launched products need no staging");
-  assert.equal((await post("/products/laboratory/staging", { enabled: true })).status, 409, "nothing built to stage");
+  // (The refusal for a product with no application built is only reachable when the catalogue has one; today every product has an app.)
   assert.equal((await post("/products/ghost/staging", { enabled: true })).status, 404);
   assert.equal((await post("/products/pharmacy/staging", { enabled: true })).status, 200);
   assert.equal((await create(USER)).status, 409, "an ordinary account still cannot create it");

@@ -31,6 +31,7 @@ import { createGymRouter } from "./gym.js";
 import { createSchoolRouter } from "./school.js";
 import { createPhotographyRouter } from "./photography.js";
 import { createHospitalRouter } from "./hospital.js";
+import { createLabRouter } from "./lab.js";
 import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
 import { createBridgeRouters } from "./bridge.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
@@ -590,6 +591,12 @@ app.use("/api/hospital/:businessId", createHospitalRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "hospital", max: 120 })
+}));
+app.use("/api/lab/:businessId", createLabRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "lab", max: 120 })
 }));
 
 // Company details: public read (website footer, About, Contact); edited only through /api/superadmin.

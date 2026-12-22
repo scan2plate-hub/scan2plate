@@ -196,6 +196,12 @@ service cloud.firestore {
       match /hospital_bills/{docId}    { allow read: if isStaffOf(rid); }
       match /hospital_tokens/{docId}   { allow read: if isStaffOf(rid); }
 
+      // Laboratory front office. Staff read; the backend writes.
+      match /lab_tests/{docId}         { allow read: if isStaffOf(rid); }
+      match /lab_patients/{docId}      { allow read: if isStaffOf(rid); }
+      match /lab_orders/{docId}        { allow read: if isStaffOf(rid); }
+      match /lab_bills/{docId}         { allow read: if isStaffOf(rid); }
+
       // Bridge: connected computers and print jobs. Staff read; the backend writes.
       match /bridge_devices/{docId}    { allow read: if isStaffOf(rid); }
       match /bridge_jobs/{docId}       { allow read: if isStaffOf(rid); }

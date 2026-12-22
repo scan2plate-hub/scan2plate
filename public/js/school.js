@@ -1,11 +1,11 @@
-import { auth, db } from "./firebase.js?v=s2p-fd04c9293b4b";
+import { auth, db } from "./firebase.js?v=s2p-dbbdf0886841";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-fd04c9293b4b";
-import { can } from "./rbac.js?v=s2p-fd04c9293b4b";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-fd04c9293b4b";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-fd04c9293b4b";
-import { outstanding, overdue, todayIST, attendanceSummary } from "./school-core.js?v=s2p-fd04c9293b4b";
+import { getBackendBaseUrl } from "./common.js?v=s2p-dbbdf0886841";
+import { can } from "./rbac.js?v=s2p-dbbdf0886841";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-dbbdf0886841";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-dbbdf0886841";
+import { outstanding, overdue, todayIST, attendanceSummary } from "./school-core.js?v=s2p-dbbdf0886841";
 
 const state = { businessId: "", role: "", business: null, classes: [], students: [], fees: [], charges: [], receipts: [], register: {}, busy: false };
 

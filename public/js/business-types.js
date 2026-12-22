@@ -97,6 +97,10 @@ export const MODULES = {
   hospitalPatients: "Patients",
   hospitalDoctors: "Doctors",
   hospitalBilling: "OPD Billing",
+  labOrders: "Orders",
+  labPatients: "Patients",
+  labTests: "Test catalogue",
+  labBilling: "Billing & dues",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -183,6 +187,12 @@ const HOSPITAL = {
   settings: [...COMMON_SETTINGS]
 };
 
+// A laboratory FRONT OFFICE: patients, test catalogue, orders with billing and dues, sample numbers and order status. No test results or reports.
+const LABORATORY = {
+  modules: [...COMMON_MODULES, "labOrders", "labPatients", "labTests", "labBilling"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -247,6 +257,11 @@ const TYPES = [
     id: "hospital",
     label: "Hospital / Clinic (front office)",
     ...HOSPITAL
+  },
+  {
+    id: "laboratory",
+    label: "Laboratory / Diagnostics (front office)",
+    ...LABORATORY
   },
   {
     id: "hotel",

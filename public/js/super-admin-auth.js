@@ -1,4 +1,4 @@
-import { db } from "./firebase.js?v=s2p-fd04c9293b4b";
+import { db } from "./firebase.js?v=s2p-dbbdf0886841";
 import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const trustedSuperAdminEmails = new Set(["info@scan2plate.com"]);

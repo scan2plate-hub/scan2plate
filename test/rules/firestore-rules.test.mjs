@@ -709,3 +709,21 @@ test("bridge: pairing codes and device secrets are closed to every browser, owne
     await assertFails(setDoc(doc(who, ...p), { tokenHash: "forged" }));
   }
 });
+
+/* ================= phase 4: laboratory front office ================= */
+
+test("laboratory: staff read tests, patients, orders and bills but cannot write them; strangers see nothing", async () => {
+  const names = ["lab_tests", "lab_patients", "lab_orders", "lab_bills"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", total: 1 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { total: 99 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});

@@ -11,6 +11,7 @@ const ROUTES = {
   school: "./school.html",
   photography: "./photography.html",
   hospital: "./hospital.html",
+  laboratory: "./lab.html",
   cloud_kitchen: "./cloud-kitchen-panel.html",
   food_court: "./food-court-panel.html",
   bakery: "./cafe-token-panel.html",

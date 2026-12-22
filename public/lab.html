@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratory · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">Laboratory</strong><span id="phRole" class="ph-role"></span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="orders" class="on">Orders</button>
+      <button data-tab="new" data-need="bill">New order</button>
+      <button data-tab="patients">Patients</button>
+      <button data-tab="dues" data-need="bill">Billing &amp; dues</button>
+      <button data-tab="tests" data-need="manage">Test catalogue</button>
+    </nav>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+  <p class="ph-muted" style="margin:8px 16px">Front office only: registration, tests ordered, bills, sample numbers and order status. <strong>Test results and reports are not stored here.</strong></p>
+
+  <main>
+    <section data-panel="orders">
+      <div class="ph-card">
+        <h2>Orders</h2>
+        <div class="ph-inline"><input id="oDate" type="date" aria-label="Date" /><input id="oFilter" type="search" placeholder="Filter by name, lab number or sample number" /></div>
+        <div id="oKpis" class="ph-kpis"></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Sample</th><th>Patient</th><th>Tests</th><th>Status</th><th>Bill</th><th></th></tr></thead><tbody id="oRows"></tbody></table></div>
+      </div>
+      <form id="payForm" class="ph-card" hidden>
+        <h2 id="payTitle">Collect balance</h2><input type="hidden" id="payOrder" />
+        <div class="ph-grid three">
+          <div><label for="payAmount">Amount received ₹</label><input id="payAmount" type="number" min="0.01" step="0.01" /></div>
+          <div><label for="payMode">Payment</label><select id="payMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></div>
+          <div><label for="payRef">Reference</label><input id="payRef" maxlength="60" /></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Record payment</button><button class="ph-btn ghost" type="button" id="payCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="new" hidden>
+      <form id="nForm" class="ph-card">
+        <h2>New order</h2><input type="hidden" id="nPatient" />
+        <label for="nPatientSearch">Patient * <small>(search by name, phone or lab number; register new patients in the Patients tab)</small></label>
+        <input id="nPatientSearch" type="search" autocomplete="off" placeholder="Type at least 2 characters" />
+        <div id="nPatientResults" class="ph-results"></div>
+        <p id="nPatientChosen" class="ph-muted"></p>
+        <label for="nTestSearch">Tests *</label>
+        <input id="nTestSearch" type="search" autocomplete="off" placeholder="Search the test catalogue" />
+        <div id="nTests" class="ph-results"></div>
+        <div id="nChosen" class="ph-muted"></div>
+        <div class="ph-grid three">
+          <div><label for="nRef">Referred by</label><input id="nRef" maxlength="80" /></div>
+          <div><label for="nHome">Sample collection</label><select id="nHome"><option value="0">At the lab</option><option value="1">Home collection</option></select></div>
+          <div id="nAddrBox" hidden><label for="nAddr">Collection address *</label><input id="nAddr" maxlength="200" /></div>
+          <div data-need="manage"><label for="nDisc">Concession % (manager)</label><input id="nDisc" type="number" min="0" max="100" step="1" value="0" /></div>
+          <div data-need="manage"><label for="nWhy">Reason for concession</label><input id="nWhy" maxlength="200" /></div>
+        </div>
+        <div class="ph-grid three">
+          <div><label for="nAmount">Amount received now ₹</label><input id="nAmount" type="number" min="0" step="0.01" /></div>
+          <div><label for="nMode">Payment</label><select id="nMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></div>
+          <div><label for="nPayRef">Reference</label><input id="nPayRef" maxlength="60" /></div>
+        </div>
+        <p id="nSummary" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Register order &amp; issue bill</button></div>
+      </form>
+    </section>
+
+    <section data-panel="patients" hidden>
+      <div class="ph-card">
+        <div class="ph-head"><h2>Patients</h2><button id="pNew" class="ph-btn" type="button">+ Register patient</button></div>
+        <div class="ph-inline"><input id="pFilter" type="search" placeholder="Search by name, phone or lab number (type at least 2 characters)" /></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Patient</th><th>Age / gender</th><th>Phone</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
+      </div>
+      <form id="pForm" class="ph-card" hidden>
+        <h2 id="pFormTitle">Register patient</h2><input type="hidden" id="pId" />
+        <div class="ph-grid three">
+          <div><label for="pName">Name *</label><input id="pName" maxlength="100" /></div>
+          <div><label for="pPhone">Phone *</label><input id="pPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="pGender">Gender *</label><select id="pGender"><option value="">—</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></div>
+          <div><label for="pAge">Age (or date of birth)</label><input id="pAge" type="number" min="0" max="120" step="1" /></div>
+          <div><label for="pDob">Date of birth</label><input id="pDob" type="date" /></div>
+          <div><label for="pGuardian">Guardian (for children)</label><input id="pGuardian" maxlength="100" /></div>
+        </div>
+        <label for="pAddr">Address</label><input id="pAddr" maxlength="200" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save patient</button><button class="ph-btn ghost" type="button" id="pCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="dues" hidden>
+      <div class="ph-card"><h2>Today</h2><div id="dKpis" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Balance due</h2><p class="ph-muted">Orders with money still to collect (cancelled orders are not listed).</p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Order</th><th>Patient</th><th>Total</th><th>Paid</th><th>Balance</th><th></th></tr></thead><tbody id="dueRows"></tbody></table></div></div>
+      <div class="ph-card"><h2>Recent bills</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Bill</th><th>Date</th><th>Patient</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr></thead><tbody id="bRows"></tbody></table></div></div>
+    </section>
+
+    <section data-panel="tests" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Test catalogue</h2><button id="tNew" class="ph-btn" type="button">+ Add test</button></div>
+        <div class="ph-inline"><input id="tFilter" type="search" placeholder="Search tests" /></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Test</th><th>Sample</th><th>Price</th><th>Report in</th><th></th></tr></thead><tbody id="tRows"></tbody></table></div></div>
+      <form id="tForm" class="ph-card" hidden>
+        <h2 id="tFormTitle">Add test</h2><input type="hidden" id="tId" />
+        <div class="ph-grid three">
+          <div><label for="tName">Test name *</label><input id="tName" maxlength="100" /></div>
+          <div><label for="tCode">Code</label><input id="tCode" maxlength="12" /></div>
+          <div><label for="tPrice">Price ₹ *</label><input id="tPrice" type="number" min="0" step="0.01" /></div>
+          <div><label for="tSample">Sample</label><select id="tSample"><option>blood</option><option>urine</option><option>stool</option><option>swab</option><option>sputum</option><option>other</option><option>none</option></select></div>
+          <div><label for="tHours">Report ready in (hours)</label><input id="tHours" type="number" min="0" max="720" step="1" value="24" /></div>
+          <div><label for="tFasting">Fasting needed</label><select id="tFasting"><option value="0">No</option><option value="1">Yes</option></select></div>
+          <div><label for="tGst">GST %</label><select id="tGst"><option selected>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div>
+          <div><label for="tActive">Offered</label><select id="tActive"><option value="1">Yes</option><option value="0">No</option></select></div>
+        </div>
+        <p class="ph-muted">Diagnostic services by clinical establishments are generally GST-exempt, so GST defaults to 0%. Confirm with your accountant. Changing a price does not change orders already placed.</p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save test</button><button class="ph-btn ghost" type="button" id="tCancel">Cancel</button></div>
+      </form>
+    </section>
+  </main>
+
+  <div id="phInvoice" class="ph-invoice" hidden></div>
+  <script type="module" src="./js/lab.js?v=s2p-dbbdf0886841"></script>
+</body>
+</html>

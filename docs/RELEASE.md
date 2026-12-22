@@ -7,7 +7,7 @@ against real Firebase yet; this runbook is how to do that safely.**
 ## 0. What is being released
 PRs #36 → #48, stacked: security hardening, order lookups, platform foundation
 (multi-business accounts, ₹499 per business), new website, the industry apps
-(pharmacy, retail, salon, gym, school, photography, hospital), the Super Admin
+(pharmacy, retail, salon, gym, school, photography, hospital, laboratory front office), the Super Admin
 console, and the Bridge. Every new industry app is **`launched: false`** in
 `public/js/products-catalog.js`: the public site shows them as "coming soon" and
 ordinary accounts cannot create them. Existing restaurant, hotel and lab
@@ -55,7 +55,7 @@ Paste the token in your shell for one run; never save it in a file or commit it.
 ## 6. Then run the per-product staging checklists, in this order
 1. `docs/SUPER_ADMIN.md` (sign in as the real super admin, suspend/reactivate a throwaway business, edit a company detail).
 2. `docs/PLATFORM.md` (create a second business, check each business has its own ₹499 subscription).
-3. Enable staging for one product at a time from the Super Admin console, create a staging business and run that product's checklist: `PHARMACY.md`, `RETAIL.md`, `SALON.md`, `GYM.md`, `SCHOOL.md`, `PHOTOGRAPHY.md`, `HOSPITAL.md`.
+3. Enable staging for one product at a time from the Super Admin console, create a staging business and run that product's checklist: `PHARMACY.md`, `RETAIL.md`, `SALON.md`, `GYM.md`, `SCHOOL.md`, `PHOTOGRAPHY.md`, `HOSPITAL.md`, `LABORATORY.md`.
 4. `docs/BRIDGE.md` with a real printer (record model and result).
 Only when a checklist passes should anyone change that product to `launched: true` (a one-line catalogue edit plus `npm run predeploy`).
 
@@ -68,7 +68,7 @@ Only when a checklist passes should anyone change that product to `launched: tru
 | Secrets | A scan of tracked files found no keys or tokens. The Twilio token rotation and a scan of **git history** (not just current files) are still your action |
 | Hospital | Front office only. No clinical data. Known privacy gaps in `docs/HOSPITAL.md` (all staff can read patient records; reads unaudited; no consent/retention workflow) must be closed before real patients |
 | Bridge | Software tested against a simulated printer only |
-| Laboratory (KhunTest), Hotel launch, pre-order removal, hosting consolidation, GST-inclusive ₹499, screenshots | **Waiting on your answers**; none is started |
+| Laboratory: the platform has a front office only (no results/reports). KhunTest Labs is a separate system and is **not** migrated. Hotel launch, pre-order removal, hosting consolidation, GST-inclusive ₹499, screenshots | **Waiting on your answers**; none is started |
 | Old Super Admin dashboard | Its "company settings" and plan prices are browser-local and out of date; use the new console |
 | Rate limits | In-memory per server process |
 | Test flake | Diagnosed and fixed (see below) |

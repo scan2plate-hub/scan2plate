@@ -32,7 +32,7 @@ await check("public company details are served and cacheable", async () => {
 });
 const refused = [["GET", "/api/platform/me/businesses"], ["GET", "/api/superadmin/overview"], ["GET", "/api/bridge/X/devices"], ["POST", "/api/bridge/X/pairing"],
   ["POST", "/api/pharmacy/X/medicines"], ["POST", "/api/retail/X/products"], ["POST", "/api/salon/X/settings"], ["POST", "/api/gym/X/plans"],
-  ["POST", "/api/school/X/classes"], ["POST", "/api/photography/X/packages"], ["POST", "/api/hospital/X/doctors"]];
+  ["POST", "/api/school/X/classes"], ["POST", "/api/photography/X/packages"], ["POST", "/api/hospital/X/doctors"], ["POST", "/api/lab/X/tests"]];
 for (const [method, path] of refused) {
   // A 404 here means the route does not exist on this deployment (old backend?), which is a failure too.
   await check(`anonymous is refused: ${method} ${path}`, async () => { const r = await get(path, {}, method); expect([401, 403].includes(r.status), `expected 401/403, got ${r.status}`); });

@@ -25,7 +25,7 @@ export const PRODUCTS = [
   { id: "restaurant",  name: "Restaurant Management",       businessType: "restaurant", launched: true,  icon: "fa-utensils" },
   { id: "hotel",       name: "Hotel Management",            businessType: "hotel",      launched: true,  icon: "fa-hotel" },
   { id: "hospital",    name: "Hospital Management",         businessType: "hospital", launched: false, icon: "fa-hospital" },
-  { id: "laboratory",  name: "Laboratory / Diagnostics",    businessType: null, launched: false, icon: "fa-flask" },
+  { id: "laboratory",  name: "Laboratory / Diagnostics",    businessType: "laboratory", launched: false, icon: "fa-flask" },
   { id: "pharmacy",    name: "Pharmacy Management",         businessType: "pharmacy", launched: false, icon: "fa-pills" },
   { id: "school",      name: "School / College Management", businessType: "school", launched: false, icon: "fa-school" },
   { id: "retail",      name: "Retail / Clothing Store",     businessType: "retail", launched: false, icon: "fa-shirt" },
