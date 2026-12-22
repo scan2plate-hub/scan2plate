@@ -16,10 +16,10 @@
    showing an empty pricing section to someone deciding whether
    to buy.
 ========================================================= */
-import { db } from "./firebase.js?v=s2p-021cbc4a9c1e";
+import { db } from "./firebase.js?v=s2p-446523fef143";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { listBusinessTypes, normalizeBusinessType, businessTypeLabel } from "./business-types.js?v=s2p-021cbc4a9c1e";
-import { plansForBusinessType, quotePlan, formatMoney } from "./subscription-core.js?v=s2p-021cbc4a9c1e";
+import { listBusinessTypes, normalizeBusinessType, businessTypeLabel } from "./business-types.js?v=s2p-446523fef143";
+import { plansForBusinessType, quotePlan, formatMoney } from "./subscription-core.js?v=s2p-446523fef143";
 
 const esc = value => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
