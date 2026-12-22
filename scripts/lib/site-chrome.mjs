@@ -40,6 +40,7 @@ export function companyBlock() {
     <div class="container seo-company">
       <p><strong data-co="legalName">${company.legalName}</strong> &middot; <span data-co="tagline">${company.tagline}</span></p>
       <p>GSTIN <span data-co="gstin">${company.gstin}</span> &middot; PAN <span data-co="pan">${company.pan}</span> &middot; CIN <span data-co="cin">${company.cin}</span> &middot; TAN <span data-co="tan">${company.tan}</span></p>
+      <p>Subscription: &#8377;499 per business per month, inclusive of GST.</p>
       <p>Registered address: <span data-co="address">${company.address}</span></p>
       <p><a data-co="email" data-co-mail href="mailto:${company.email}">${company.email}</a> &middot; <a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
     </div>

@@ -134,7 +134,7 @@
               currency: order.currency,
               order_id: order.razorpayOrderId,
               name: "Scan2Plate",
-              description: "Scan2Plate Complete — ₹499/month",
+              description: "Scan2Plate Complete — ₹499/month (inclusive of GST)",
               prefill: {
                 name: ownerName,
                 email: email,
@@ -165,7 +165,7 @@
             showError(error.message || "Something went wrong. Please try again.");
           })
           .finally(function () {
-            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Continue to Payment — ₹499"; }
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Continue to Payment — ₹499 incl. GST"; }
           });
       });
     }

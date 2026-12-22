@@ -41,7 +41,7 @@ export const COPY = {
     ],
     faqs: [
       ["Do my guests need to install an app?", "No. Guests scan the QR code and order from the browser on their phone."],
-      ["If I own two restaurants, do I pay once?", "No. Each restaurant is a separate business application with its own ₹499 monthly subscription."],
+      ["If I own two restaurants, do I pay once?", "No. Each restaurant is a separate business application with its own ₹499 monthly subscription (inclusive of GST)."],
       ["Can I keep billing when the internet is down?", "Yes, with the installed desktop or Android app, which keeps billing offline and syncs when the connection returns. QR ordering from guests needs the internet."]
     ]
   },

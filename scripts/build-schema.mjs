@@ -90,7 +90,7 @@ const software = {
     "@type": "Offer", price: "499", priceCurrency: "INR",
     url: `${SITE}/pricing`, availability: "https://schema.org/InStock",
     priceSpecification: {
-      "@type": "UnitPriceSpecification", price: "499", priceCurrency: "INR",
+      "@type": "UnitPriceSpecification", price: "499", priceCurrency: "INR", valueAddedTaxIncluded: true,
       billingDuration: 1, billingIncrement: 1, unitCode: "MON", unitText: "MONTH",
       referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitText: "restaurant" }
     }

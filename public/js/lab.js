@@ -1,11 +1,11 @@
-import { auth, db } from "./firebase.js?v=s2p-dbbdf0886841";
+import { auth, db } from "./firebase.js?v=s2p-501623374301";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot, query, orderBy, limit, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-dbbdf0886841";
-import { can } from "./rbac.js?v=s2p-dbbdf0886841";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-dbbdf0886841";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-dbbdf0886841";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-dbbdf0886841";
+import { getBackendBaseUrl } from "./common.js?v=s2p-501623374301";
+import { can } from "./rbac.js?v=s2p-501623374301";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-501623374301";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-501623374301";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-501623374301";
 
 const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), busy: false, ordersUnsub: null };
 

@@ -105,7 +105,7 @@ function card(p) {
         <span class="seo-status ${open ? "live" : "soon"}">${open ? "Available now" : "Coming soon"}</span>
         <p style="margin-top:10px">${esc(c.short)}</p>
         <ul>${c.features.slice(0, 3).map(f => `<li>${esc(f)}</li>`).join("")}</ul>
-        <p><span class="seo-price">${open ? `From ${PRICE}/month` : `Planned at ${PRICE}/month`}</span> per business</p>
+        <p><span class="seo-price">${open ? `From ${PRICE}/month` : `Planned at ${PRICE}/month`}</span> per business, inclusive of GST</p>
         <div class="seo-card-actions">
           <a class="btn btn-outline" href="/products/${p.id}">View details</a>
           ${open ? `<a class="btn btn-primary" href="/my-businesses.html">Get started</a>` : `<a class="btn btn-primary" href="/contact?interest=${p.id}">Register interest</a>`}
@@ -141,7 +141,7 @@ const out = (path, html) => {
       <p>These applications are being planned. They are not on sale yet, and the feature lists describe what we intend to build, not what exists. Register your interest and we will tell you when one opens.</p>
       <div class="seo-product-grid">${soon.map(card).join("\n      ")}</div>
       <h2>How pricing works across businesses</h2>
-      <p>The price is per business application, not per account. A restaurant and a hotel under one login are two subscriptions, ${PRICE} each, managed separately. See <a href="/pricing">pricing</a> for an example.</p>
+      <p>The price is per business application, not per account. A restaurant and a hotel under one login are two subscriptions, ${PRICE} each (inclusive of GST), managed separately. See <a href="/pricing">pricing</a> for an example.</p>
     </div></section>`
   }));
 }
@@ -188,7 +188,7 @@ for (const p of PRODUCTS) {
         name: `Scan2Plate ${p.name}`, applicationCategory: "BusinessApplication", operatingSystem: "Web, Windows, macOS, Android, Linux",
         url, description,
         offers: { "@type": "Offer", price: String(MONTHLY_PRICE_PAISE / 100), priceCurrency: "INR", url: `${SITE}/pricing`, availability: "https://schema.org/InStock",
-          priceSpecification: { "@type": "UnitPriceSpecification", price: String(MONTHLY_PRICE_PAISE / 100), priceCurrency: "INR", billingDuration: 1, billingIncrement: 1, unitCode: "MON", unitText: "MONTH" } }
+          priceSpecification: { "@type": "UnitPriceSpecification", price: String(MONTHLY_PRICE_PAISE / 100), priceCurrency: "INR", valueAddedTaxIncluded: true, billingDuration: 1, billingIncrement: 1, unitCode: "MON", unitText: "MONTH" } }
       },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
     ];
@@ -199,7 +199,7 @@ for (const p of PRODUCTS) {
       ${icon(p.id)}
       <h1>${esc(c.h1)}</h1>
       <p class="lede"><strong>${esc(c.lede)}</strong></p>
-      <p style="margin-top:14px"><span class="seo-status live">Available now</span> &nbsp; <span class="seo-price">${PRICE}/month</span> per business application. Built for: ${esc(c.audience.toLowerCase())}.</p>
+      <p style="margin-top:14px"><span class="seo-status live">Available now</span> &nbsp; <span class="seo-price">${PRICE}/month</span> per business application, inclusive of GST. Built for: ${esc(c.audience.toLowerCase())}.</p>
       <div class="seo-cta"><a class="btn btn-primary" href="/my-businesses.html">Get started</a><a class="btn btn-outline" href="/pricing">See pricing</a><a class="btn btn-outline" href="/products">All products</a></div>
     </div></section>
     <section class="seo-section"><div class="container seo-content">
@@ -223,7 +223,7 @@ ${c.sections.map(([h, t]) => `      <h2>${esc(h)}</h2>\n      <p>${t}</p>`).join
       ${icon(p.id)}
       <h1>${esc(p.name)} software, coming soon</h1>
       <p class="lede"><strong>${esc(c.short)}</strong></p>
-      <p style="margin-top:14px"><span class="seo-status soon">Coming soon</span> &nbsp; Planned at <span class="seo-price">${PRICE}/month</span> per business.</p>
+      <p style="margin-top:14px"><span class="seo-status soon">Coming soon</span> &nbsp; Planned at <span class="seo-price">${PRICE}/month</span> per business, inclusive of GST.</p>
       <div class="seo-cta"><a class="btn btn-primary" href="/contact?interest=${p.id}">Register interest</a><a class="btn btn-outline" href="/products">All products</a></div>
     </div></section>
     <section class="seo-section"><div class="container seo-content">

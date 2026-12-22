@@ -1,11 +1,11 @@
-import { auth } from "./firebase.js?v=s2p-dbbdf0886841";
+import { auth } from "./firebase.js?v=s2p-501623374301";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-dbbdf0886841";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-dbbdf0886841";
-import { getBackendBaseUrl } from "./common.js?v=s2p-dbbdf0886841";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-501623374301";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-501623374301";
+import { getBackendBaseUrl } from "./common.js?v=s2p-501623374301";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -85,7 +85,7 @@ function renderBusinesses() {
   if (!businesses.length) {
     grid.innerHTML = `<div class="mb-card" style="grid-column:1/-1;text-align:center">
       <h3>No business yet</h3>
-      <p class="mb-meta">Add your first business application to get started. Each one is ${rupees(MONTHLY_PRICE_PAISE)}/month.</p>
+      <p class="mb-meta">Add your first business application to get started. Each one is ${rupees(MONTHLY_PRICE_PAISE)}/month, inclusive of GST.</p>
       <button class="mb-btn" type="button" data-add>+ Add business</button></div>`;
     return;
   }
