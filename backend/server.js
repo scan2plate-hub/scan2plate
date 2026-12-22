@@ -454,7 +454,11 @@ async function verifyAdmin(req, res, next) {
     if (!token) throw new Error("Missing bearer token");
     req.user = await getAuth().verifyIdToken(token);
     next();
-  } catch { res.status(401).json({ error: "Admin authentication required." }); }
+  } catch (error) {
+    // Say why, so a rejected login can be diagnosed from the server log. Never log the token itself.
+    console.warn(`verifyIdToken failed on ${req.method} ${req.originalUrl.split("?")[0]}: ${error?.code || "no-code"} ${String(error?.message || "").slice(0, 200)}`);
+    res.status(401).json({ error: "Admin authentication required." });
+  }
 }
 
 function accessDeniedError(debug = {}) {
