@@ -37,6 +37,7 @@ jobs:
       - name: Site build and SEO gates
         run: npm run predeploy
       - name: Generated files are committed
-        run: git diff --exit-code --stat
+        # Some node_modules files are tracked in this repository, and `npm ci` rewrites them, so they are excluded here.
+        run: git diff --exit-code --stat -- . ':(exclude)node_modules'
       - name: Backend dependencies, high severity
         run: npm audit --omit=dev --audit-level=high --prefix backend
