@@ -17,13 +17,13 @@
    the subscription panel and an offer popup costs one read of
    each collection rather than three.
 ========================================================= */
-import { db, auth } from "./firebase.js?v=s2p-818645b1c376";
+import { db, auth } from "./firebase.js?v=s2p-811fc3457f4c";
 import {
   collection, doc, getDoc, getDocs, onSnapshot, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { plansForBusinessType, bestOffer, quotePlan } from "./subscription-core.js?v=s2p-818645b1c376";
-import { businessTypeOf } from "./business-types.js?v=s2p-818645b1c376";
-import { getBackendBaseUrl } from "./common.js?v=s2p-818645b1c376";
+import { plansForBusinessType, bestOffer, quotePlan } from "./subscription-core.js?v=s2p-811fc3457f4c";
+import { businessTypeOf } from "./business-types.js?v=s2p-811fc3457f4c";
+import { getBackendBaseUrl } from "./common.js?v=s2p-811fc3457f4c";
 
 const cache = { plans: null, offers: null };
 
