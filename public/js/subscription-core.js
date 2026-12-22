@@ -10,7 +10,7 @@
    Money is handled in whole rupees at this layer and converted to
    paise only at the Razorpay boundary, to avoid float drift.
 ========================================================= */
-import { normalizeBusinessType, businessTypeOf } from "./business-types.js?v=s2p-811fc3457f4c";
+import { normalizeBusinessType, businessTypeOf } from "./business-types.js?v=s2p-36d16ef14e5f";
 
 export const BILLING_CYCLES = ["monthly", "yearly"];
 

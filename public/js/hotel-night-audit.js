@@ -35,8 +35,8 @@ import {
   RESERVATION_STATUS, normalizeReservationStatus, reservationHoldsRoom,
   asStayDate, addDays, nightsOf, round2, hotelKpis, frontDeskSnapshot,
   isSettledPayment, isRefund, normalizeHotelRole, propertyToday
-} from "./hotel-core.js?v=s2p-811fc3457f4c";
-import { normalizeShiftStatus, SHIFT_STATUS } from "./hotel-cashier.js?v=s2p-811fc3457f4c";
+} from "./hotel-core.js?v=s2p-36d16ef14e5f";
+import { normalizeShiftStatus, SHIFT_STATUS } from "./hotel-cashier.js?v=s2p-36d16ef14e5f";
 
 export const NIGHT_AUDITS = "hotelNightAudits";
 export const FOLIO_ITEMS = "hotel_folio_items";

@@ -151,6 +151,13 @@ service cloud.firestore {
       match /pharmacy_purchases/{docId} { allow read: if isStaffOf(rid); }
       match /pharmacy_sales/{docId}     { allow read: if isStaffOf(rid); }
 
+      // Retail application: same model as pharmacy. Staff read; the backend writes.
+      match /retail_products/{docId}  { allow read: if isStaffOf(rid); }
+      match /retail_suppliers/{docId} { allow read: if isStaffOf(rid); }
+      match /retail_purchases/{docId} { allow read: if isStaffOf(rid); }
+      match /retail_sales/{docId}     { allow read: if isStaffOf(rid); }
+      match /retail_returns/{docId}   { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }

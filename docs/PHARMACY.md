@@ -23,7 +23,7 @@ after the staging checks below pass on the real Firebase project.
 * `backend/pharmacy.js` - `/api/pharmacy/:businessId/...`. Every stock-changing write runs in a Firestore transaction; **prices, GST and totals are recomputed from the database**, the browser's numbers are ignored.
 * `backend/access.js` - shared "who is this person in this business" (owner / membership / legacy staff record). Platform and pharmacy both use it.
 * `firestore.rules` - staff may **read** `pharmacy_*`; they cannot write. The business owner can still write directly (the existing owner catch-all) - the same trust as for every other collection.
-* `public/pharmacy.html`, `public/js/pharmacy.js`, `public/css/pharmacy.css` - the dashboard.
+* `public/pharmacy.html`, `public/js/pharmacy.js`, `public/css/counter-app.css (shared with retail)` - the dashboard.
 
 ## Permissions (`public/js/rbac.js`)
 owner/admin/manager: sell, manage stock, void. cashier: sell only (discount cap 10%). Everyone else: nothing.

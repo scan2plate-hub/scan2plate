@@ -555,3 +555,21 @@ test("pharmacy: another business's staff cannot read this pharmacy", async () =>
   });
   await assertFails(getDoc(doc(staff, "restaurants", RID2, "pharmacy_sales", "s1")));
 });
+
+/* ================= phase 4: retail ================= */
+
+test("retail: staff read products, sales and returns but cannot write them; strangers see nothing", async () => {
+  const names = ["retail_products", "retail_suppliers", "retail_purchases", "retail_sales", "retail_returns"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", totalStock: 5 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { totalStock: 9999 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});

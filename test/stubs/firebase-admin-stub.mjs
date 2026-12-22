@@ -61,6 +61,7 @@ function collectionRef(prefix, filters = [], max = Infinity, group = false) {
         const actual = row.data?.[field];
         if (op === "==") return actual === value;
         if (op === "in") return Array.isArray(value) && value.includes(actual);
+        if (op === "array-contains") return Array.isArray(actual) && actual.includes(value);
         return true;
       });
     });

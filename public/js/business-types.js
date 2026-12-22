@@ -73,6 +73,11 @@ export const MODULES = {
   pharmacyStock: "Batches & Stock",
   pharmacyAlerts: "Expiry & Stock Alerts",
   pharmacySales: "Pharmacy Sales",
+  retailBilling: "Retail Billing",
+  retailProducts: "Products & Variants",
+  retailStock: "Stock",
+  retailSales: "Retail Sales",
+  retailReturns: "Returns & Credit Notes",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -129,6 +134,12 @@ const PHARMACY = {
   settings: [...COMMON_SETTINGS]
 };
 
+// A retail / clothing store: counter billing against variant-level stock.
+const RETAIL = {
+  modules: [...COMMON_MODULES, "retailBilling", "retailProducts", "retailStock", "retailSales", "retailReturns"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -168,6 +179,11 @@ const TYPES = [
     id: "pharmacy",
     label: "Pharmacy",
     ...PHARMACY
+  },
+  {
+    id: "retail",
+    label: "Retail Store",
+    ...RETAIL
   },
   {
     id: "hotel",

@@ -28,7 +28,7 @@ export const PRODUCTS = [
   { id: "laboratory",  name: "Laboratory / Diagnostics",    businessType: null, launched: false, icon: "fa-flask" },
   { id: "pharmacy",    name: "Pharmacy Management",         businessType: "pharmacy", launched: false, icon: "fa-pills" },
   { id: "school",      name: "School / College Management", businessType: null, launched: false, icon: "fa-school" },
-  { id: "retail",      name: "Retail / Clothing Store",     businessType: null, launched: false, icon: "fa-shirt" },
+  { id: "retail",      name: "Retail / Clothing Store",     businessType: "retail", launched: false, icon: "fa-shirt" },
   { id: "photography", name: "Photography / Wedding Studio", businessType: null, launched: false, icon: "fa-camera" },
   { id: "salon",       name: "Salon / Beauty Parlour",      businessType: null, launched: false, icon: "fa-scissors" },
   { id: "gym",         name: "Gym / Fitness Centre",        businessType: null, launched: false, icon: "fa-dumbbell" }
