@@ -136,6 +136,10 @@ service cloud.firestore {
         allow list, write: if isOwnerOf(rid);
       }
 
+      // Branches of this business (created through /api/platform). Staff may
+      // read them; creating and editing goes through the backend.
+      match /branches/{branchId}      { allow read: if isStaffOf(rid); }
+
       match /staff/{docId}            { allow read, write: if isStaffOf(rid); }
       match /staff_advances/{docId}   { allow read, write: if isStaffOf(rid); }
       match /attendance/{docId}       { allow read, write: if isStaffOf(rid); }
@@ -353,6 +357,16 @@ service cloud.firestore {
       // signed-in account, which exposed every tenant's billing state.
       allow get, list: if isSuperAdmin() || (signedIn() && isStaffOf(resource.data.businessId));
       allow write: if isSuperAdmin();
+    }
+
+    /* ---------------- memberships ---------------- */
+
+    // Who belongs to which business, and in what role. A person may read their
+    // own memberships; only the backend (Admin SDK) writes them, so nobody can
+    // grant themselves access to a business.
+    match /memberships/{membershipId} {
+      allow get, list: if signedIn() && (isSuperAdmin() || resource.data.uid == uid());
+      allow write: if false;
     }
 
     /* ---------------- accounts ---------------- */

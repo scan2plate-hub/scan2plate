@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Business Applications · Scan2Plate</title>
+  <meta name="description" content="Sign in to manage every business you run on Scan2Plate from one account." />
+  <link rel="stylesheet" href="./css/style.css?v=s2p-4b00a4bc9340" />
+  <style>
+    :root { --orange:#f39a2b; --orange-dark:#d87f12; --ink:#111111; --green:#37b24d; --line:#e5e7eb; }
+    body { background:#fff8ef; color:var(--ink); }
+    .mb-wrap { max-width:1040px; margin:0 auto; padding:24px 16px 64px; }
+    .mb-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:24px; }
+    .mb-brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:20px; }
+    .mb-brand img { width:40px; height:40px; object-fit:contain; border-radius:10px; background:#fff; }
+    .mb-user { display:flex; align-items:center; gap:10px; font-size:14px; color:#4b5563; }
+    .mb-btn { border:0; border-radius:12px; padding:10px 16px; font:inherit; font-weight:700; cursor:pointer; background:var(--orange); color:#fff; }
+    .mb-btn:hover { background:var(--orange-dark); }
+    .mb-btn:disabled { opacity:.55; cursor:not-allowed; }
+    .mb-btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+    .mb-card, .mb-panel { background:#fff; border:1px solid #fed7aa; border-radius:18px; padding:20px; box-shadow:0 10px 30px rgba(17,17,17,.05); }
+    .mb-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px; }
+    .mb-card h3 { margin:0 0 4px; font-size:18px; }
+    .mb-meta { margin:0 0 14px; color:#6b7280; font-size:14px; }
+    .mb-row { display:flex; justify-content:space-between; gap:8px; font-size:14px; padding:6px 0; border-top:1px solid #f3f4f6; }
+    .mb-actions { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+    .mb-badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .mb-badge.ok { background:#e6f7ea; color:#1f7a33; } .mb-badge.warn { background:#fff3e0; color:#b45f06; } .mb-badge.bad { background:#fde8e8; color:#b42318; }
+    .mb-form label { display:block; margin-top:14px; font-size:14px; font-weight:600; }
+    .mb-form input, .mb-form select { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; font:inherit; margin-top:6px; box-sizing:border-box; }
+    .mb-form input:focus, .mb-form select:focus { outline:3px solid rgba(243,154,43,.25); border-color:var(--orange); }
+    .mb-auth { max-width:420px; margin:40px auto; }
+    .mb-msg { margin-top:14px; font-size:14px; color:#b42318; min-height:20px; }
+    .mb-msg.ok { color:#1f7a33; }
+    .mb-modal { position:fixed; inset:0; background:rgba(17,17,17,.5); display:none; place-items:center; padding:16px; z-index:50; }
+    .mb-modal.open { display:grid; }
+    .mb-modal .mb-panel { width:min(480px,100%); max-height:92vh; overflow:auto; }
+    .mb-price { color:var(--orange-dark); font-weight:800; }
+    .mb-footer { margin-top:40px; font-size:12px; color:#6b7280; text-align:center; line-height:1.6; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="mb-wrap">
+    <header class="mb-top">
+      <div class="mb-brand"><img src="./assets/logo.PNG" alt="Scan2Plate logo" /><span>Scan2Plate</span></div>
+      <div class="mb-user hidden" id="userBar"><span id="userEmail"></span><button class="mb-btn ghost" id="signOutBtn" type="button">Sign out</button></div>
+    </header>
+
+    <!-- Signed out -->
+    <section class="mb-card mb-auth hidden" id="authView" aria-labelledby="authTitle">
+      <h1 id="authTitle" style="margin:0 0 6px;font-size:24px">Your businesses, one account</h1>
+      <p class="mb-meta">Sign in to open and manage every business application you run with Scan2Plate.</p>
+      <form class="mb-form" id="authForm" novalidate>
+        <label for="authEmail">Email<input id="authEmail" type="email" autocomplete="email" required /></label>
+        <label for="authPassword">Password<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required /></label>
+        <div class="mb-actions">
+          <button class="mb-btn" id="signInBtn" type="submit">Sign in</button>
+          <button class="mb-btn ghost" id="signUpBtn" type="button">Create account</button>
+          <button class="mb-btn ghost" id="resetBtn" type="button">Forgot password</button>
+        </div>
+        <div class="mb-msg" id="authMsg" role="alert"></div>
+      </form>
+    </section>
+
+    <!-- Signed in -->
+    <section class="hidden" id="appView">
+      <div class="mb-top">
+        <h1 style="margin:0;font-size:26px">My Business Applications</h1>
+        <button class="mb-btn" id="addBusinessBtn" type="button">+ Add business</button>
+      </div>
+      <div class="mb-msg" id="listMsg" role="status"></div>
+      <div class="mb-grid" id="businessGrid" aria-live="polite"></div>
+    </section>
+
+    <footer class="mb-footer">
+      SCAN2PLATE PRIVATE LIMITED · GSTIN 10ABVCS4198Q1ZC · CIN U62091BR2026PTC088933<br />
+      C/o Narayan Sahani, Ward No. 6, Near Durga Mandir, Darbhanga, Bihar – 846004, India · info@scan2plate.com
+    </footer>
+  </div>
+
+  <!-- Add business -->
+  <div class="mb-modal" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+    <div class="mb-panel">
+      <h2 id="addTitle" style="margin:0 0 4px">Add a business</h2>
+      <p class="mb-meta">Each business application is subscribed separately. <span class="mb-price">₹499/month</span> per business.</p>
+      <form class="mb-form" id="addForm" novalidate>
+        <label for="addProduct">Application<select id="addProduct" required></select></label>
+        <label for="addName">Business name<input id="addName" maxlength="100" required /></label>
+        <label for="addCity">City<input id="addCity" maxlength="60" /></label>
+        <label for="addPhone">Business phone (10 digits)<input id="addPhone" inputmode="numeric" maxlength="14" required /></label>
+        <div class="mb-msg" id="addMsg" role="alert"></div>
+        <div class="mb-actions">
+          <button class="mb-btn" id="addSubmit" type="submit">Create business</button>
+          <button class="mb-btn ghost" id="addCancel" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/my-businesses.js?v=s2p-4b00a4bc9340"></script>
+</body>
+</html>

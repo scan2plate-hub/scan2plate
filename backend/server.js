@@ -22,6 +22,7 @@ import { findCouponOffer, normalizeCouponCode, discountAmount, isCouponOffer } f
 // The offline billing app's backup/restore API. Kept in its own module: it
 // authenticates with device API keys rather than Firebase ID tokens, so it
 // shares none of this file's auth middleware and would only tangle with it.
+import { createPlatformRouter } from "./platform.js";
 import { createPublicOrdersRouter } from "./public-orders.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
@@ -512,6 +513,16 @@ async function findRestaurantDocByBusinessId(restaurantId) {
 
   return null;
 }
+
+// Multi-business owner layer: my businesses, create business, branches, members.
+app.use("/api/platform", createPlatformRouter({
+  getFirestore: () => getFirestore(),
+  getAuth: () => getAuth(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  verifySuperAdmin,
+  limiter: rateLimit({ name: "platform", max: 60 })
+}));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).
 app.use("/api/public", createPublicOrdersRouter({

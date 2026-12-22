@@ -493,3 +493,38 @@ test("the offline-sync idempotency query works for staff when scoped to their re
 test("a super admin can list every order", async () => {
   await assertSucceeds(getDocs(collection(sup, "orders")));
 });
+
+/* ================= phase 2: memberships and branches ================= */
+
+test("memberships: a person reads their own, never another's, and nobody can write", async () => {
+  const { query, where } = await import("firebase/firestore");
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "memberships", `${OWNER_UID}_${RID}`), { uid: OWNER_UID, businessId: RID, role: "owner", status: "active" });
+    await setDoc(doc(ctx.firestore(), "memberships", `${STAFF_UID}_${RID}`), { uid: STAFF_UID, businessId: RID, role: "manager", status: "active" });
+  });
+  await assertSucceeds(getDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`)));
+  await assertSucceeds(getDocs(query(collection(owner, "memberships"), where("uid", "==", OWNER_UID))));
+  await assertFails(getDoc(doc(owner, "memberships", `${STAFF_UID}_${RID}`)));
+  await assertFails(getDocs(query(collection(owner, "memberships"), where("businessId", "==", RID))));
+  await assertFails(getDoc(doc(anon, "memberships", `${OWNER_UID}_${RID}`)));
+  await assertSucceeds(getDocs(collection(sup, "memberships")));
+});
+
+test("memberships cannot be forged: no client may create, edit or delete one", async () => {
+  await assertFails(setDoc(doc(other, "memberships", `${OTHER_UID}_${RID}`), { uid: OTHER_UID, businessId: RID, role: "owner", status: "active" }));
+  await assertFails(setDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`), { uid: OWNER_UID, businessId: RID, role: "owner", status: "active" }));
+  await assertFails(updateDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`), { role: "owner" }));
+  await assertFails(deleteDoc(doc(owner, "memberships", `${OWNER_UID}_${RID}`)));
+  await assertFails(setDoc(doc(sup, "memberships", "x"), { uid: "x" }));
+});
+
+test("branches: staff of the business can read them, a stranger cannot", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "branches", "main"), { name: "Main" });
+  });
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "branches", "main")));
+  await assertSucceeds(getDoc(doc(owner, "restaurants", RID, "branches", "main")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "branches", "main")));
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "branches", "main")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "branches", "x"), { name: "X" }));
+});

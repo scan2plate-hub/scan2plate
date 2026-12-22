@@ -1,0 +1,38 @@
+/* =========================================================
+   ROLES AND PERMISSIONS (platform level)
+
+   Generic, product-independent roles. A membership (memberships/{uid}_{businessId})
+   carries one role and optionally a list of branchIds; an empty list means
+   every branch. These permissions guard the PLATFORM actions (managing the
+   business, branches, members, subscription). What a role may do inside a
+   product's own screens is still decided by that product (see the permission
+   map in common.js for the restaurant app).
+
+   Legacy roles stored on restaurants/{id}/users/{doc} map onto these:
+   admin -> admin, manager -> manager, cashier -> cashier, and so on. A
+   business's adminUid is always `owner`.
+========================================================= */
+
+export const ROLES = ["owner", "admin", "manager", "cashier", "kitchen", "waiter", "staff"];
+
+export const ASSIGNABLE_ROLES = ROLES.filter(role => role !== "owner");
+
+const PERMISSIONS = {
+  owner:   ["business.view", "business.manage", "branches.manage", "members.manage", "subscription.manage", "billing.view"],
+  admin:   ["business.view", "business.manage", "branches.manage", "members.manage", "billing.view"],
+  manager: ["business.view", "billing.view"],
+  cashier: ["business.view"],
+  kitchen: ["business.view"],
+  waiter:  ["business.view"],
+  staff:   ["business.view"]
+};
+
+export function normalizeRole(value) {
+  const role = String(value || "").trim().toLowerCase();
+  if (role === "administrator") return "admin";
+  return ROLES.includes(role) ? role : "staff";
+}
+
+export function can(role, permission) {
+  return (PERMISSIONS[normalizeRole(role)] || []).includes(permission);
+}
