@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School · Scan2Plate</title>
+  <link rel="stylesheet" href="./css/counter-app.css" />
+</head>
+<body>
+  <header class="ph-top">
+    <div><strong id="phName">School</strong><span id="phRole" class="ph-role"></span></div>
+    <nav class="ph-tabs" id="phTabs" role="tablist">
+      <button data-tab="attendance" class="on">Attendance</button>
+      <button data-tab="fees" data-need="collect">Fees</button>
+      <button data-tab="students" data-need="manage">Students</button>
+      <button data-tab="setup" data-need="manage">Classes &amp; fee items</button>
+      <button data-tab="receipts" data-need="collect">Receipts</button>
+    </nav>
+    <a class="ph-link" href="./my-businesses.html">All businesses</a>
+  </header>
+  <div id="phNotice" class="ph-notice" role="status" hidden></div>
+
+  <main>
+    <section data-panel="attendance">
+      <div class="ph-card">
+        <h2>Daily attendance</h2>
+        <div class="ph-inline"><select id="atClass" aria-label="Class"></select><input id="atDate" type="date" aria-label="Date" /><button id="atAllP" class="ph-btn ghost" type="button">Mark all present</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Student</th><th>Present</th><th>Absent</th><th>Leave</th></tr></thead><tbody id="atRows"></tbody></table></div>
+        <p id="atSummary" class="ph-muted"></p>
+        <div class="ph-actions"><button id="atSave" class="ph-btn" type="button">Save attendance</button></div>
+      </div>
+    </section>
+
+    <section data-panel="fees" hidden>
+      <div class="ph-card"><h2>Fees due</h2>
+        <div class="ph-inline"><input id="fFilter" type="search" placeholder="Search student or admission number" /><label class="ph-inline" style="gap:6px"><input id="fOverdue" type="checkbox" /> Overdue only</label></div>
+        <div id="fKpis" class="ph-kpis"></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Student</th><th>Class</th><th>Owed</th><th>Oldest due</th><th></th></tr></thead><tbody id="fRows"></tbody></table></div></div>
+      <form id="payForm" class="ph-card" hidden>
+        <h2 id="payTitle">Collect fee</h2><input type="hidden" id="payStudent" />
+        <div id="payCharges" class="ph-muted"></div>
+        <div class="ph-grid three">
+          <div><label for="payAmount">Amount ₹ *</label><input id="payAmount" type="number" min="0.01" step="0.01" /></div>
+          <div><label for="payMode">Payment</label><select id="payMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></div>
+          <div><label for="payRef">Reference (UPI / cheque no.)</label><input id="payRef" maxlength="60" /></div>
+          <div><label for="payBy">Paid by</label><input id="payBy" maxlength="100" /></div>
+        </div>
+        <p class="ph-muted">The amount is applied to the oldest fees first and cannot exceed what is owed.</p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Collect &amp; issue receipt</button><button class="ph-btn ghost" type="button" id="payCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="students" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Students</h2><button id="sNew" class="ph-btn" type="button">+ Admit student</button></div>
+        <div class="ph-inline"><input id="sFilter" type="search" placeholder="Search name or admission number" /><select id="sClassFilter" aria-label="Class"></select></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Student</th><th>Class</th><th>Guardian</th><th>Concession</th><th></th></tr></thead><tbody id="sRows"></tbody></table></div></div>
+      <form id="sForm" class="ph-card" hidden>
+        <h2 id="sFormTitle">Admit student</h2><input type="hidden" id="sId" />
+        <div class="ph-grid three">
+          <div><label for="sName">Name *</label><input id="sName" maxlength="100" /></div>
+          <div><label for="sClass">Class *</label><select id="sClass"></select></div>
+          <div><label for="sRoll">Roll no.</label><input id="sRoll" maxlength="10" /></div>
+          <div><label for="sGuardian">Parent / guardian *</label><input id="sGuardian" maxlength="100" /></div>
+          <div><label for="sPhone">Guardian phone *</label><input id="sPhone" inputmode="numeric" maxlength="10" /></div>
+          <div><label for="sGender">Gender</label><select id="sGender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+          <div><label for="sDob">Date of birth</label><input id="sDob" type="date" /></div>
+          <div><label for="sConc">Fee concession %</label><input id="sConc" type="number" min="0" max="100" step="0.5" value="0" /></div>
+          <div><label for="sStatus">Status</label><select id="sStatus"><option value="active">Studying</option><option value="left">Left</option></select></div>
+        </div>
+        <label for="sAddr">Address</label><input id="sAddr" maxlength="200" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save student</button><button class="ph-btn ghost" type="button" id="sCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="setup" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Classes</h2></div>
+        <form id="cForm" class="ph-inline"><input id="cName" maxlength="40" placeholder="Class, e.g. Class 5" /><input id="cSection" maxlength="10" placeholder="Section" style="max-width:110px" /><button class="ph-btn" type="submit">Add class</button></form>
+        <div id="cList"></div></div>
+      <div class="ph-card"><div class="ph-head"><h2>Fee items</h2><button id="feNew" class="ph-btn" type="button">+ Add fee</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Fee</th><th>Applies to</th><th>Amount</th><th>Due</th><th></th></tr></thead><tbody id="feRows"></tbody></table></div></div>
+      <form id="feForm" class="ph-card" hidden>
+        <h2 id="feFormTitle">Add fee</h2><input type="hidden" id="feId" />
+        <div class="ph-grid three">
+          <div><label for="feName">Name *</label><input id="feName" maxlength="80" placeholder="Tuition - April" /></div>
+          <div><label for="feAmount">Amount ₹ *</label><input id="feAmount" type="number" min="1" step="0.01" /></div>
+          <div><label for="feDue">Due date *</label><input id="feDue" type="date" /></div>
+          <div><label for="feClass">Applies to</label><select id="feClass"></select></div>
+        </div>
+        <p class="ph-muted">Saving a fee does not charge anyone. Use <b>Raise for students</b> to create the charges (students on concession get the reduced amount). Raising it twice never double-charges.</p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save fee</button><button class="ph-btn ghost" type="button" id="feCancel">Cancel</button></div>
+      </form>
+    </section>
+
+    <section data-panel="receipts" hidden>
+      <div class="ph-card"><h2>Today</h2><div id="phToday" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Recent receipts</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Mode</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody id="rRows"></tbody></table></div></div>
+    </section>
+  </main>
+
+  <div id="phInvoice" class="ph-invoice" hidden></div>
+  <script type="module" src="./js/school.js?v=s2p-ed350908b2cc"></script>
+</body>
+</html>

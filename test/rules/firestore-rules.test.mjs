@@ -612,3 +612,22 @@ test("gym: staff read members, plans, invoices and check-ins but cannot write th
     await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
   }
 });
+
+/* ================= phase 4: school ================= */
+
+test("school: staff read classes, students, fees, charges, receipts and registers but cannot write them; strangers see nothing", async () => {
+  const names = ["school_classes", "school_students", "school_fees", "school_charges", "school_receipts", "school_attendance"];
+  await env.withSecurityRulesDisabled(async ctx => {
+    for (const n of names) await setDoc(doc(ctx.firestore(), "restaurants", RID, n, "x1"), { name: "seed", paid: 0, amount: 100 });
+  });
+  for (const n of names) {
+    await assertSucceeds(getDoc(doc(staff, "restaurants", RID, n, "x1")));
+    await assertSucceeds(getDoc(doc(owner, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(other, "restaurants", RID, n, "x1")));
+    await assertFails(getDoc(doc(anon, "restaurants", RID, n, "x1")));
+    // A fee can only be marked paid by the backend, never by a staff client.
+    await assertFails(updateDoc(doc(staff, "restaurants", RID, n, "x1"), { paid: 100 }));
+    await assertFails(setDoc(doc(staff, "restaurants", RID, n, "new"), { name: "forged" }));
+    await assertFails(deleteDoc(doc(staff, "restaurants", RID, n, "x1")));
+  }
+});

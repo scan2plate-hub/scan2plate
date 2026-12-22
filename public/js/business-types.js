@@ -85,6 +85,10 @@ export const MODULES = {
   gymMembers: "Members",
   gymPlans: "Membership Plans",
   gymSales: "Gym Sales",
+  schoolStudents: "Students & Classes",
+  schoolFees: "Fees & Dues",
+  schoolAttendance: "Attendance",
+  schoolReceipts: "Fee Receipts",
 };
 
 // Settings groups a business type can show. The Settings screen renders only
@@ -153,6 +157,12 @@ const GYM = {
   settings: [...COMMON_SETTINGS]
 };
 
+// A school or college: students, classes, fees and attendance. No food modules.
+const SCHOOL = {
+  modules: [...COMMON_MODULES, "schoolStudents", "schoolFees", "schoolAttendance", "schoolReceipts"],
+  settings: [...COMMON_SETTINGS]
+};
+
 const TYPES = [
   { id: "restaurant", label: "Restaurant", ...DINE_IN },
   { id: "cafe", label: "Cafe", ...DINE_IN },
@@ -202,6 +212,11 @@ const TYPES = [
     id: "gym",
     label: "Gym",
     ...GYM
+  },
+  {
+    id: "school",
+    label: "School / College",
+    ...SCHOOL
   },
   {
     id: "hotel",

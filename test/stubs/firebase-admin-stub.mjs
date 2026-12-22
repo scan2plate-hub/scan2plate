@@ -88,6 +88,14 @@ const firestore = {
   collection: name => collectionRef(name),
   collectionGroup: name => collectionRef(name, [], Infinity, true),
   doc: path => refFor(path),
+  batch: () => {
+    const ops = [];
+    return {
+      set: (ref, value, options) => { ops.push(() => ref.set(value, options)); },
+      update: (ref, value) => { ops.push(() => ref.update(value)); },
+      commit: async () => { for (const op of ops) await op(); }
+    };
+  },
   runTransaction: async fn => fn({
     get: async ref => ref.get(),
     set: async (ref, value, options) => ref.set(value, options),

@@ -28,6 +28,7 @@ import { createPharmacyRouter } from "./pharmacy.js";
 import { createRetailRouter } from "./retail.js";
 import { createSalonRouter } from "./salon.js";
 import { createGymRouter } from "./gym.js";
+import { createSchoolRouter } from "./school.js";
 import { createOfflinePosRouter, issueApiKey, listApiKeys, revokeApiKey, listDevices } from "./offline-pos.js";
 
 dotenv.config();
@@ -561,6 +562,14 @@ app.use("/api/gym/:businessId", createGymRouter({
   FieldValue,
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "gym", max: 120 })
+}));
+
+// School / college application.
+app.use("/api/school/:businessId", createSchoolRouter({
+  getFirestore: () => getFirestore(),
+  FieldValue,
+  verifyUser: verifyAdmin,
+  limiter: rateLimit({ name: "school", max: 120 })
 }));
 
 // Order lookups for customers who are not signed in (tracking page, table QR).
