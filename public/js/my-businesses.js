@@ -1,11 +1,11 @@
-import { auth } from "./firebase.js?v=s2p-4b00a4bc9340";
+import { auth } from "./firebase.js?v=s2p-818645b1c376";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-4b00a4bc9340";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-4b00a4bc9340";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4b00a4bc9340";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-818645b1c376";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-818645b1c376";
+import { getBackendBaseUrl } from "./common.js?v=s2p-818645b1c376";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));

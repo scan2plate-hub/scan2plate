@@ -150,7 +150,7 @@ export function createHotelStore({ db, restaurantId, firestore, onError = () => 
 import {
   normalizeRoomStatus, normalizeReservationStatus, reservationHoldsRoom,
   RESERVATION_STATUS, ROOM_STATUS, asStayDate, isSellableRoom
-} from "./hotel-core.js?v=s2p-4b00a4bc9340";
+} from "./hotel-core.js?v=s2p-818645b1c376";
 
 /**
  * The room grid: every room with the booking currently in it, if any.
