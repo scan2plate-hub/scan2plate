@@ -612,7 +612,7 @@ export async function notifyBackend(payload) {
   try {
     // Imported here rather than at the top so this shared file stays free of
     // Firebase for the pages and tests that only want its helpers.
-    const { auth } = await import("./firebase.js?v=s2p-1408d25ce7a1");
+    const { auth } = await import("./firebase.js?v=s2p-30c2bbfa808e");
     const token = await auth.currentUser?.getIdToken();
     // Only staff may send WhatsApp updates in the restaurant's name.
     if (!token) return null;

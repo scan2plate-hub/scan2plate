@@ -15,21 +15,21 @@
    cleaner an "Inspect" button that then refuses them is how staff
    learn to distrust the software.
 ========================================================= */
-import { db, auth } from "./firebase.js?v=s2p-1408d25ce7a1";
+import { db, auth } from "./firebase.js?v=s2p-30c2bbfa808e";
 import {
   collection, doc, getDoc, onSnapshot, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   installAppSafety, registerCleanup, readValidatedLocal, getBusinessDate,
   resolveActiveRestaurantId, devError
-} from "./common.js?v=s2p-1408d25ce7a1";
-import { propertyToday, normalizeHotelRole } from "./hotel-core.js?v=s2p-1408d25ce7a1";
-import { createHotelStore } from "./hotel-store.js?v=s2p-1408d25ce7a1";
+} from "./common.js?v=s2p-30c2bbfa808e";
+import { propertyToday, normalizeHotelRole } from "./hotel-core.js?v=s2p-30c2bbfa808e";
+import { createHotelStore } from "./hotel-store.js?v=s2p-30c2bbfa808e";
 import {
   createHousekeepingService, HousekeepingError, canAdvanceTask, taskQueueFor,
   housekeepingSummary, normalizeTaskStatus, blockingTickets,
   MAINTENANCE_CATEGORIES, TASK_STATUS
-} from "./hotel-housekeeping.js?v=s2p-1408d25ce7a1";
+} from "./hotel-housekeeping.js?v=s2p-30c2bbfa808e";
 
 installAppSafety({ pageName: "Housekeeping", stuckTimeoutMs: 16000 });
 

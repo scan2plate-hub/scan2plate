@@ -15,9 +15,7 @@
 export const COMPANY = {
   name: "SCAN2PLATE PRIVATE LIMITED",
   gstin: "10ABVCS4198Q1ZC",
-  pan: "ABVCS4198Q",
   cin: "U62091BR2026PTC088933",
-  tan: "PTNS23233A",
   address: "C/o Narayan Sahani, Ward No. 6, Near Durga Mandir, Darbhanga, Bihar – 846004, India",
   email: "info@scan2plate.com",
   phone: "+91 9142579601"

@@ -49,7 +49,7 @@ export const header = here => `<header class="co co-head">
   </div>
 </header>`;
 
-const LEGAL = [["GSTIN", COMPANY.gstin], ["CIN", COMPANY.cin], ["PAN", COMPANY.pan], ["TAN", COMPANY.tan]];
+const LEGAL = [["GSTIN", COMPANY.gstin], ["CIN", COMPANY.cin]];
 export const footer = () => `<footer class="co co-foot">
   <div class="co-wrap">
     <div class="co-foot-grid">

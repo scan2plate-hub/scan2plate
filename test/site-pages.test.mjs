@@ -38,3 +38,7 @@ test("the enquiry form does not claim to have sent anything", () => {
   assert.match(js, /wa\.me\/919142579601/);
   assert.match(js, /Press send there/);
 });
+
+test("tax numbers customers do not need are not published", () => {
+  for (const file of ["index.html", "about.html", "contact.html", "products.html"]) assert.doesNotMatch(read(file), /<dt>(PAN|TAN)<\/dt>/, file);
+});
