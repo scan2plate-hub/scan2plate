@@ -58,7 +58,8 @@ function header() {
         <a href="/about">About</a>
         <a href="/contact">Support</a>
         <span class="h-nav-actions">
-          <a class="h-link" href="/my-businesses.html">Login</a>
+          <a class="h-link" href="/admin-login.html" title="Restaurant and hotel admin login">Login</a>
+          <a class="h-link" href="/my-businesses.html">My Businesses</a>
           <a class="btn btn-primary h-cta" href="/my-businesses.html">Get Started</a>
         </span>
       </nav>
@@ -301,7 +302,7 @@ function footer(companyBlock) {
           <div class="h-fbrand"><a class="h-brand" href="/"><img src="/assets/logo.PNG" alt="" width="40" height="40" loading="lazy" /><span><strong>SCAN2PLATE</strong><small>One Account. Multiple Businesses. Complete Control.</small></span></a><p>SCAN2PLATE PRIVATE LIMITED</p></div>
           ${col("Products", [...PRODUCTS.map(p => [SHORT[p.id], `/products/${p.id}`]), ["All products", "/products"]])}
           ${col("Solutions", [...GROUPS.map(g => [g.name, "/industries"]), ["Pricing", "#pricing"], ["Download app", "/download", " data-open-download-modal"], ["Order food: delivery and takeaway", "/customer-order.html"]])}
-          ${col("Support", [["Contact", "/contact"], ["Book a demo", "#demo"], ["About", "/about"], ["Help and FAQ", "#faq"]])}
+          ${col("Support", [["Restaurant &amp; Hotel login", "/admin-login.html"], ["My Businesses (owner portal)", "/my-businesses.html"], ["Contact", "/contact"], ["Book a demo", "#demo"], ["About", "/about"], ["Help and FAQ", "#faq"]])}
           ${col("Legal", [["Privacy Policy", "/privacy-policy"], ["Terms of Service", "/terms-of-service"], ["Refund Policy", "/refund-policy"]])}
         </div>
       </div>

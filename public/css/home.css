@@ -24,7 +24,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 .h-dd-group{display:grid;gap:2px;padding:6px 4px}.h-dd-group strong{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--h-muted);padding:0 8px 4px}
 .h-dd-group a,.h-dd-all{padding:8px;border-radius:10px;color:var(--h-ink);text-decoration:none;font-size:14px}
 .h-dd-all{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--h-orange-d);border-top:1px solid var(--h-line);border-radius:0 0 10px 10px;margin-top:4px}.h-dd-all .h-i{width:16px;height:16px}
-.h-nav-actions{display:flex;align-items:center;gap:10px;margin-left:10px}.h-link{font-weight:700;color:var(--h-ink);text-decoration:none;padding:9px 10px}
+.h-nav-actions{display:flex;align-items:center;gap:10px;margin-left:10px}.h-link{font-weight:700;color:var(--h-ink);text-decoration:none;padding:9px 10px;white-space:nowrap}
 .h-cta{white-space:nowrap}
 .h-menu-btn{display:none;margin-left:auto;align-items:center;gap:6px;background:#fff;border:1px solid var(--h-line);border-radius:10px;padding:9px 12px;font:600 14px/1 inherit;cursor:pointer}
 
