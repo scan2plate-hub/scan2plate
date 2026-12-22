@@ -1,11 +1,12 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
 // Boot the REAL backend routes with firebase-admin and razorpay stubbed.
-process.env.PORT = String(4600 + Math.floor(Math.random() * 300));
+process.env.PORT = testPort(4600, 300);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";

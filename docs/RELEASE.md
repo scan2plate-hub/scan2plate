@@ -1,0 +1,80 @@
+# Release runbook (Phases 1–6)
+
+Written for the person doing the deploy. Nothing in this repository deploys by
+itself: the CI workflow only tests. **None of the new applications has been run
+against real Firebase yet; this runbook is how to do that safely.**
+
+## 0. What is being released
+PRs #36 → #48, stacked: security hardening, order lookups, platform foundation
+(multi-business accounts, ₹499 per business), new website, the industry apps
+(pharmacy, retail, salon, gym, school, photography, hospital), the Super Admin
+console, and the Bridge. Every new industry app is **`launched: false`** in
+`public/js/products-catalog.js`: the public site shows them as "coming soon" and
+ordinary accounts cannot create them. Existing restaurant, hotel and lab
+behaviour is unchanged.
+
+## 1. Before you merge
+- [ ] CI is green on the top PR (it runs the backend tests, the rules tests on the emulator, the SEO gates, a "generated files are committed" check and the backend audit).
+- [ ] **Back up Firestore.** Nothing in this release deletes or rewrites existing documents, but take the export anyway:
+  ```bash
+  gcloud firestore export gs://<your-backup-bucket>/pre-release-$(date +%Y%m%d) --project scan2serve-23bf6
+  ```
+  (needs a Cloud Storage bucket and `gcloud` login; this environment has neither.)
+- [ ] Note the current Render deploy and the current Firebase Hosting release so you can return to them (see section 4).
+- [ ] Backend environment on Render: nothing new is required. Still open from the audit: set `CORS_STRICT=true` with `CORS_ORIGINS` (website origins plus the desktop/Android app origins) once those are confirmed; rotate the Twilio token if it was ever committed.
+
+## 2. Merge order
+Merge bottom-up so each PR retargets cleanly: #36, #37, … #48. After each merge GitHub retargets the next PR onto `main`. Do not squash a lower PR in a way that hides history the next one needs; use "Create a merge commit" for the stack.
+
+## 3. Deploy order (this order matters)
+1. **Backend (Render).** Deploy first. It adds routes only; old clients keep working. Run the smoke script (section 5) immediately.
+2. **Firestore rules** (Actions → *Deploy Firestore rules*, leave "also hosting" off). The new rules only add `match` blocks for new collections and close `platformSettings`, `bridgePairings`, `bridgeSecrets`, `bridgeDevicesIndex`. Existing paths are untouched. If you deploy rules before the backend, the apps would read collections the backend has not populated yet: harmless, but do it in this order anyway.
+3. **Indexes**: `firebase deploy --only firestore:indexes` if `firestore.indexes.json` changed in the stack. Queries added in Phases 4–6 are single-field or equality-only, but this has **not** been proven on real Firestore: if any screen shows a "needs an index" error, the error contains a link that creates it.
+4. **Website** (Actions → *Deploy Firestore rules* with "also hosting", or your normal hosting path). Run `npm run predeploy` locally first if you changed anything after CI.
+5. **Desktop / Android apps** are NOT updated by this release. They need the new offline-sync query before the next app build; keep the old backend routes until then (they are not removed).
+
+## 4. Rollback
+| Layer | How | Data impact |
+|---|---|---|
+| Backend | Render → service → *Deploys* → pick the previous deploy → *Rollback* | None. New routes disappear; new collections stay but are unused |
+| Rules | Firebase console → Firestore → Rules → *History* → publish the earlier version, or re-run the deploy workflow from the previous commit | None |
+| Website | Firebase console → Hosting → release history → *Rollback*, or redeploy the previous commit | None |
+| Data | Only if something wrote bad data: `gcloud firestore import gs://<bucket>/pre-release-…` (imports **overwrite** documents with the same path, so restore into a scratch project first and copy back what you need) | Destructive; last resort |
+New documents created by the new apps live in new collections (`pharmacy_*`, `retail_*`, `bridge_*`, `memberships`, `platformSettings`, …), so rolling code back never corrupts old restaurant data.
+
+## 5. After deploying: smoke test (read-only)
+```bash
+BACKEND_URL=https://scan2plate.onrender.com node scripts/staging-smoke.mjs
+```
+Expect everything PASS except **CORS**, which fails until `CORS_STRICT=true` is set (or run with `ALLOW_OPEN_CORS=1` to accept that knowingly). With a short-lived Firebase ID token of an owner, add the signed-in checks:
+```bash
+ID_TOKEN=<token> BUSINESS_ID=<id> BACKEND_URL=https://scan2plate.onrender.com node scripts/staging-smoke.mjs
+```
+Paste the token in your shell for one run; never save it in a file or commit it.
+
+## 6. Then run the per-product staging checklists, in this order
+1. `docs/SUPER_ADMIN.md` (sign in as the real super admin, suspend/reactivate a throwaway business, edit a company detail).
+2. `docs/PLATFORM.md` (create a second business, check each business has its own ₹499 subscription).
+3. Enable staging for one product at a time from the Super Admin console, create a staging business and run that product's checklist: `PHARMACY.md`, `RETAIL.md`, `SALON.md`, `GYM.md`, `SCHOOL.md`, `PHOTOGRAPHY.md`, `HOSPITAL.md`.
+4. `docs/BRIDGE.md` with a real printer (record model and result).
+Only when a checklist passes should anyone change that product to `launched: true` (a one-line catalogue edit plus `npm run predeploy`).
+
+## 7. Known risks and open items
+| Item | Status |
+|---|---|
+| Industry apps against real Firebase | **Untested.** In-memory tests cannot prove transaction concurrency (e.g. two cashiers selling the last strip of a medicine) |
+| Backend dependencies | High-severity advisories fixed in this PR. 8 moderate remain, all one `uuid` issue inside `firebase-admin`; fixing needs a major upgrade (14.x) that should be tried on staging, not blind. `npm audit` is in CI at `--audit-level=high` |
+| Open CORS | Still the default until `CORS_STRICT=true` |
+| Secrets | A scan of tracked files found no keys or tokens. The Twilio token rotation and a scan of **git history** (not just current files) are still your action |
+| Hospital | Front office only. No clinical data. Known privacy gaps in `docs/HOSPITAL.md` (all staff can read patient records; reads unaudited; no consent/retention workflow) must be closed before real patients |
+| Bridge | Software tested against a simulated printer only |
+| Laboratory (KhunTest), Hotel launch, pre-order removal, hosting consolidation, GST-inclusive ₹499, screenshots | **Waiting on your answers**; none is started |
+| Old Super Admin dashboard | Its "company settings" and plan prices are browser-local and out of date; use the new console |
+| Rate limits | In-memory per server process |
+| Test flake | Diagnosed and fixed (see below) |
+
+### The test flake
+Occasional instant `fetch failed` in one test file was caused by test servers
+randomly choosing a port that `fetch` refuses (6666, 6000, 5060, … the WHATWG
+"bad ports" list). Tests now use `test/stubs/test-port.mjs`, and a test fails if a
+file picks its own port again.

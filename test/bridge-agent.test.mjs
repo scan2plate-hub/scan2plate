@@ -1,4 +1,5 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import net from "node:net";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
@@ -11,7 +12,7 @@ import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
 process.env.RATE_LIMIT_SCALE = "50";
-process.env.PORT = String(8550 + Math.floor(Math.random() * 250));
+process.env.PORT = testPort(8550, 250);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";

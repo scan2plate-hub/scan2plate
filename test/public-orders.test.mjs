@@ -1,10 +1,11 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
 // Boot the REAL backend with firebase-admin stubbed, as backend-subscriptions does.
-process.env.PORT = String(5200 + Math.floor(Math.random() * 300));
+process.env.PORT = testPort(5200, 300);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";

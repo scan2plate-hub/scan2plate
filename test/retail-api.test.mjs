@@ -1,9 +1,10 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
-process.env.PORT = String(6400 + Math.floor(Math.random() * 300));
+process.env.PORT = testPort(6400, 300);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";

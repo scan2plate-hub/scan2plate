@@ -1,11 +1,12 @@
 import test from "node:test";
+import { testPort } from "./stubs/test-port.mjs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 import { hashApiKey } from "../backend/offline-pos-core.js";
 
 // Boot the REAL backend with firebase-admin and razorpay stubbed.
-process.env.PORT = String(4900 + Math.floor(Math.random() * 300));
+process.env.PORT = testPort(4900, 300);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";
 process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_stub";
