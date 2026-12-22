@@ -85,7 +85,8 @@ test("FAQ has the ten questions and the page keeps the customer ordering screen 
 test("header has Products and Solutions menus, Login and Get Started, and a skip link", () => {
   const head = part("<!-- home:header:start", "<!-- home:header:end -->");
   assert.equal((head.match(/class="h-dd-item"/g) || []).length, PRODUCTS.length);
-  assert.match(head, /href="\/my-businesses.html">Login/);
+  assert.match(head, /href="\/admin-login.html"[^>]*>Login/, "the original login must stay one click away");
+  assert.match(head, /href="\/my-businesses.html">My Businesses/);
   assert.match(head, /Get Started/);
   assert.match(head, /h-skip/);
 });
