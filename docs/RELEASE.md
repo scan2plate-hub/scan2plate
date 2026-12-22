@@ -85,3 +85,9 @@ file picks its own port again.
 ## Existing data: hospital and laboratory patients (privacy change)
 Hospital patients, visits, receipts and tokens now live under `hospitalData/{businessId}/` instead of `restaurants/{id}/hospital_*`. Hospital is not launched, so there should be none, but if a staging hospital already holds data it will not appear on the new screens. Nothing is deleted. Copy it with a one-off Admin script if you need it (the document ids are unchanged), then delete the old collections yourself. **Deploy the backend before the rules**, and the rules before the pages.
 The laboratory moved the same way: patients, orders and bills now live under `labData/{businessId}/` instead of `restaurants/{id}/lab_*`. Same deploy order (backend, rules, pages); same one-off copy if a staging lab already holds data.
+
+## Website publishing (GitHub Pages)
+The pages live in `public/`, and the site's links are absolute (`/products`, `/pricing`, `/js/...`). `scripts/assemble-site.mjs` builds the folder that is published: `public/` at the root, the same files again under `/public/` (old links and QR codes keep working), `app/` and `CNAME`. The *Deploy Jekyll with GitHub Pages* workflow runs it on every push to `main`.
+
+**One setting only you can change:** GitHub, Settings, Pages, **Source: GitHub Actions**. If it still says "Deploy from a branch", GitHub's own build also publishes the repository root after the workflow and overwrites it (that is the `pages build and deployment` run), and `/products` and `/pricing` keep returning 404.
+
