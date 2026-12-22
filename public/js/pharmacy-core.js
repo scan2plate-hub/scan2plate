@@ -9,7 +9,7 @@
    invoice. Prices are GST-inclusive MRPs, as medicines are sold in India.
 ========================================================= */
 
-import { toPaise, toRupees, todayIST, financialYear, invoiceNumber, gstSplit, computeBill, PAYMENT_MODES, GST_RATES, CASHIER_MAX_DISCOUNT_PERCENT } from "./billing-core.js?v=s2p-4b9a1e3b31c8";
+import { toPaise, toRupees, todayIST, financialYear, invoiceNumber, gstSplit, computeBill, PAYMENT_MODES, GST_RATES, CASHIER_MAX_DISCOUNT_PERCENT } from "./billing-core.js?v=s2p-cd85f9b19a5b";
 export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, gstSplit, computeBill, PAYMENT_MODES, GST_RATES, CASHIER_MAX_DISCOUNT_PERCENT };
 
 export const EXPIRY_WARNING_DAYS = 60;

@@ -14,9 +14,9 @@
    The tax rate and the SAC code are SETTINGS that the owner must confirm; this
    module does not decide them.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-4b9a1e3b31c8";
-export { financialYear, invoiceNumber, todayIST } from "./billing-core.js?v=s2p-4b9a1e3b31c8";
-import { isGstin } from "./company-core.js?v=s2p-4b9a1e3b31c8";
+import { GST_RATES } from "./billing-core.js?v=s2p-cd85f9b19a5b";
+export { financialYear, invoiceNumber, todayIST } from "./billing-core.js?v=s2p-cd85f9b19a5b";
+import { isGstin } from "./company-core.js?v=s2p-cd85f9b19a5b";
 export { isGstin };
 
 export const STATE_CODES = {

@@ -85,33 +85,33 @@ export const COPY = {
     features: ["Patient registration with a unique lab number", "Test catalogue with prices, sample type and turnaround time", "Orders with a daily running sample number", "Status tracking from sample collected to report delivered", "Billing with part payments, dues and GST where applicable", "Home-collection address and referring doctor on the order", "Patient details visible only through role-limited, logged access", "Front office only: no result entry, reports or analyzer integration"]
   },
   pharmacy: {
-    short: "Medicine catalogue, batches and expiry, purchases, barcode billing and stock alerts for pharmacies.",
+    short: "Medicine catalogue, batch and expiry tracking, barcode billing with GST invoices, and stock alerts for pharmacies.",
     audience: "Medical stores and pharmacy chains",
-    features: ["Medicine catalogue with generic and brand names", "Batch and expiry tracking with alerts", "Purchases and supplier management", "Barcode-scanning POS billing and GST invoices", "Low-stock notifications", "Customer records and prescription uploads", "Online medicine orders and order tracking", "Sales and profit reports"]
+    features: ["Medicine catalogue with generic name, schedule, HSN, GST and barcode", "Stock received in batches with expiry dates; expired stock is never sold", "Earliest-expiry-first billing with barcode or name search", "Sequential GST invoices showing batch and expiry on each line", "Voids by managers only, with a reason, restoring the same batches", "Alerts for expired, soon-to-expire and low stock", "Daily sales, GST, credit due and estimated profit", "Not included yet: sales returns, supplier payments, label printing, multi-branch stock, offline billing"]
   },
   school: {
-    short: "Admissions, attendance, timetables, exams, fees and parent communication for schools and colleges.",
+    short: "Student admissions, daily attendance, fee items and collection with receipts for schools and coaching institutes.",
     audience: "Schools, colleges and coaching institutes",
-    features: ["Student registration and admissions", "Class and section management", "Attendance, including biometric devices where supported", "Timetables, exams, marksheets and report cards", "Fee collection with receipts and online payment", "Parent and student portals", "Homework and notices", "Transport and staff payroll"]
+    features: ["Classes and sections", "Student registration with a unique admission number and guardian contact", "Daily attendance per class (present, absent, late)", "Fee items raised per class, with per-student concessions", "Fee collection with gap-free receipts and part payments", "Waivers and receipt voids by managers only, with a reason", "Fees-due list with overdue filter", "Not included yet: exams and report cards, timetables, parent logins, reminders, transport, payroll"]
   },
   retail: {
-    short: "Catalogue with size and colour variants, barcode POS, stock, purchases and returns for shops.",
-    audience: "Clothing stores, general retail and multi-branch shops",
-    features: ["Product catalogue with images, SKUs and variants", "Barcode generation and scanning", "Inventory, purchases and suppliers", "POS billing and GST invoices", "Discounts, offers, returns and exchanges", "Stock transfer between branches", "Daily sales and profit reports"]
+    short: "Product catalogue with size and colour variants, barcode billing with GST invoices, stock, returns and low-stock alerts for shops.",
+    audience: "Clothing stores and general retail shops",
+    features: ["Products with size and colour variants, each with its own SKU and barcode", "Stock received from suppliers, with audited corrections", "Billing by name, SKU or barcode with GST invoices", "Partial returns within 30 days with credit notes, and optional restock", "Voids by managers only, with a reason", "Low-stock list", "Daily sales, refunds, GST, credit due and estimated profit", "Not included yet: exchanges, loyalty, purchase returns, label printing, multi-branch stock, offline billing"]
   },
   photography: {
-    short: "Bookings, packages, quotations, payments, team assignment and client galleries for studios.",
+    short: "Bookings, packages, photographer scheduling without double booking, payments and GST invoices for studios.",
     audience: "Photography and wedding studios",
-    features: ["Customer, booking and event management", "Wedding packages and quotations", "Advance and balance payment tracking", "Photographer and editor assignment", "Project progress and delivery tracking", "Secure online galleries for clients", "Album and print orders", "Invoices, expenses and business reports"]
+    features: ["Wedding and event packages with GST", "Bookings from enquiry to confirmed, shot and delivered", "Photographers reserved per date, so no double booking", "Advance and balance payments with receipts", "Reschedule and cancel, with the refund due recorded", "GST invoice issued once per booking", "Upcoming shoots and payment totals", "Not included yet: online galleries, client portal, contracts, album orders, expenses, reminders"]
   },
   salon: {
-    short: "Appointments, services, staff schedules, memberships, billing and commissions for salons.",
+    short: "Appointments without double booking, services, stylists, billing with GST invoices and stylist commission for salons.",
     audience: "Salons and beauty parlours",
-    features: ["Customer records and visit history", "Appointment booking and staff scheduling", "Service catalogue and pricing", "Membership packages, offers and discounts", "Billing, product sales and inventory", "Employee commission management", "Daily revenue reports"]
+    features: ["Service catalogue with duration and GST-inclusive price", "Stylists with a commission percentage", "Appointment booking that never double-books a stylist", "Move, cancel and no-show handling", "Checkout from an appointment or a walk-in, with GST invoices", "Commission recorded per bill line", "Voids by managers only, with a reason", "Not included yet: membership packages, customer rewards, reminders, online booking, multi-branch"]
   },
   gym: {
-    short: "Memberships, renewals, attendance, trainers and payments for gyms and fitness centres.",
+    short: "Membership plans, sales and renewals with GST invoices, a check-in desk with expiry checks, and freezes for gyms.",
     audience: "Gyms and fitness centres",
-    features: ["Member registration and membership plans", "Expiry tracking and renewal reminders", "Attendance, with QR, RFID or fingerprint access where supported", "Trainer management, workout and diet plans", "Payment tracking and revenue reports", "Access control for expired memberships"]
+    features: ["Member registration with a unique member code", "Membership plans; renewals never lose days", "Check-in by member code or phone, refused with the reason when expired or frozen", "One check-in per member per day", "Freeze memberships for 1 to 90 days, by managers only", "Sequential GST invoices and voids with a reason", "Members expiring or expired at a glance", "Not included yet: card, QR or biometric entry hardware, trainers, workout plans, reminders, part payments"]
   }
 };
