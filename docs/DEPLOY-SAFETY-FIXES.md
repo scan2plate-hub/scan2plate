@@ -1,4 +1,4 @@
-# Deploying the safety fixes
+# Deploying the safety fixes and the new website
 
 The order matters. The website and backend must be live **before** the
 database rules, because the old website cannot work with the new rules.
@@ -20,7 +20,9 @@ database rules, because the old website cannot work with the new rules.
 3. Test on a phone with a real printed table QR code:
    - the menu opens, and an order reaches the kitchen
    - "Add More Items" with the same phone number adds to the same bill
-   - `scan2plate.com/pricing` opens, and the homepage payment button opens a form
+   - `scan2plate.com/products` and `/pricing` open, and "Get started" on the
+     homepage opens the payment form
+   - the enquiry form on `/contact` opens WhatsApp with the message filled in
 4. Run the read-only check. It lists logins the new rules would lock out:
 
    ```bash

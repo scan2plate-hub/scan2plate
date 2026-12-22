@@ -300,7 +300,7 @@ if (process.argv[1]?.endsWith("build-site.mjs")) {
   mkdirSync("public/products", { recursive: true });
   const token = (readFileSync("public/index.html", "utf8").match(/js\/firebase\.js(\?v=[\w-]+)/) || ["", ""])[1];
   // build-schema.mjs owns the search data on the pages directly inside public/.
-  const keepSchema = file => { const old = existsSync(file) ? readFileSync(file, "utf8") : ""; const blocks = old.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g); return html => (blocks ? html.replace(/(?:<script type="application\/ld\+json">[\s\S]*?<\/script>\s*)+/, () => `${blocks.join("\n")}\n`) : html); };
+  const keepSchema = file => { const old = existsSync(file) ? readFileSync(file, "utf8") : ""; const blocks = old.match(/ *<script type="application\/ld\+json">[\s\S]*?<\/script>/g); return html => (blocks ? html.replace(/(?:<script type="application\/ld\+json">[\s\S]*?<\/script>\s*)+/, () => `${blocks.join("\n")}\n`) : html); };
   const save = (file, html) => { html = html.replace(/(\/js\/landing-pricing\.js|\/admin-login\.html|\/track\.html)(?=")/g, `$1${token}`); if (!existsSync(file) || readFileSync(file, "utf8") !== html) writeFileSync(file, html); };
   for (const p of PRODUCTS) save(`public/products/${p.slug}.html`, productPage(p));
   for (const f of ["public/products.html", "public/products/index.html"]) save(f, keepSchema("public/products.html")(productsPage()));
