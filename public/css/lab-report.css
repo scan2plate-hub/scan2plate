@@ -1,0 +1,33 @@
+/* Printed laboratory report (A4) and the public check page. Brand: orange #f39a2b, dark orange #d87f12, black #111, green #37b24d. */
+:root{--o:#f39a2b;--od:#d87f12;--k:#111;--g:#37b24d}
+*{box-sizing:border-box}
+.rp-body,.vf-body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--k);background:#f3f0ea}
+.rp-bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0}
+.rp-bar a{color:var(--od);font-weight:700;text-decoration:none}.rp-bar button{margin-left:auto;background:var(--o);border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}.rp-bar button:hover,.rp-bar button:focus-visible{background:var(--od);color:#fff}
+.rp-msg{margin:16px;color:#555}
+.rp-page{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:14mm 14mm 12mm;box-shadow:0 2px 14px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.rp-top{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--o);padding-bottom:8px}.rp-logo{max-height:22mm;max-width:40mm;object-fit:contain}
+.rp-lab h1{margin:0;font-size:22px;letter-spacing:.2px}.rp-lab p{margin:2px 0 0;color:#444;font-size:12px}.rp-acc{font-weight:600}
+.rp-superseded{margin:8px 0 0;padding:6px 10px;background:#fff3e0;border:1px solid #f3c27a;border-radius:6px;font-weight:700;color:#8a4b00}
+.rp-patient{margin:10px 0;border:1px solid #d9d9d9;border-radius:6px}.rp-patient dl{display:grid;grid-template-columns:repeat(2,1fr);margin:0}
+.rp-patient dl div{display:flex;gap:8px;padding:4px 10px;border-bottom:1px solid #eee}.rp-patient dt{min-width:30mm;color:#555}.rp-patient dd{margin:0;font-weight:600}
+.rp-test{margin-top:12px;break-inside:avoid}.rp-test h3{margin:0 0 4px;font-size:15px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #999;padding-bottom:2px}
+.rp-test table{width:100%;border-collapse:collapse;font-size:13px}.rp-test th{text-align:left;color:#555;font-weight:600;padding:3px 6px;border-bottom:1px solid #bbb}.rp-test td{padding:3px 6px;border-bottom:1px solid #eee;vertical-align:top}
+.rp-val{font-weight:700}.rp-f{font-weight:800;width:8mm}.rp-flag .rp-val,.rp-flag .rp-f{color:#b45f06}.rp-crit .rp-val,.rp-crit .rp-f{color:#b42318}.rp-crit td{background:#fdf2f2}
+.rp-head td{font-weight:700;padding-top:8px;color:#333}.rp-remarks{margin:6px 0 0;font-size:12.5px}
+.rp-pending{margin:10px 0 0;padding:6px 10px;border:1px dashed #999;border-radius:6px;color:#444;font-size:12.5px}
+.rp-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:18px}
+.rp-sign{min-width:60mm;font-size:12.5px}.rp-line{border-top:1px solid #111;width:55mm;margin-bottom:4px;height:14mm}
+.rp-qr{text-align:center}.rp-qr svg{width:28mm;height:28mm}.rp-qr small{display:block;font-size:9px;color:#555;max-width:34mm}
+.rp-end{text-align:center;color:#555;font-size:11px;margin:10px 0 0}
+.vf-body{display:grid;place-items:center;min-height:100vh;padding:16px}.vf-card{background:#fff;max-width:460px;width:100%;border-radius:16px;padding:24px;box-shadow:0 2px 14px rgba(0,0,0,.12);border-top:6px solid var(--o)}
+.vf-brand{margin:0 0 12px;color:var(--od);font-weight:800;font-size:13px}.vf-card h1{margin:0 0 10px;font-size:22px}.vf-card dl{margin:0 0 10px}.vf-card dl div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #eee}.vf-card dt{min-width:90px;color:#555}.vf-card dd{margin:0;font-weight:700}
+.vf-ok h1{color:#1f7a33}.vf-warn h1{color:#b45f06}.vf-bad h1{color:#b42318}.vf-note{margin:14px 0 0;font-size:12px;color:#666}
+@media(max-width:820px){.rp-page{width:100%;min-height:0;margin:8px 0;padding:14px}.rp-patient dl{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4;margin:10mm}
+  .no-print{display:none!important}
+  .rp-body{background:#fff}.rp-page{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}
+  .rp-test{break-inside:avoid}.rp-foot{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

@@ -315,6 +315,10 @@ service cloud.firestore {
       }
     }
 
+    /* ---------------- laboratory report check ---------------- */
+    // labVerify/{token}: written and read only by /api/lab-verify (Admin SDK); closed to every browser.
+    match /labVerify/{token} { allow read, write: if false; }
+
     /* ---------------- laboratory personal data ---------------- */
     // Patients, orders and bills (labData/{businessId}/lab_*). Closed to every browser, owners included: read and
     // written only by /api/lab, which limits each read to a role and logs it. Not under restaurants/{id}/ because

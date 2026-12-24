@@ -31,7 +31,7 @@ import { createGymRouter } from "./gym.js";
 import { createSchoolRouter } from "./school.js";
 import { createPhotographyRouter } from "./photography.js";
 import { createHospitalRouter } from "./hospital.js";
-import { createLabRouter } from "./lab.js";
+import { createLabRouter, createLabVerifyRouter } from "./lab.js";
 import { createLeadsRouter } from "./leads.js";
 import { createSuperAdminRouter, companyPublicHandler } from "./superadmin.js";
 import { createBridgeRouters } from "./bridge.js";
@@ -599,6 +599,7 @@ app.use("/api/hospital/:businessId", createHospitalRouter({
   verifyUser: verifyAdmin,
   limiter: rateLimit({ name: "hospital", max: 120 })
 }));
+app.use("/api/lab-verify", createLabVerifyRouter({ getFirestore, limiter: rateLimit({ name: "lab-verify", max: 30 }) }));
 app.use("/api/lab/:businessId", createLabRouter({
   getFirestore: () => getFirestore(),
   FieldValue,

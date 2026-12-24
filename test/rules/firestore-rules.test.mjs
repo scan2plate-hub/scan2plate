@@ -726,7 +726,7 @@ test("invoices: the queue, the issued invoices and the counters are closed to ev
 /* ================= phase 4: laboratory front office ================= */
 
 test("laboratory: staff can read the test catalogue only; patients, orders and bills (labData/) are closed to every browser, owner included", async () => {
-  const closed = ["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results"];
+  const closed = ["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings"];
   await env.withSecurityRulesDisabled(async ctx => {
     await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_tests", "x1"), { name: "seed" });
     await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_profiles", "x1"), { name: "seed" });

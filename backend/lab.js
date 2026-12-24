@@ -13,6 +13,15 @@
      POST /samples/:id/recollect      a new sample (new accession) after a rejection
      GET  /orders/:id/results/:testId the result sheet for one test of an order (results permission)
      POST /orders/:id/results/:testId save values; formulas and flags are computed here; a change to a saved value needs a reason
+
+   Review, report design and reports (Phase 3).
+     POST /orders/:id/results/:testId/verify   technologist verification (verify permission)
+     POST /orders/:id/results/:testId/approve  approver sign-off; approved results are locked (approve permission)
+     POST /orders/:id/results/:testId/amend    approver correction of a result, with a reason; the approved version is kept
+     GET|POST /settings/report                 the laboratory's own report design and signatories (read: lab staff, write: manager+)
+     POST /orders/:id/report                   issue a report (a new revision when approved content changed)
+     GET  /orders/:id/reports[/:n]             list revisions / read one (logged by id)
+   Public, no login (a separate router, /api/lab-verify/:token): says only whether a report number is genuine and current.
      POST /patients                   register; lab number issued here
      POST /orders                     register an order: tests, bill, sample number, first payment
      POST /orders/:id/status          sample collected -> processing -> report ready -> delivered
@@ -36,6 +45,7 @@
    flagged with the amount to hand back so a person settles it.
 ========================================================= */
 import express from "express";
+import { randomBytes, createHash } from "node:crypto";
 import { resolveAccess, clean } from "./access.js";
 import { can } from "../public/js/rbac.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
@@ -46,13 +56,14 @@ import {
   canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS
 } from "../public/js/lab-core.js";
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
+import { canVerify, canApprove, isLocked, validateReportSettings, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
 import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE_REASON_MIN, buildSheet, validateValue } from "../public/js/lab-results-core.js";
 
 // Patients, orders and bills hold personal data. They live OUTSIDE restaurants/{id}/ because the rules give a business's
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
 // lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results"]);
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -514,7 +525,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       success: true,
       order: { id: order.id, sampleNo: order.sampleNo, labNo: order.labNo, patientName: order.patientName, date: order.date, status: order.status, tests: (order.tests || []).map(t => ({ id: t.id, name: t.name, sampleType: t.sampleType })) },
       samples: samples.docs.map(publicSample).sort((a, b) => String(a.accession).localeCompare(String(b.accession))),
-      results: results.docs.map(d => ({ testId: d.data().testId, complete: d.data().complete === true, flagged: d.data().flagged || 0 }))
+      results: results.docs.map(d => ({ testId: d.data().testId, complete: d.data().complete === true, flagged: d.data().flagged || 0, status: d.data().status || "entered" }))
     });
   }));
 
@@ -604,18 +615,24 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     if (firstLookRecently(`${req.user.uid}|results|${c.order.id}|${c.line.id}`)) await audit(db, businessId, "results_viewed", req, role, { orderId: c.order.id, testId: c.line.id });
     res.json({
       success: true, test: { id: c.line.id, name: c.line.name }, version: c.version, parameters: c.parameters, entered, patient,
-      sample: c.sample ? { id: c.sample.id, accession: c.sample.accession, status: c.sample.status } : null, canEnter: !!c.sample && ENTRY_STATES.has(c.sample.status),
+      sample: c.sample ? { id: c.sample.id, accession: c.sample.accession, status: c.sample.status } : null, canEnter: !!c.sample && ENTRY_STATES.has(c.sample.status) && !isLocked(c.existing), status: c.existing?.status || "", remarks: c.existing?.remarks || "", revision: c.existing?.revision || 0, revisions: (c.existing?.revisions || []).length, verifiedAt: c.existing?.verifiedAt || "", approvedAt: c.existing?.approvedAt || "",
       rows: sheet.rows, complete: c.existing?.complete === true, history: (c.existing?.history || []).slice(-20).reverse()
     });
   }));
 
-  router.post("/orders/:id/results/:testId", limiter, verifyUser, guard("lab.results"), run(async (req, res) => {
+  const REMARKS_MAX = 500;
+  // One handler for a normal save (lab.results) and an approver's amendment (lab.approve). Both recompute everything here.
+  const saveResult = amend => run(async (req, res) => {
     const { db, businessId, role } = req.ctx;
     const orderId = clean(req.params.id, 60), testId = clean(req.params.testId, 60);
     const submitted = req.body?.values;
     if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) throw fail(400, "Send the values to save.");
     const c = await resultContext(db, businessId, orderId, testId);
-    if (!c.sample || !ENTRY_STATES.has(c.sample.status)) throw fail(409, "Receive the sample before entering results.");
+    if (amend) { if (!c.existing) throw fail(404, "There is no saved result to amend."); }
+    else {
+      if (isLocked(c.existing)) throw fail(409, "This result is approved and locked. An approver can amend it, with a reason.");
+      if (!c.sample || !ENTRY_STATES.has(c.sample.status)) throw fail(409, "Receive the sample before entering results.");
+    }
     if (!c.parameters.length) throw fail(400, "This test has no parameters. Add them in the test catalogue first.");
     const byCode = new Map(c.parameters.map(p => [p.code, p]));
     const previous = c.existing?.entered || {}, next = { ...previous }, changes = [];
@@ -630,10 +647,13 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       changes.push({ code, from: before, to: checked.value });
       if (checked.value === null) delete next[code]; else next[code] = checked.value;
     }
+    const oldRemarks = c.existing?.remarks || "";
+    const remarks = typeof req.body?.remarks === "string" ? clean(req.body.remarks, REMARKS_MAX) : oldRemarks;
+    if (remarks !== oldRemarks) changes.push({ code: "_remarks", from: oldRemarks || null, to: remarks || null });
     if (!changes.length) return res.json({ success: true, unchanged: true });
     const corrected = changes.some(x => x.from !== null);
     const reason = clean(req.body?.reason, 200);
-    if (corrected && reason.length < SAMPLE_REASON_MIN) throw fail(400, "Enter the reason for changing a saved result.");
+    if ((corrected || amend) && reason.length < SAMPLE_REASON_MIN) throw fail(400, amend ? "Enter the reason for amending this result." : "Enter the reason for changing a saved result.");
     const sheet = buildSheet(c.parameters, next, c.patient, c.onDate);
     if (sheet.problems.length) throw fail(400, sheet.problems[0]);
     const complete = c.parameters.filter(p => !p.formula).every(p => next[p.code] !== undefined && next[p.code] !== null);
@@ -642,16 +662,151 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     await db.runTransaction(async tx => {
       const snap = await tx.get(ref), live = snap.exists ? snap.data() : null;
       if (!!live !== !!c.existing || (live && (live.history || []).length !== (c.existing.history || []).length)) throw fail(409, "These results were just changed by someone else. Reload and try again.");
-      const history = [...(live?.history || []), { at: isoNow(), by: req.user.uid, changes, ...(corrected ? { reason } : {}) }].slice(-200);
-      const now = FieldValue.serverTimestamp();
+      const history = [...(live?.history || []), { at: isoNow(), by: req.user.uid, changes, ...(amend ? { amended: true } : {}), ...(corrected || amend ? { reason } : {}) }].slice(-200);
+      const now = FieldValue.serverTimestamp(), wasApproved = live?.status === "approved";
+      // Amending an approved result keeps the approved version, so what was once signed off can always be seen.
+      const revisions = wasApproved ? [...(live.revisions || []), { revision: live.revision || 0, entered: live.entered, remarks: live.remarks || "", approvedBy: live.approvedBy || "", approvedAt: live.approvedAt || "" }].slice(-20) : live?.revisions || [];
       tx.set(ref, {
-        orderId, testId, testName: c.line.name, testVersion: c.version, sampleId: c.sample.id, patientId: c.order.patientId, labNo: c.order.labNo, date: c.order.date,
-        parameters: c.parameters, entered: next, complete, flagged, status: "entered", history, updatedBy: req.user.uid, updatedAt: now, ...(live ? {} : { createdAt: now, createdBy: req.user.uid })
+        orderId, testId, testName: c.line.name, testVersion: c.version, sampleId: c.sample?.id || live?.sampleId || "", patientId: c.order.patientId, labNo: c.order.labNo, date: c.order.date,
+        parameters: c.parameters, entered: next, remarks, complete, flagged, history, revisions, revision: wasApproved ? (live.revision || 0) + 1 : live?.revision || 0,
+        status: "entered", verifiedBy: "", verifiedAt: "", approvedBy: "", approvedAt: "",           // any change withdraws verification and approval
+        updatedBy: req.user.uid, updatedAt: now, createdAt: live?.createdAt || now, createdBy: live?.createdBy || req.user.uid
       });
     });
-    await audit(db, businessId, corrected ? "result_corrected" : "result_saved", req, role, { orderId, testId, changed: changes.length, flagged });
+    await audit(db, businessId, amend ? "result_amended" : corrected ? "result_corrected" : "result_saved", req, role, { orderId, testId, changed: changes.length, flagged });
     res.json({ success: true, complete, flagged, rows: sheet.rows });
+  });
+  router.post("/orders/:id/results/:testId", limiter, verifyUser, guard("lab.results"), saveResult(false));
+  router.post("/orders/:id/results/:testId/amend", limiter, verifyUser, guard("lab.approve"), saveResult(true));
+
+  /* ---------- verification and approval ---------- */
+  const review = (to, check, message) => run(async (req, res) => {
+    const { db, businessId, role, business } = req.ctx;
+    const orderId = clean(req.params.id, 60), testId = clean(req.params.testId, 60);
+    const ref = db.doc(`${col(businessId, "lab_results")}/${resultId(orderId, testId)}`);
+    const settings = to === "approved" ? (await db.doc(`${col(businessId, "lab_settings")}/report`).get()) : null;
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "There is no saved result for this test.");
+      const r = snap.data();
+      if (!check(r)) throw fail(409, message(r));
+      if (to === "approved" && settings?.exists && settings.data().twoPersonApproval === true && r.verifiedBy === req.user.uid) throw fail(403, "Your laboratory requires a different person to approve a result than the one who verified it.");
+      const at = isoNow();
+      tx.update(ref, { status: to, [`${to === "verified" ? "verifiedBy" : "approvedBy"}`]: req.user.uid, [`${to === "verified" ? "verifiedAt" : "approvedAt"}`]: at, history: [...(r.history || []), { at, by: req.user.uid, action: to }].slice(-200), updatedAt: FieldValue.serverTimestamp() });
+    });
+    await audit(db, businessId, `result_${to}`, req, role, { orderId, testId });
+    res.json({ success: true, status: to });
+  });
+  router.post("/orders/:id/results/:testId/verify", limiter, verifyUser, guard("lab.verify"), review("verified", canVerify, r => r.status !== "entered" ? `This result is already ${r.status}.` : "Enter every value before verifying."));
+  router.post("/orders/:id/results/:testId/approve", limiter, verifyUser, guard("lab.approve"), review("approved", canApprove, r => r.status === "approved" ? "This result is already approved." : "A technologist must verify this result first."));
+
+  /* ---------- report design ---------- */
+  router.get("/settings/report", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, business } = req.ctx;
+    const snap = await db.doc(`${col(businessId, "lab_settings")}/report`).get();
+    const saved = snap.exists ? snap.data() : null;
+    res.json({ success: true, configured: !!saved, settings: { labName: business.restaurantName || business.name || "", address: "", phone: "", email: "", website: "", accreditation: "", footerNote: "", logo: "", signatories: [], twoPersonApproval: false, ...(saved || {}), updatedAt: undefined } });
+  }));
+  router.post("/settings/report", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const checked = validateReportSettings(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    await db.doc(`${col(businessId, "lab_settings")}/report`).set({ ...checked.value, twoPersonApproval: req.body?.twoPersonApproval === true, updatedBy: req.user.uid, updatedAt: FieldValue.serverTimestamp() });
+    await audit(db, businessId, "report_settings_updated", req, role, { signatories: checked.value.signatories.length, logo: !!checked.value.logo });
+    res.json({ success: true });
   }));
 
+  /* ---------- reports ---------- */
+  const reportsOf = async (db, businessId, orderId) => (await db.collection(col(businessId, "lab_reports")).where("orderId", "==", orderId).get()).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.revision - b.revision);
+
+  router.post("/orders/:id/report", limiter, verifyUser, guard("lab.approve"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const order = await loadOrder(db, businessId, clean(req.params.id, 60));
+    if (order.status === "cancelled") throw fail(409, "This order was cancelled.");
+    const settingsSnap = await db.doc(`${col(businessId, "lab_settings")}/report`).get();
+    if (!settingsSnap.exists) throw fail(409, "Set up the report design (laboratory name and signatory) before issuing a report.");
+    const settings = settingsSnap.data();
+    const signatory = (settings.signatories || []).find(s => s.id === clean(req.body?.signatoryId, 12)) || (settings.signatories || [])[0];
+    if (!signatory) throw fail(409, "Add at least one authorised signatory in the report design before issuing a report.");
+    const [resultDocs, sampleDocs, patientSnap, previous] = await Promise.all([
+      db.collection(col(businessId, "lab_results")).where("orderId", "==", order.id).get(),
+      db.collection(col(businessId, "lab_samples")).where("orderId", "==", order.id).get(),
+      db.doc(`${col(businessId, "lab_patients")}/${order.patientId}`).get(),
+      reportsOf(db, businessId, order.id)
+    ]);
+    const results = resultDocs.docs.map(d => d.data());
+    const approved = results.filter(r => r.status === "approved");
+    if (!approved.length) throw fail(409, "No result in this order has been approved yet.");
+    const patientDoc = patientSnap.exists ? patientSnap.data() : {}, onDate = new Date(`${order.date}T12:00:00Z`);
+    const tests = approved.sort((a, b) => String(a.testName).localeCompare(String(b.testName))).map(r => ({ name: r.testName, rows: buildSheet(r.parameters, r.entered, patientDoc, onDate).rows, remarks: r.remarks || "", approvedOn: String(r.approvedAt || "").slice(0, 10) }));
+    const approvedIds = new Set(approved.map(r => r.testId)), pending = [];
+    for (const line of order.tests || []) {
+      if (approvedIds.has(line.id)) continue;
+      const def = await db.doc(`${col(businessId, "lab_testdefs")}/${line.id}`).get();
+      if (def.exists && (def.data().parameters || []).length) pending.push(line.name);
+    }
+    const ctx = buildSheet([], {}, patientDoc, onDate).context;
+    const samples = sampleDocs.docs.map(d => d.data()).filter(x => x.status !== "rejected");
+    const content = buildReportContent({
+      settings, signatory, order, samples, tests, pending,
+      patient: { name: order.patientName, labNo: order.labNo, gender: patientDoc.gender || "", age: ageText(ctx.ageDays) }
+    });
+    const hash = createHash("sha256").update(stableStringify(content)).digest("hex");
+    const latest = previous[previous.length - 1] || null;
+    if (latest && latest.hash === hash) throw fail(409, `Nothing has changed since revision ${latest.revision}, so no new report was made.`);
+    const revision = latest ? latest.revision + 1 : 1, token = randomBytes(16).toString("hex"), now = FieldValue.serverTimestamp(), issuedOn = todayIST();
+    const fy = financialYear(issuedOn), counter = db.doc(`${col(businessId, "counters")}/lab-report-${fy}`);
+    const newRef = db.doc(`${col(businessId, "lab_reports")}/${order.id}_r${revision}`);
+    let number = latest?.reportNo || "";
+    await db.runTransaction(async tx => {
+      const [counterSnap, dupe] = [latest ? null : await tx.get(counter), await tx.get(newRef)];
+      if (dupe.exists) throw fail(409, "A report was just issued for this order. Reload and check it.");
+      if (!latest) { const seq = Number(counterSnap.exists ? counterSnap.data().next : 1) || 1; number = makeReportNo(fy, seq); tx.set(counter, { next: seq + 1, updatedAt: now }, { merge: true }); }
+      tx.set(newRef, { orderId: order.id, patientId: order.patientId, labNo: order.labNo, revision, reportNo: number, token, hash, content, issuedOn, issuedAt: isoNow(), issuedBy: req.user.uid, signatoryId: signatory.id, createdAt: now });
+      tx.set(db.doc(`labVerify/${token}`), { businessId, reportId: newRef.id, reportNo: number, revision, labName: settings.labName, issuedOn, supersededBy: 0, createdAt: now });
+      if (latest) { tx.update(db.doc(`${col(businessId, "lab_reports")}/${latest.id}`), { supersededBy: revision }); tx.update(db.doc(`labVerify/${latest.token}`), { supersededBy: revision }); }
+    });
+    await audit(db, businessId, "report_issued", req, role, { orderId: order.id, revision, reportNo: number, tests: tests.length });
+    res.status(201).json({ success: true, revision, reportNo: number, token });
+  }));
+
+  router.get("/orders/:id/reports", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId } = req.ctx;
+    const list = await reportsOf(db, businessId, clean(req.params.id, 60));
+    res.json({ success: true, reports: list.map(r => ({ revision: r.revision, reportNo: r.reportNo, issuedOn: r.issuedOn, issuedAt: r.issuedAt, current: !r.supersededBy })) });
+  }));
+  router.get("/orders/:id/reports/:n", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const orderId = clean(req.params.id, 60), n = Math.floor(Number(req.params.n));
+    if (!Number.isInteger(n) || n < 1) throw fail(400, "Choose a report revision.");
+    const snap = await db.doc(`${col(businessId, "lab_reports")}/${orderId}_r${n}`).get();
+    if (!snap.exists) throw fail(404, "Report not found.");
+    const r = snap.data();
+    if (firstLookRecently(`${req.user.uid}|report|${orderId}|${n}`)) await audit(db, businessId, "report_viewed", req, role, { orderId, revision: n });
+    res.json({ success: true, report: { revision: r.revision, reportNo: r.reportNo, issuedOn: r.issuedOn, token: r.token, current: !r.supersededBy, content: r.content } });
+  }));
+
+  return router;
+}
+
+/* ---------- public report check (no login) ----------
+   Anyone holding a report can scan its QR code. The answer says only whether the report number is genuine and whether it is
+   the current revision: never a patient's name, results or any other detail. Tokens are 128-bit random, so they cannot be guessed. */
+export function createLabVerifyRouter({ getFirestore, limiter }) {
+  const router = express.Router();
+  router.get("/:token", limiter, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const token = String(req.params.token || "");
+    if (!isToken(token)) return res.status(404).json({ valid: false });
+    try {
+      const snap = await getFirestore().doc(`labVerify/${token}`).get();
+      if (!snap.exists) return res.status(404).json({ valid: false });
+      const v = snap.data();
+      res.json({ valid: true, labName: v.labName, reportNo: v.reportNo, revision: v.revision, issuedOn: v.issuedOn, current: !v.supersededBy, supersededByRevision: v.supersededBy || null });
+    } catch (error) {
+      console.error("lab verify failed:", error.message);
+      res.status(500).json({ valid: false, error: "Could not check this report right now." });
+    }
+  });
   return router;
 }

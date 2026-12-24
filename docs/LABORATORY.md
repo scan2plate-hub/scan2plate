@@ -73,8 +73,21 @@ Needs the new backend deployed (not the case on the live Render service yet), an
 **Not built yet (Phase 3):** technologist verification, pathologist approval, report numbers, printable reports, PDF and QR.
 Tests: `test/lab-results-core.test.mjs` (12), `test/lab-results-api.test.mjs` (15).
 
+## Verification, approval and reports (Phase 3 of `docs/LAB_LIS_PLAN.md`)
+**Review states.** A saved result is `entered`, then `verified` (technologist, permission `lab.verify`), then `approved` (approver, `lab.approve`: owner, admin, manager). Verifying needs every value entered. Any change to a result withdraws verification. An approved result is locked: the normal save refuses it, and an approver can **amend** it with a reason; the signed-off version is kept in the result's revision list and the history records who did what. An optional lab setting requires a different person to approve than the one who verified.
+
+**Report design** (Report design tab, manager and above). The laboratory enters its own name, address, contact lines, registration/accreditation wording, footer, logo (embedded PNG/JPEG under about 100 KB; no external URLs) and up to five signatories. Nothing is pre-filled and a report cannot be issued without a name and a signatory.
+
+**Issuing.** An approver issues a report for an order. It includes the approved results, lists tests still pending, and is stored exactly as issued, so later catalogue or design changes never alter it. Report numbers are `RPT/<financial year>/<6 digits>`, gap-free per laboratory per year. If approved content changes, issuing again makes a new revision under the same number and marks the earlier one replaced; if nothing changed, no new report is made.
+
+**Printing.** `lab-report.html` renders a stored report as A4 with the browser's Print / Save as PDF; reprints are identical. Each report carries a QR code to `verify.html?t=<token>`. The public check (`GET /api/lab-verify/:token`, no login, rate-limited, never cached) says only whether the report is genuine and current: laboratory name, report number, revision and date, never patient details or results. Tokens are 128-bit random. The QR encoder (`public/js/lab-qr.js`, versions 1-6) was cross-checked against an independent decoder.
+
+**Access.** Report content lives under `labData/` (closed to browsers); `labVerify/` is closed to browsers too. Reads and issues are logged by id only.
+
+Tests: `test/lab-report-core.test.mjs` (8), `test/lab-reports-api.test.mjs` (12).
+
 ## Not built
-Verification, approval and printed reports; analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
+Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 
 ## Tests
 `test/lab-core.test.mjs` (8), `test/lab-api.test.mjs` (23, real backend, including consent, search, role limits, audit by id, export and erase), one rules test (patient data closed to every browser, owner included), browser smoke run for owner and technician (page reads only the test catalogue from Firestore).
