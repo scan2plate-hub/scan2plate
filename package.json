@@ -17,6 +17,7 @@
     "build:products": "node scripts/build-products.mjs",
     "build:chrome": "node scripts/apply-site-chrome.mjs",
     "sync:company": "node scripts/sync-company.mjs",
+    "test:e2e:lab": "node test/e2e/lab-states.e2e.mjs",
     "bridge": "node bridge/agent.mjs"
   },
   "devDependencies": {

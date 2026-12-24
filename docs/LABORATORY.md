@@ -5,7 +5,7 @@ Page: `/lab.html`. API: `/api/lab/:businessId/*`. Business type `laboratory`. St
 ## What it is, and what it is not
 A **front office** for a diagnostic lab: patient registration, a test catalogue with prices, orders with bills and part-payments, a sample number per order, and the *status* of each order (registered → sample collected → processing → report ready → delivered).
 
-**Order, bill and patient records never carry test results or clinical notes** (tested). Results are entered and stored separately (see "Samples and results" below) once the new backend is deployed. There is **no analyzer (machine) import, no report generation or sharing and no patient portal.** A lab that needs those should keep using its own lab system alongside this. KhunTest Labs, for example, is a separate, full system on its own Firebase project; nothing here reads or changes it.
+**Order, bill and patient records never carry test results or clinical notes** (tested). Results are entered and stored separately (see "Samples and results" below), and reports are issued with a QR check (see Phase 3). There is **no analyzer (machine) import and no patient portal.** The laboratory is independently implemented inside SCAN2PLATE: it uses no code, data, rates, endpoints, database or branding from any other product.
 
 ## How it works
 | Step | Rule |

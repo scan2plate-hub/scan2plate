@@ -40,6 +40,9 @@ This module is implemented independently inside SCAN2PLATE: its own data, authen
 | **6. Super Admin and subscription** | Lab list, usage, suspension (no patient access), annual plan, trial, grace, renewal notice | Extend the existing subscription rules, do not fork |
 | **7. Staging and audits** | Fictional labs and users (seed script run by the owner), Playwright flows, security and performance audits, deployment and rollback notes | Needs a Firebase staging project |
 
+## 4a. Status
+Phases 1 to 6 are merged. Phase 7 added the staging seed script (`scripts/lab-staging-seed.mjs`), a browser smoke test (`npm run test:e2e:lab`), a static security and performance audit in CI, `docs/LAB_DEPLOYMENT.md` (staging, deploy, rollback, launch checklist) and `docs/LAB_SECURITY_AUDIT.md`. The product remains **not launched** until the staging checklist in `docs/LAB_DEPLOYMENT.md` has been run by the owner.
+
 ## 5. Limits of the build environment
 * No access to Firebase, Render or a staging project, so demo logins cannot be created from here. A seed script is provided for the owner to run against their own staging project; it generates passwords at run time and prints them once. Nothing is committed.
 * Playwright and API tests run against the real backend with the in-memory Firebase stub (as today), not live Firebase.

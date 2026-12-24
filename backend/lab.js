@@ -521,7 +521,8 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
   /* ---------- dashboard ---------- */
   // Counts of work waiting, for whoever may see the work list. Money figures only for those who may bill; patient names only for
   // those who may register patients. Every figure is read from the same records the other screens use; nothing is estimated.
-  const DASH_LIMIT = 300;
+  const SAMPLE_DAY_LIMIT = 2000;                 // one day's work list; a laboratory beyond this narrows by status
+const DASH_LIMIT = 300;
   router.get("/dashboard", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
     const { db, businessId, role, labRole } = req.ctx, today = todayIST();
     const seeMoney = labCan(role, labRole, "lab.bill"), seeNames = labCan(role, labRole, "lab.register");
@@ -640,11 +641,11 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || "")) ? String(req.query.date) : todayIST();
     const status = String(req.query.status || "open");
     if (status !== "open" && status !== "all" && !SAMPLE_STATUSES.includes(status)) throw fail(400, "Choose a valid status.");
-    const snap = await db.collection(col(businessId, "lab_samples")).where("date", "==", date).get();
+    const snap = await db.collection(col(businessId, "lab_samples")).where("date", "==", date).limit(SAMPLE_DAY_LIMIT + 1).get();
     const open = new Set(["pending", "collected", "received", "processing"]);
     const samples = snap.docs.map(publicSample).filter(x => status === "all" || (status === "open" ? open.has(x.status) : x.status === status)).sort((a, b) => String(a.accession).localeCompare(String(b.accession))).slice(0, 300);
     if (firstLookRecently(`${req.user.uid}|samples|${date}`)) await audit(db, businessId, "samples_viewed", req, role, { date, count: samples.length });
-    res.json({ success: true, date, samples });
+    res.json({ success: true, date, samples: samples.slice(0, SAMPLE_DAY_LIMIT), truncated: snap.size > SAMPLE_DAY_LIMIT });
   }));
 
   router.get("/orders/:id/bench", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
