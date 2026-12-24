@@ -7,6 +7,52 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const inr = n => `\u20B9${n.toLocaleString("en-IN")}`;
 
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---- header: clear over the hero, solid after scrolling ---- */
+const header = $(".h-header");
+if (header) {
+  const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
+  onScroll(); window.addEventListener("scroll", onScroll, { passive: true });
+}
+
+/* ---- reveal on scroll (no-JS visitors see everything: .rv is only hidden when <html class="js">) ---- */
+const reveals = $$(".rv");
+if (calm || !("IntersectionObserver" in window)) reveals.forEach(el => el.classList.add("in"));
+else {
+  const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12, rootMargin: "0px 0px -6% 0px" });
+  reveals.forEach(el => io.observe(el));
+}
+
+/* ---- rotating hero phrase (the box keeps its height, so nothing shifts) ---- */
+const rotor = $("[data-rotor]");
+if (rotor && !calm) {
+  const phrases = rotor.dataset.rotor.split("|"); let n = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    rotor.classList.add("out");
+    setTimeout(() => {
+      n = (n + 1) % phrases.length; rotor.textContent = phrases[n];
+      rotor.classList.remove("out"); rotor.classList.add("pre");
+      requestAnimationFrame(() => requestAnimationFrame(() => rotor.classList.remove("pre")));
+    }, 360);
+  }, 2600);
+}
+
+/* ---- gentle parallax on the hero stage (pointer on desktop only) ---- */
+const stage = $("[data-parallax]");
+if (stage && !calm && window.matchMedia("(min-width: 1021px) and (pointer: fine)").matches) {
+  let raf = 0;
+  stage.parentElement.addEventListener("pointermove", e => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0; const r = stage.getBoundingClientRect();
+      const x = (e.clientX - (r.left + r.width / 2)) / r.width, y = (e.clientY - (r.top + r.height / 2)) / r.height;
+      stage.style.setProperty("--px", `${(x * 14).toFixed(1)}px`); stage.style.setProperty("--py", `${(y * 10).toFixed(1)}px`);
+    });
+  });
+}
+
 /* ---- navigation: dropdowns and the mobile menu ---- */
 const nav = $("#hNav"), menuBtn = $(".h-menu-btn");
 function closeMenus(except) {
