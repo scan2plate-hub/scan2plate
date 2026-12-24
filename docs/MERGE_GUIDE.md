@@ -127,7 +127,6 @@ A product is switched to `launched: true` (in `public/js/products-catalog.js`, t
 
 - [ ] Set `CORS_STRICT=true` and `CORS_ORIGINS` on Render, once the website and app origins are confirmed.
 - [ ] Rotate the Twilio token and scan git **history** for secrets.
-- [ ] Send the KhunTest rules fix **privately** to whoever administers that Firebase project. It describes a live vulnerability and must not go in a public PR.
 - [ ] Confirm GST treatment, 18% and invoice requirements with your accountant. Credit notes (refunds), e-invoicing and GSTR-1 export are not built.
 - [ ] Hospital and laboratory: legal advice on the DPDP Act, retention periods, data region and processor terms before real patient data. Review the consent wording with a lawyer.
 - [ ] Decide on hosting: GitHub Pages is what serves the site now; `firebase.json` also describes Firebase Hosting. Pick one.
