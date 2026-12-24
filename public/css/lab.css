@@ -36,3 +36,6 @@ button.ph-kpi{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer
 button.ph-kpi:hover,button.ph-kpi:focus-visible{outline:2px solid #f39a2b}
 .ph-kpi.warn{background:#ffe9cc}
 #dbToday,#dbAttention,#dbMoney{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+
+.ph-notice.warn{background:#fff3e0;color:#8a4b00}
+#subBanner:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap}

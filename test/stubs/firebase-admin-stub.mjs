@@ -84,7 +84,9 @@ function collectionRef(prefix, filters = [], max = Infinity, group = false) {
     get: async () => {
       const rows = runQuery();
       return { empty: rows.length === 0, size: rows.length, docs: rows.map(row => snapshotFor(row.path)) };
-    }
+    },
+    // Aggregate count, like the real SDK: the caller gets a number and never the documents.
+    count: () => ({ get: async () => ({ data: () => ({ count: runQuery().length }) }) })
   };
 }
 

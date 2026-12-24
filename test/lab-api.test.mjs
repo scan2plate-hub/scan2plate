@@ -302,7 +302,11 @@ test("who may read: lab staff and up for patients and orders; bills and dues nee
   assert.equal((await read("/patients/nope", TECH)).status, 404);
   assert.equal((await read("/orders?date=2026-13-45", TECH)).status, 400);
   reset({ subscriptionStatus: "expired" });
-  assert.equal((await read("/patients?q=sit", TECH)).status, 402);
+  assert.equal((await read("/patients?q=sit", TECH)).status, 200, "an ended plan leaves the laboratory's own records readable");
+  assert.equal((await post("/patients", PAT)).status, 402, "but nothing can be written");
+  assert.equal((await read("/bills", OWNER)).status, 402, "and money screens stay closed");
+  reset({ status: "suspended" });
+  assert.equal((await read("/patients?q=sit", TECH)).status, 402, "a suspended laboratory is closed completely");
 });
 
 test("orders are returned for the chosen day only; dues list unpaid balances", async () => {

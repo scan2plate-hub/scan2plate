@@ -1,11 +1,12 @@
-import { auth } from "./firebase.js?v=s2p-22d929651b71";
+import { auth } from "./firebase.js?v=s2p-86bb2f25c4d4";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-22d929651b71";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-22d929651b71";
-import { getBackendBaseUrl } from "./common.js?v=s2p-22d929651b71";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-86bb2f25c4d4";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-86bb2f25c4d4";
+import { getBackendBaseUrl } from "./common.js?v=s2p-86bb2f25c4d4";
+import { labSubscription } from "./lab-subscription-core.js?v=s2p-86bb2f25c4d4";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -35,7 +36,16 @@ function friendlyAuthError(error) {
 }
 
 /* ---------- subscription wording ---------- */
+function labView(business) {
+  const sub = labSubscription({ status: business.status, subscriptionStatus: business.subscriptionStatus, billingState: business.billingState, planExpiryDate: business.planExpiryDate, trialEndsOn: business.trialEndsOn });
+  const labels = { suspended: ["Suspended", "bad"], awaiting_payment: ["Payment required", "warn"], lapsed: ["Ended (read-only)", "bad"], grace: ["Grace period", "warn"], renewal_due: ["Renew soon", "warn"], trial: ["Trial", "ok"], active: ["Active", "ok"] };
+  const [label, tone] = labels[sub.state] || ["Active", "ok"];
+  return { label, tone };
+}
 function subscriptionView(business) {
+  // A laboratory keeps working through its grace period and can still read and export its records after the plan ends,
+  // so it opens its own screen (which explains the state and offers renewal) instead of going straight to the renew page.
+  if (String(business.businessType).toLowerCase() === "laboratory") return labView(business);
   if (business.billingState === "awaiting_first_payment") return { label: "Payment required", tone: "warn" };
   const status = String(business.subscriptionStatus || "").toLowerCase();
   const expiry = business.planExpiryDate ? new Date(business.planExpiryDate) : null;

@@ -111,6 +111,7 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
           subscriptionStatus: b.subscriptionStatus || "",
           billingState: b.billingState || "",
           planExpiryDate: isoDate(b.planExpiryDate || b.expiryDate),
+          trialEndsOn: isoDate(b.trialEndsOn),
           branchCount: Math.max(1, branches.size ?? branches.docs.length),
           city: b.city || ""
         });

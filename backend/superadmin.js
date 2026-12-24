@@ -10,6 +10,8 @@
      POST /products/:id/staging             allow super admins to create businesses of an
                                             unlaunched product, to run its staging checks
      GET  /audit                            audit log for one business (or the platform)
+     GET  /labs   GET /labs/:id             laboratories with their subscription state; usage as COUNTS only
+     POST /labs/:id/trial                   give a laboratory a free trial (once)
 
    plus the PUBLIC  GET /api/platform/company  (see companyPublicHandler).
 
@@ -22,6 +24,8 @@ import { readFileSync } from "node:fs";
 import { clean, lower } from "./access.js";
 import { PRODUCTS } from "../public/js/products-catalog.js";
 import { validateCompany, companyChanges, COMPANY_FIELDS } from "../public/js/company-core.js";
+import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/js/lab-subscription-core.js";
+import { normalizeBusinessType } from "../public/js/business-types.js";
 
 const PLATFORM = "__platform__";
 const SCAN_LIMIT = 2000;
@@ -147,6 +151,64 @@ export function createSuperAdminRouter({ getFirestore, FieldValue }) {
     });
     await audit(db, "business_reactivated", req, {}, id);
     res.json({ success: true });
+  }));
+
+  /* ---------- laboratories ----------
+     Super Admin runs the laboratory product (who is subscribed, who is suspended) but never sees a laboratory's
+     patients, orders, results or reports. Patient records are under labData/, which no browser can read and which
+     no route here opens; usage is reported as aggregate counts and nothing else. */
+  const isLab = b => normalizeBusinessType(b.businessType) === "laboratory";
+  const labRow = (id, b) => {
+    const sub = labSubscription(b);
+    return { id, name: b.restaurantName || b.name || id, city: b.city || "", status: b.status || "active", suspendedReason: b.suspendedReason || "", staging: b.staging === true, createdAt: iso(b.createdAt),
+      subscription: { state: sub.state, locked: sub.locked, readOnly: sub.readOnly, expiresOn: sub.expiresOn, daysLeft: sub.daysLeft, graceEndsOn: sub.graceEndsOn, trialEndsOn: sub.trialEndsOn, billingState: b.billingState || "", planName: b.subscriptionPlanName || "" } };
+  };
+  const countOf = async query => (await query.count().get()).data().count;
+
+  router.get("/labs", run(async (req, res) => {
+    const db = getFirestore(), q = lower(req.query.q), state = lower(req.query.state);
+    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 100));
+    const docs = (await db.collection("restaurants").limit(SCAN_LIMIT).get()).docs.filter(d => isLab(d.data()));
+    let rows = docs.map(d => labRow(d.id, d.data()));
+    const summary = {};
+    for (const r of rows) summary[r.subscription.state] = (summary[r.subscription.state] || 0) + 1;
+    if (state) rows = rows.filter(r => r.subscription.state === state);
+    if (q) rows = rows.filter(r => `${r.name} ${r.id} ${r.city}`.toLowerCase().includes(q));
+    rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    res.json({ success: true, total: rows.length, summary, labs: rows.slice(0, limit) });
+  }));
+
+  router.get("/labs/:id", run(async (req, res) => {
+    const db = getFirestore(), id = clean(req.params.id, 100);
+    const snap = !id || id.includes("/") ? null : await db.doc(`restaurants/${id}`).get();
+    if (!snap || !snap.exists || !isLab(snap.data())) throw fail(404, "Laboratory not found.");
+    const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), base = `labData/${id}`;
+    const [patients, orders, recentOrders, reports, staff] = await Promise.all([
+      countOf(db.collection(`${base}/lab_patients`)), countOf(db.collection(`${base}/lab_orders`)),
+      countOf(db.collection(`${base}/lab_orders`).where("date", ">=", addDays(today, -30))),
+      countOf(db.collection(`${base}/lab_reports`)),
+      countOf(db.collection("memberships").where("businessId", "==", id).where("status", "==", "active"))
+    ]);
+    await audit(db, "lab_usage_viewed", req, {}, id);
+    // Counts only. Nothing in this response comes from a patient, order, result or report document.
+    res.json({ success: true, lab: labRow(id, snap.data()), usage: { patients, orders, ordersLast30Days: recentOrders, reportsIssued: reports, staff } });
+  }));
+
+  router.post("/labs/:id/trial", run(async (req, res) => {
+    const db = getFirestore(), id = clean(req.params.id, 100), ref = db.doc(`restaurants/${id}`);
+    const days = Number(req.body?.days);
+    if (!Number.isInteger(days) || days < 1 || days > TRIAL_MAX_DAYS) throw fail(400, `Choose a trial of 1 to ${TRIAL_MAX_DAYS} days.`);
+    let trialEndsOn = "";
+    await db.runTransaction(async tx => {
+      const snap = !id || id.includes("/") ? null : await tx.get(ref);
+      if (!snap || !snap.exists || !isLab(snap.data())) throw fail(404, "Laboratory not found.");
+      const plan = planTrial(snap.data(), days);
+      if (!plan.ok) throw fail(409, plan.error);
+      trialEndsOn = plan.trialEndsOn;
+      tx.update(ref, { trialEndsOn, trialGrantedAt: FieldValue.serverTimestamp(), trialGrantedBy: req.user.uid, planExpiryDate: trialEndsOn, expiryDate: trialEndsOn, subscriptionStatus: "active", billingState: "trial", status: "active", updatedAt: FieldValue.serverTimestamp() });
+    });
+    await audit(db, "lab_trial_granted", req, { days, trialEndsOn }, id);
+    res.json({ success: true, trialEndsOn });
   }));
 
   /* ---------- company details ---------- */
