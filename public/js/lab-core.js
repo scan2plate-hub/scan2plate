@@ -11,9 +11,9 @@
    sharing are NOT part of this module. Medical results need consent, retention
    and access-audit design this module does not claim to provide.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-93757c271fbd";
-import { validatePatient } from "./hospital-core.js?v=s2p-93757c271fbd";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-93757c271fbd";
+import { GST_RATES } from "./billing-core.js?v=s2p-4c08a71b43d1";
+import { validatePatient } from "./hospital-core.js?v=s2p-4c08a71b43d1";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-4c08a71b43d1";
 export { validatePatient };
 
 export const ORDER_STATUSES = ["registered", "collected", "processing", "ready", "delivered", "cancelled"];
@@ -50,12 +50,58 @@ export function validateTest(input = {}) {
 }
 
 /** Which tests are on an order: a non-empty, duplicate-free list of ids. */
-export function validateOrderTests(ids) {
-  if (!Array.isArray(ids) || !ids.length) return { ok: false, error: "Choose at least one test.", ids: [] };
-  const clean = [...new Set(ids.map(id => String(id || "").trim()).filter(Boolean))];
-  if (!clean.length) return { ok: false, error: "Choose at least one test.", ids: [] };
-  if (clean.length > MAX_TESTS_PER_ORDER) return { ok: false, error: `An order can have at most ${MAX_TESTS_PER_ORDER} tests.`, ids: [] };
-  return { ok: true, ids: clean };
+export const MAX_PACKAGES_PER_ORDER = 5;
+/** Tests and packages (profiles) chosen for one order. At least one of either; duplicates ignored. */
+export function validateOrderTests(ids, profileIds = []) {
+  const list = value => Array.isArray(value) ? [...new Set(value.map(id => String(id || "").trim()).filter(Boolean))] : [];
+  const tests = list(ids), packages = list(profileIds);
+  if (!tests.length && !packages.length) return { ok: false, error: "Choose at least one test or package.", ids: [], profileIds: [] };
+  if (tests.length > MAX_TESTS_PER_ORDER) return { ok: false, error: `An order can have at most ${MAX_TESTS_PER_ORDER} tests.`, ids: [], profileIds: [] };
+  if (packages.length > MAX_PACKAGES_PER_ORDER) return { ok: false, error: `An order can have at most ${MAX_PACKAGES_PER_ORDER} packages.`, ids: [], profileIds: [] };
+  return { ok: true, ids: tests, profileIds: packages };
+}
+
+/** A refund against a cancelled order: positive, at most what is still owed back, at most two decimals, with a reason. */
+export function validateRefund(input = {}, refundable = 0) {
+  const n = Number(input.amount);
+  if (!Number.isFinite(n) || n <= 0) return { ok: false, error: "Enter the amount handed back." };
+  if (Math.abs(Math.round(n * 100) - n * 100) > 1e-6) return { ok: false, error: "The amount can have at most two decimal places." };
+  const paise = Math.round(n * 100);
+  if (paise > Math.round(Number(refundable) * 100)) return { ok: false, error: "That is more than is still to be refunded on this order." };
+  const mode = String(input.mode || "cash").toLowerCase();
+  if (!["cash", "upi", "card"].includes(mode)) return { ok: false, error: "Choose cash, UPI or card." };
+  const reason = String(input.reason ?? "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (reason.length < 3) return { ok: false, error: "Enter the reason for the refund." };
+  return { ok: true, value: { amount: paise / 100, mode, reason, reference: String(input.reference ?? "").replace(/[<>]/g, " ").trim().slice(0, 60) } };
+}
+
+/**
+ * Collection report from ledger entries ({date, kind: "payment"|"refund", mode, amount}) and bills ({date, total, status, totals.discount}).
+ * Money is added in whole paise. group "month" folds days into YYYY-MM.
+ */
+export function summariseCollection(entries = [], bills = [], group = "day") {
+  const key = date => group === "month" ? String(date).slice(0, 7) : String(date);
+  const rows = new Map(), modes = ["cash", "upi", "card"];
+  const row = k => { if (!rows.has(k)) rows.set(k, { period: k, billed: 0, discount: 0, bills: 0, voided: 0, collected: { cash: 0, upi: 0, card: 0 }, refunded: { cash: 0, upi: 0, card: 0 } }); return rows.get(k); };
+  for (const b of bills) {
+    const r = row(key(b.date));
+    if (b.status === "void") { r.voided += 1; continue; }
+    r.bills += 1; r.billed += Math.round(Number(b.total || 0) * 100); r.discount += Math.round(Number(b.totals?.discount || 0) * 100);
+  }
+  for (const e of entries) {
+    const r = row(key(e.date)), mode = modes.includes(e.mode) ? e.mode : "cash", paise = Math.round(Number(e.amount || 0) * 100);
+    if (e.kind === "refund") r.refunded[mode] += paise; else if (e.kind === "payment") r.collected[mode] += paise;
+  }
+  const rupees = v => v / 100, sum = o => modes.reduce((t, m) => t + o[m], 0);
+  const out = [...rows.values()].sort((a, b) => a.period.localeCompare(b.period)).map(r => ({
+    period: r.period, bills: r.bills, voided: r.voided, billed: rupees(r.billed), discount: rupees(r.discount),
+    collected: Object.fromEntries(modes.map(m => [m, rupees(r.collected[m])])), refunded: Object.fromEntries(modes.map(m => [m, rupees(r.refunded[m])])),
+    collectedTotal: rupees(sum(r.collected)), refundedTotal: rupees(sum(r.refunded)), net: rupees(sum(r.collected) - sum(r.refunded)),
+    netByMode: Object.fromEntries(modes.map(m => [m, rupees(r.collected[m] - r.refunded[m])]))
+  }));
+  const total = { bills: 0, voided: 0, billed: 0, discount: 0, collectedTotal: 0, refundedTotal: 0, net: 0, netByMode: { cash: 0, upi: 0, card: 0 } };
+  for (const r of out) { for (const k of ["bills", "voided", "billed", "discount", "collectedTotal", "refundedTotal", "net"]) total[k] = Math.round((total[k] + r[k]) * 100) / 100; for (const m of modes) total.netByMode[m] = Math.round((total.netByMode[m] + r.netByMode[m]) * 100) / 100; }
+  return { rows: out, total };
 }
 
 export function validateOrderDetails(input = {}) {

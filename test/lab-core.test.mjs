@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateTest, validatePatient, validateOrderTests, validateOrderDetails, settle, validatePaymentAmount, canMove, labNo, sampleNo, MAX_TESTS_PER_ORDER } from "../public/js/lab-core.js";
+import { validateTest, validatePatient, validateOrderTests, validateOrderDetails, settle, validatePaymentAmount, canMove, labNo, sampleNo, MAX_TESTS_PER_ORDER, validateRefund, summariseCollection } from "../public/js/lab-core.js";
 
 test("test validation: price, sample type, GST (default 0), report time, SAC default", () => {
   const t = validateTest({ name: "CBC", code: "cbc 01!", price: 350 });
@@ -52,4 +52,24 @@ test("status flow only moves forward; cancel only before processing starts", () 
 
 test("lab and sample numbers", () => {
   assert.equal(labNo(7), "L000007"); assert.equal(sampleNo("2026-01-05", 14), "260105-014"); assert.equal(sampleNo("2026-12-31", 1), "261231-001");
+});
+
+test("packages: orders may hold tests, packages or both, within limits", () => {
+  assert.equal(validateOrderTests([], []).ok, false);
+  assert.equal(validateOrderTests([], ["p1"]).ok, true);
+  assert.deepEqual(validateOrderTests(["a", "a"], ["p", "p"]), { ok: true, ids: ["a"], profileIds: ["p"] });
+  assert.equal(validateOrderTests([], Array.from({ length: 6 }, (_, i) => `p${i}`)).ok, false);
+  assert.equal(validateOrderTests(Array.from({ length: 31 }, (_, i) => `t${i}`)).ok, false);
+});
+
+test("refund validation and collection totals use whole paise", () => {
+  assert.equal(validateRefund({ amount: 50, reason: "Patient left" }, 100).ok, true);
+  for (const bad of [{ amount: 0, reason: "abc" }, { amount: 101, reason: "abc" }, { amount: 1.005, reason: "abc" }, { amount: 5, reason: "" }, { amount: 5, reason: "abc", mode: "cheque" }]) assert.equal(validateRefund(bad, 100).ok, false, JSON.stringify(bad));
+  const r = summariseCollection([{ date: "2026-05-01", kind: "payment", mode: "upi", amount: 0.1 }, { date: "2026-05-01", kind: "payment", mode: "upi", amount: 0.2 }, { date: "2026-05-02", kind: "refund", mode: "cash", amount: 0.1 }, { date: "2026-05-02", kind: "other", mode: "cash", amount: 99 }],
+    [{ date: "2026-05-01", total: 10, totals: { discount: 1 } }, { date: "2026-05-01", total: 5, status: "void" }]);
+  assert.deepEqual(r.rows.map(x => x.period), ["2026-05-01", "2026-05-02"]);
+  assert.equal(r.rows[0].collected.upi, 0.3, "0.1 + 0.2 is exactly 0.3");
+  assert.deepEqual([r.rows[0].bills, r.rows[0].voided, r.rows[0].billed, r.rows[0].discount], [1, 1, 10, 1]);
+  assert.equal(r.total.net, 0.2); assert.equal(r.total.netByMode.cash, -0.1);
+  assert.equal(summariseCollection([{ date: "2026-05-01", kind: "payment", mode: "card", amount: 5 }, { date: "2026-05-30", kind: "payment", mode: "card", amount: 7 }], [], "month").rows.length, 1);
 });

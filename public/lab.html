@@ -17,6 +17,7 @@
       <button data-tab="bench" data-need="collect">Samples &amp; results</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="dues" data-need="bill">Billing &amp; dues</button>
+      <button data-tab="collection" data-need="bill">Collection</button>
       <button data-tab="tests" data-need="manage">Test catalogue</button>
       <button data-tab="design" data-need="manage">Report design</button>
     </nav>
@@ -42,6 +43,17 @@
         </div>
         <div class="ph-actions"><button class="ph-btn" type="submit">Record payment</button><button class="ph-btn ghost" type="button" id="payCancel">Cancel</button></div>
       </form>
+      <form id="refundForm" class="ph-card" hidden>
+        <h2 id="refundTitle">Record a refund</h2><input type="hidden" id="refundOrder" />
+        <p class="ph-muted">This only records that money was handed back. The app does not send money. Hand the cash back, or refund by UPI or card yourself, then record it here.</p>
+        <div class="ph-grid three">
+          <div><label for="refundAmount">Amount handed back ₹</label><input id="refundAmount" type="number" min="0.01" step="0.01" /></div>
+          <div><label for="refundMode">Paid back by</label><select id="refundMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></div>
+          <div><label for="refundRef">Reference</label><input id="refundRef" maxlength="60" /></div>
+        </div>
+        <label for="refundReason">Reason *</label><input id="refundReason" maxlength="200" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Record refund</button><button class="ph-btn ghost" type="button" id="refundCancel">Cancel</button></div>
+      </form>
     </section>
 
     <section data-panel="new" hidden>
@@ -51,6 +63,8 @@
         <input id="nPatientSearch" type="search" autocomplete="off" placeholder="Type at least 2 characters" />
         <div id="nPatientResults" class="ph-results"></div>
         <p id="nPatientChosen" class="ph-muted"></p>
+        <label>Packages (optional)</label>
+        <div id="nPackages" class="ph-results"></div>
         <label for="nTestSearch">Tests *</label>
         <input id="nTestSearch" type="search" autocomplete="off" placeholder="Search the test catalogue" />
         <div id="nTests" class="ph-results"></div>
@@ -133,6 +147,20 @@
       <div class="ph-card"><h2>Balance due</h2><p class="ph-muted">Orders with money still to collect (cancelled orders are not listed).</p>
         <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Order</th><th>Patient</th><th>Total</th><th>Paid</th><th>Balance</th><th></th></tr></thead><tbody id="dueRows"></tbody></table></div></div>
       <div class="ph-card"><h2>Recent bills</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Bill</th><th>Date</th><th>Patient</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr></thead><tbody id="bRows"></tbody></table></div></div>
+    </section>
+
+    <section data-panel="collection" hidden>
+      <form id="cForm" class="ph-card">
+        <h2>Collection</h2>
+        <p class="ph-muted">Money received and handed back, by day or month and by payment mode. Cash in hand is the cash line, net of refunds. Bills that were cancelled are not counted as billed.</p>
+        <div class="ph-grid three">
+          <div><label for="cFrom">From</label><input id="cFrom" type="date" /></div>
+          <div><label for="cTo">To</label><input id="cTo" type="date" /></div>
+          <div><label for="cGroup">Group by</label><select id="cGroup"><option value="day">Day</option><option value="month">Month</option></select></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Show</button><button class="ph-btn ghost" type="button" id="cToday">Today</button><button class="ph-btn ghost" type="button" id="cMonth">This month</button><button class="ph-btn ghost" type="button" id="cCsv">Download CSV</button><button class="ph-btn ghost" type="button" id="cPrint">Print</button></div>
+      </form>
+      <div class="ph-card" id="cOut"><p class="ph-muted">Choose a period and press Show.</p></div>
     </section>
 
     <section data-panel="design" hidden>
@@ -220,6 +248,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-93757c271fbd"></script>
+  <script type="module" src="./js/lab.js?v=s2p-4c08a71b43d1"></script>
 </body>
 </html>
