@@ -1,0 +1,13 @@
+name,code,price,category,sampleType,turnaroundHours,gstPercent,fasting,preparation
+Sample test 0001 (fictional),S0001,110,Sample group 2,urine,6,0,no,
+Sample test 0002 (fictional),S0002,120,Sample group 3,stool,24,0,no,
+Sample test 0003 (fictional),S0003,130,Sample group 4,swab,48,0,no,
+Sample test 0004 (fictional),S0004,140,Sample group 5,other,4,0,no,
+Sample test 0005 (fictional),S0005,150,Sample group 6,blood,6,0,no,
+Sample test 0006 (fictional),S0006,160,Sample group 7,urine,24,0,no,
+Sample test 0007 (fictional),S0007,170,Sample group 8,stool,48,0,no,
+Sample test 0008 (fictional),S0008,180,Sample group 1,swab,4,0,no,
+Sample test 0009 (fictional),S0009,190,Sample group 2,other,6,0,no,
+Sample test 0010 (fictional),S0010,200,Sample group 3,blood,24,0,yes,Fasting instructions go here
+Sample test 0011 (fictional),S0011,210,Sample group 4,urine,48,0,no,
+Sample test 0012 (fictional),S0012,220,Sample group 5,stool,4,0,no,

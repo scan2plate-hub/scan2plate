@@ -33,6 +33,27 @@ Same design as the hospital app (`docs/HOSPITAL.md`):
 - Still yours: retention periods (nothing is deleted automatically), backups, data region and processor terms, and legal advice on the DPDP Act. Treat this as business records, not a medical record system.
 - Patients registered before this change stay at `restaurants/{id}/lab_*` and are **not visible** in the new screens. Nothing is deleted (see "Existing data" in `docs/RELEASE.md`).
 
+## Test catalogue v2 (Phase 1 of `docs/LAB_LIS_PLAN.md`)
+Still **no results are entered or stored**. This phase only defines *what a result will look like*, so later phases can build on a correct model.
+
+| Piece | What it does |
+|---|---|
+| Test | Existing fields plus **category**, **preparation instructions**, **method** and a list of **parameters** (up to 60) |
+| Parameter | Name, type (**number**, **text** or **choice**), unit and decimals (numbers), choices, and up to 12 reference **ranges** |
+| Range | By **sex** (any/male/female) and **age band** (whole days; the form takes years, months or days), with low, high, critical low and critical high, or an expected value for text and choice parameters |
+| Range choice | The patient's own sex beats an "any" band; age is `[from, to)`, so a boundary age belongs to the older band; two bands for the same sex may not cover the same ages; an unknown age matches only an all-ages band. When nothing matches there is **no range, never a guess** |
+| Profile | A named bundle of catalogue tests with its own price. Stored and listed. **Not yet orderable** (Phase 4) |
+| Import | CSV (header row) or JSON, up to 1000 tests a time, matched on **code** (same code updates, others are added). **Check file** is a dry run that changes nothing. A real import refuses to start while any row is invalid unless you tick "import the valid rows". A row with no parameters keeps the stored ones |
+| Versioning | Every definition change raises the test's `version` (used by report snapshots in Phase 3) |
+
+**No clinical content ships.** There are no built-in reference ranges, units or formulas, and no suggestions. Everything is typed or imported by the laboratory, which is responsible for its clinical correctness. Sample files (`docs/samples/`, `scripts/make-lab-sample-catalogue.mjs`) are fictional: made-up names, prices and placeholder numbers.
+
+**Where it is stored:** the live list document (`restaurants/{id}/lab_tests`: name, price, category, parameter count) is what screens read. The parameters and ranges are a second document (`labData/{id}/lab_testdefs/{testId}`) closed to every browser and read through `GET /api/lab/:id/tests/:testId` (lab staff and above); only managers and above can change it. Profiles are `restaurants/{id}/lab_profiles` (readable by staff, written by the API).
+
+**Performance:** the list screen holds only lean documents, shows 50 rows at a time, debounces search (200 ms) and filters by category in memory; parameters load only when a test is opened. Importing 700 tests is tested (two writes each, batched by 100).
+
+Known limits: the rules give a business owner a broad grant over their own `restaurants/{id}/` path (true for every product), so an owner's browser can write that tenant's own catalogue and profile documents directly; the clinically important part (parameters and ranges) is under `labData/` and cannot be written from any browser. Tests: `test/lab-catalogue-core.test.mjs` (11), `test/lab-catalogue-api.test.mjs` (10), plus the rules test.
+
 ## Not built
 Result entry and reports; analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 

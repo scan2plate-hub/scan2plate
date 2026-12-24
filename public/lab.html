@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Laboratory · Scan2Plate</title>
   <link rel="stylesheet" href="./css/counter-app.css" />
+  <link rel="stylesheet" href="./css/lab.css" />
 </head>
 <body>
   <header class="ph-top">
@@ -100,28 +101,66 @@
     </section>
 
     <section data-panel="tests" hidden>
-      <div class="ph-card"><div class="ph-head"><h2>Test catalogue</h2><button id="tNew" class="ph-btn" type="button">+ Add test</button></div>
-        <div class="ph-inline"><input id="tFilter" type="search" placeholder="Search tests" /></div>
-        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Test</th><th>Sample</th><th>Price</th><th>Report in</th><th></th></tr></thead><tbody id="tRows"></tbody></table></div></div>
+      <div class="ph-card"><div class="ph-head"><h2>Test catalogue</h2><span><button id="tNew" class="ph-btn" type="button">+ Add test</button> <button id="iOpen" class="ph-btn ghost" type="button">Import tests</button></span></div>
+        <div class="ph-inline lab-filters"><input id="tFilter" type="search" placeholder="Search by name or code" aria-label="Search tests" /><select id="tCatFilter" aria-label="Category"><option value="">All categories</option></select></div>
+        <p id="tCount" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Test</th><th>Category</th><th>Sample</th><th>Price</th><th>Parameters</th><th></th></tr></thead><tbody id="tRows"></tbody></table></div>
+        <div class="ph-actions"><button id="tMore" class="ph-btn ghost" type="button" hidden>Show more</button></div></div>
+
       <form id="tForm" class="ph-card" hidden>
         <h2 id="tFormTitle">Add test</h2><input type="hidden" id="tId" />
         <div class="ph-grid three">
           <div><label for="tName">Test name *</label><input id="tName" maxlength="100" /></div>
           <div><label for="tCode">Code</label><input id="tCode" maxlength="12" /></div>
+          <div><label for="tCategory">Category</label><input id="tCategory" maxlength="60" list="tCatList" autocomplete="off" /><datalist id="tCatList"></datalist></div>
           <div><label for="tPrice">Price ₹ *</label><input id="tPrice" type="number" min="0" step="0.01" /></div>
           <div><label for="tSample">Sample</label><select id="tSample"><option>blood</option><option>urine</option><option>stool</option><option>swab</option><option>sputum</option><option>other</option><option>none</option></select></div>
           <div><label for="tHours">Report ready in (hours)</label><input id="tHours" type="number" min="0" max="720" step="1" value="24" /></div>
           <div><label for="tFasting">Fasting needed</label><select id="tFasting"><option value="0">No</option><option value="1">Yes</option></select></div>
           <div><label for="tGst">GST %</label><select id="tGst"><option selected>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div>
           <div><label for="tActive">Offered</label><select id="tActive"><option value="1">Yes</option><option value="0">No</option></select></div>
+          <div><label for="tMethod">Method</label><input id="tMethod" maxlength="80" /></div>
         </div>
-        <p class="ph-muted">Diagnostic services by clinical establishments are generally GST-exempt, so GST defaults to 0%. Confirm with your accountant. Changing a price does not change orders already placed.</p>
+        <label for="tPrep">Preparation instructions for the patient</label><input id="tPrep" maxlength="400" />
+        <h3 class="lab-h">Parameters, units and reference ranges</h3>
+        <p class="ph-muted">Every value here is entered by your laboratory. Nothing is pre-filled, and you are responsible for the clinical correctness of ranges. A range for a patient's own sex is used before an "any" range. Ages are in whole days (a month is counted as 30 days and a year as 365).</p>
+        <div id="tParams"></div>
+        <div class="ph-actions"><button id="tAddParam" class="ph-btn ghost" type="button">+ Add parameter</button></div>
+        <p class="ph-muted">GST defaults to 0% because diagnostic services by clinical establishments are generally exempt; confirm with your accountant. Changing a price does not change orders already placed.</p>
         <div class="ph-actions"><button class="ph-btn" type="submit">Save test</button><button class="ph-btn ghost" type="button" id="tCancel">Cancel</button></div>
+      </form>
+
+      <div id="iCard" class="ph-card" hidden>
+        <div class="ph-head"><h2>Import tests</h2><button id="iClose" class="ph-btn ghost" type="button">Close</button></div>
+        <p class="ph-muted">Use your own file: CSV with a header row (<code>name, code, price, category, sampleType, turnaroundHours, gstPercent, fasting, preparation, method</code>) or a JSON list, which may also carry parameters and ranges. Up to 1000 tests at a time. A row whose <strong>code</strong> already exists updates that test (its parameters are kept unless the row brings new ones); other rows are added. Always run <strong>Check file</strong> first: it changes nothing.</p>
+        <input id="iFile" type="file" accept=".csv,.json,text/csv,application/json" aria-label="File to import" />
+        <div class="ph-actions"><button id="iCheck" class="ph-btn" type="button" disabled>Check file</button><button id="iRun" class="ph-btn" type="button" disabled>Import</button></div>
+        <label class="lab-check"><input id="iSkip" type="checkbox" /> Import the valid rows even if some rows have problems</label>
+        <div id="iResult" class="lab-result" role="status"></div>
+      </div>
+
+      <div class="ph-card"><div class="ph-head"><h2>Profiles &amp; packages</h2><button id="prNew" class="ph-btn" type="button">+ Add profile</button></div>
+        <p class="ph-muted">A profile bundles catalogue tests under one name and price. Profiles are stored and listed here; <strong>ordering a profile from the New order screen is not available yet</strong>, so orders still pick individual tests.</p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Profile</th><th>Tests</th><th>Price</th><th></th></tr></thead><tbody id="prRows"></tbody></table></div></div>
+      <form id="prForm" class="ph-card" hidden>
+        <h2 id="prTitle">Add profile</h2><input type="hidden" id="prId" />
+        <div class="ph-grid three">
+          <div><label for="prName">Profile name *</label><input id="prName" maxlength="100" /></div>
+          <div><label for="prCode">Code</label><input id="prCode" maxlength="12" /></div>
+          <div><label for="prPrice">Price ₹ *</label><input id="prPrice" type="number" min="0" step="0.01" /></div>
+          <div><label for="prGst">GST %</label><select id="prGst"><option selected>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div>
+          <div><label for="prActive">Offered</label><select id="prActive"><option value="1">Yes</option><option value="0">No</option></select></div>
+        </div>
+        <label for="prDesc">Description</label><input id="prDesc" maxlength="300" />
+        <label for="prTestFilter">Tests in this profile *</label>
+        <input id="prTestFilter" type="search" placeholder="Search tests to add" aria-label="Search tests to add" />
+        <div id="prTests" class="ph-results"></div><p id="prChosen" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save profile</button><button class="ph-btn ghost" type="button" id="prCancel">Cancel</button></div>
       </form>
     </section>
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-69fedba253bb"></script>
+  <script type="module" src="./js/lab.js?v=s2p-9b1c216971cc"></script>
 </body>
 </html>

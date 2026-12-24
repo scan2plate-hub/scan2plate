@@ -12,11 +12,11 @@
 // OfflineNav plugin (see mobile/android/.../OfflineNavPlugin.java) - the
 // Android equivalent of the desktop app's "Continue Billing Offline" window
 // switch.
-import { db } from "./firebase.js?v=s2p-69fedba253bb";
+import { db } from "./firebase.js?v=s2p-9b1c216971cc";
 import { collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { registerCleanup, devError } from "./common.js?v=s2p-69fedba253bb";
-import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-69fedba253bb";
-import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-69fedba253bb";
+import { registerCleanup, devError } from "./common.js?v=s2p-9b1c216971cc";
+import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-9b1c216971cc";
+import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-9b1c216971cc";
 
 function isCapacitorNative() {
   return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
