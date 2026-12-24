@@ -10,18 +10,18 @@
    then the one button. A manager running this at 2am should not
    have to hunt for the reason it will not close.
 ========================================================= */
-import { db, auth } from "./firebase.js?v=s2p-885d9f0b9199";
+import { db, auth } from "./firebase.js?v=s2p-69fedba253bb";
 import {
   collection, doc, getDoc, getDocs, query, where, orderBy, limit,
   runTransaction, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   installAppSafety, readValidatedLocal, resolveActiveRestaurantId, devError, getBusinessDate
-} from "./common.js?v=s2p-885d9f0b9199";
-import { propertyToday, round2, normalizeHotelRole } from "./hotel-core.js?v=s2p-885d9f0b9199";
+} from "./common.js?v=s2p-69fedba253bb";
+import { propertyToday, round2, normalizeHotelRole } from "./hotel-core.js?v=s2p-69fedba253bb";
 import {
   createNightAuditService, AuditError, auditReadiness, auditTotals, expectedAuditDate
-} from "./hotel-night-audit.js?v=s2p-885d9f0b9199";
+} from "./hotel-night-audit.js?v=s2p-69fedba253bb";
 
 installAppSafety({ pageName: "Night Audit", stuckTimeoutMs: 20000 });
 

@@ -85,3 +85,36 @@ export const FAQ = [
   ["Does Scan2Plate support printers and barcode scanners?", "Billing screens accept scanned or typed barcodes, depending on how your scanner connects. Printing from a counter PC through SCAN2PLATE Bridge is in development and has not been tested on real printers. Support depends on the device model and how it connects."],
   ["How can I request a demo?", "Fill in the demo form on this page, call +91 9142579601, or email info@scan2plate.com."]
 ];
+
+/* ---- premium landing (scripts/build-home.mjs) ---- */
+export const ROTATE = ["Manage Smarter.", "Operate Faster.", "Grow Bigger."];
+
+// The six products in the interactive showcase. Text comes from SOLUTIONS/BULLETS above.
+export const SHOWCASE = ["restaurant", "hotel", "hospital", "laboratory", "pharmacy", "retail"];
+
+export const HOW = [
+  ["Choose your business", "Pick the application built for your industry. Restaurant and Hotel are open today; the rest are on the way."],
+  ["Manage your operations", "Handle billing, stock, customers and daily workflows in one place, with roles for your staff."],
+  ["Grow with confidence", "Open your business from one owner account and keep an eye on how each one is doing."]
+];
+
+// Only things the applications do today. "Where the application has it" is stated, not implied.
+export const FEATURES = [
+  ["receipt", "Smart billing", "Fast counter billing with tables, items, discounts and receipts, in the applications that bill at a counter."],
+  ["card", "GST invoicing", "GST-aware bills and invoices in the billing applications. Your own subscription is billed with GST tax invoices."],
+  ["layers", "Inventory management", "Stock, batches and low-stock alerts where the application tracks stock, such as Restaurant, Pharmacy and Retail."],
+  ["contact", "Customer management", "Customer, guest and patient records, kept only in the applications that need them."],
+  ["users", "Staff and role management", "Owner, admin, manager, cashier and staff roles, set separately for each business."],
+  ["chart", "Sales reports", "Daily sales, dues and stock reports inside each application. Combined multi-business reports are in development."],
+  ["cloud", "Cloud-based access", "Your data is stored in the cloud and available to you and your staff from any device with a browser."],
+  ["lock", "Subscription management", "Each business has its own subscription, plan and renewal date, shown in My Businesses."]
+];
+
+export const WHY_SIMPLE = [
+  ["Easy-to-use applications", "Clear screens for the daily jobs of each industry, not a maze of settings."],
+  ["Industry-specific workflows", "Tables and KOT for restaurants, rooms for hotels, tokens for clinics, batches for pharmacies."],
+  ["One owner account", "Sign in once to reach every business you own."],
+  ["Separate business data", "Each business keeps its own records, staff and subscription."],
+  ["Flexible subscriptions", "Pay ₹499 a month, inclusive of GST, only for the applications you use."],
+  ["Mobile-friendly access", "Web applications that work on phones and tablets, plus an Android billing app for restaurants."]
+];

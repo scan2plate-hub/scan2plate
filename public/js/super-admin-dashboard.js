@@ -1,9 +1,9 @@
-import { auth, db } from "./firebase.js?v=s2p-885d9f0b9199";
-import { mergeRestaurantProfile, ownerEmailOf, ownerNameOf } from "./restaurant-private.js?v=s2p-885d9f0b9199";
+import { auth, db } from "./firebase.js?v=s2p-69fedba253bb";
+import { mergeRestaurantProfile, ownerEmailOf, ownerNameOf } from "./restaurant-private.js?v=s2p-69fedba253bb";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, getDocs, getDoc, updateDoc, setDoc, doc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { escapeHtml, fmtCurrency } from "./common.js?v=s2p-885d9f0b9199";
-import { mountSafeReset } from "./safe-reset.js?v=s2p-885d9f0b9199";
+import { escapeHtml, fmtCurrency } from "./common.js?v=s2p-69fedba253bb";
+import { mountSafeReset } from "./safe-reset.js?v=s2p-69fedba253bb";
 
 const $ = selector => document.querySelector(selector);
 const logoutBtn = $("#logoutBtn");
