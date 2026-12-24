@@ -222,8 +222,9 @@ test("public check: no login, says only that the report is genuine and current; 
   const browserRead = admin.store.get(`labVerify/${token}`); assert.ok(browserRead.businessId, "the index document exists server-side only");
 });
 
-test("a cancelled order cannot be reported", async () => {
+test("an order that already has results cannot be cancelled, so a report never exists for a void bill", async () => {
   reset(); const x = await setup(); await settle(); await approved(x);
-  await post(`/orders/${x.order}/cancel`, { reason: "entered by mistake" });
-  assert.equal((await post(`/orders/${x.order}/report`, {})).status, 409);
+  const cancel = await post(`/orders/${x.order}/cancel`, { reason: "entered by mistake" });
+  assert.equal(cancel.status, 409); assert.match(cancel.body.error, /Results have already been entered/);
+  assert.equal((await post(`/orders/${x.order}/report`, {})).status, 201, "the report is unaffected");
 });

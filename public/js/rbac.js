@@ -36,3 +36,36 @@ export function normalizeRole(value) {
 export function can(role, permission) {
   return (PERMISSIONS[normalizeRole(role)] || []).includes(permission);
 }
+
+/* =========================================================
+   LABORATORY ROLES (scoped to a laboratory business)
+
+   A membership of a laboratory business may carry a `labRole`. It does not add any platform role: the stored
+   platform role stays one of the roles above (LAB_BASE_ROLE), and the labRole only decides what the person can do
+   in the laboratory screens. A person with no labRole keeps exactly the permissions their platform role has today.
+   The owner and administrators always have every laboratory permission.
+========================================================= */
+export const LAB_ROLE_PERMISSIONS = {
+  front_desk:  ["lab.register", "lab.bill", "lab.collect"],
+  technician:  ["lab.register", "lab.collect", "lab.results", "lab.verify"],
+  pathologist: ["lab.collect", "lab.results", "lab.verify", "lab.approve"],
+  lab_manager: ["lab.register", "lab.collect", "lab.bill", "lab.manage", "lab.void", "lab.results", "lab.verify"]
+};
+export const LAB_ROLES = Object.keys(LAB_ROLE_PERMISSIONS);
+export const LAB_ROLE_LABEL = { front_desk: "Front desk", technician: "Technician", pathologist: "Pathologist / approver", lab_manager: "Lab manager", admin: "Administrator", owner: "Owner" };
+// The platform role stored alongside, so existing screens and Firestore rules keep recognising the person.
+export const LAB_BASE_ROLE = { front_desk: "cashier", technician: "staff", pathologist: "staff", lab_manager: "manager" };
+export const LAB_PERMISSIONS = ["lab.register", "lab.collect", "lab.bill", "lab.results", "lab.verify", "lab.approve", "lab.manage", "lab.void"];
+export const LAB_PERMISSION_LABEL = {
+  "lab.register": "Register patients and orders", "lab.collect": "Collect and receive samples, see the work list", "lab.bill": "Billing, payments and the collection report",
+  "lab.results": "Enter results", "lab.verify": "Verify results", "lab.approve": "Approve results, amend, issue reports", "lab.manage": "Test catalogue, report design, concessions, patient export", "lab.void": "Cancel orders and record refunds"
+};
+
+/** Permission check for laboratory screens and routes: a valid labRole decides; otherwise the platform role does. */
+export function labCan(role, labRole, permission) {
+  const base = normalizeRole(role);
+  if (base === "owner" || base === "admin") return can(base, permission);
+  if (labRole && LAB_ROLE_PERMISSIONS[labRole]) return LAB_ROLE_PERMISSIONS[labRole].includes(permission);
+  return can(base, permission);
+}
+export const labRoleName = (role, labRole) => LAB_ROLE_LABEL[labRole] || LAB_ROLE_LABEL[normalizeRole(role)] || normalizeRole(role);

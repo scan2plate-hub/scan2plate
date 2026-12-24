@@ -47,12 +47,12 @@
 import express from "express";
 import { randomBytes, createHash } from "node:crypto";
 import { resolveAccess, clean } from "./access.js";
-import { can } from "../public/js/rbac.js";
+import { can, labCan } from "../public/js/rbac.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill, toPaise,
-  validatePatient, validateOrderTests, validateRefund, summariseCollection, validateOrderDetails, settle, validatePaymentAmount,
+  validatePatient, validateOrderTests, validateRefund, summariseCollection, isOverdue, validateOrderDetails, settle, validatePaymentAmount,
   canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS, MAX_TESTS_PER_ORDER
 } from "../public/js/lab-core.js";
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
@@ -95,7 +95,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       const db = getFirestore();
       const access = await resolveAccess(db, req.user, req.params.businessId);
       if (!access || normalizeBusinessType(access.business.businessType) !== "laboratory") return res.status(404).json({ success: false, error: "Laboratory not found." });
-      if (!can(access.role, permission)) return res.status(403).json({ success: false, error: "You do not have permission to do this." });
+      if (!labCan(access.role, access.labRole, permission)) return res.status(403).json({ success: false, error: "You do not have permission to do this." });
       if (isLegacyLocked(access.business)) return res.status(402).json({ success: false, error: "This laboratory's subscription is not active. Renew it to continue." });
       req.ctx = { db, ...access };
       next();
@@ -355,7 +355,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const discountPercent = Number(body.discountPercent || 0);
     if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) throw fail(400, "Concession must be between 0 and 100%.");
     if (discountPercent > 0) {
-      if (!can(role, "lab.manage")) throw fail(403, "Only a manager or the owner can give a concession.");
+      if (!labCan(role, req.ctx.labRole, "lab.manage")) throw fail(403, "Only a manager or the owner can give a concession.");
       if (clean(body.reason, 200).length < 3) throw fail(400, "Enter the reason for the concession.");
     }
     const orderRef = db.collection(col(businessId, "lab_orders")).doc(), billRef = db.collection(col(businessId, "lab_bills")).doc();
@@ -481,6 +481,8 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const reason = clean(req.body?.reason, 200);
     if (reason.length < 3) throw fail(400, "Enter the reason for cancelling this order.");
     const orderRef = db.doc(`${col(businessId, "lab_orders")}/${clean(req.params.id, 60)}`);
+    // Once a result exists the work has been done: cancelling would leave results and reports for a void bill.
+    if (!(await db.collection(col(businessId, "lab_results")).where("orderId", "==", clean(req.params.id, 60)).limit(1).get()).empty) throw fail(409, "Results have already been entered for this order, so it cannot be cancelled.");
     let refundDue = 0;
     await db.runTransaction(async tx => {
       const orderSnap = await tx.get(orderRef);
@@ -492,10 +494,55 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       if (billSnap.exists && billSnap.data().status !== "void") tx.update(billRef, { status: "void", voidReason: reason, voidedBy: req.user.uid, voidedAt: now, refundDue, refunded: 0 });
       tx.update(orderRef, { status: "cancelled", cancelReason: reason, refundDue, refunded: 0, refundPending: refundDue, cancelledBy: req.user.uid, cancelledAt: now, updatedAt: now });
     });
-    await audit(db, businessId, "order_cancelled", req, role, { id: req.params.id, reason, refundDue });
+    // The order's samples that were never processed are closed, so they leave the work list and the dashboard.
+    const orderId = clean(req.params.id, 60), closed = [];
+    for (const d of (await db.collection(col(businessId, "lab_samples")).where("orderId", "==", orderId).get()).docs) {
+      const sample = d.data();
+      if (!["pending", "collected"].includes(sample.status)) continue;
+      await db.doc(`${col(businessId, "lab_samples")}/${d.id}`).update({ status: "rejected", rejectedReason: "Order cancelled", history: [...(sample.history || []), { status: "rejected", at: isoNow(), by: req.user.uid, reason: "Order cancelled" }].slice(-50), updatedAt: FieldValue.serverTimestamp() });
+      closed.push(d.id);
+    }
+    await audit(db, businessId, "order_cancelled", req, role, { id: req.params.id, reason, refundDue, samplesClosed: closed.length });
     res.json({ success: true, refundDue });
   }));
 
+
+  /* ---------- dashboard ---------- */
+  // Counts of work waiting, for whoever may see the work list. Money figures only for those who may bill; patient names only for
+  // those who may register patients. Every figure is read from the same records the other screens use; nothing is estimated.
+  const DASH_LIMIT = 300;
+  router.get("/dashboard", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, role, labRole } = req.ctx, today = todayIST();
+    const seeMoney = labCan(role, labRole, "lab.bill"), seeNames = labCan(role, labRole, "lab.register");
+    const by = (name, field, value) => db.collection(col(businessId, name)).where(field, "==", value).limit(DASH_LIMIT + 1).get();
+    const [todays, registered, collected, processing, toCollect, toReceive, entered, verified, ledger, dues] = await Promise.all([
+      by("lab_orders", "date", today), by("lab_orders", "status", "registered"), by("lab_orders", "status", "collected"), by("lab_orders", "status", "processing"),
+      by("lab_samples", "status", "pending"), by("lab_samples", "status", "collected"), by("lab_results", "status", "entered"), by("lab_results", "status", "verified"),
+      seeMoney ? by("lab_ledger", "date", today) : null,
+      seeMoney ? db.collection(col(businessId, "lab_orders")).where("balance", ">", 0).limit(DASH_LIMIT + 1).get() : null
+    ]);
+    const truncated = [todays, registered, collected, processing, toCollect, toReceive, entered, verified, ledger, dues].some(r => r && r.docs.length > DASH_LIMIT);
+    const rows = r => r.docs.slice(0, DASH_LIMIT).map(d => ({ id: d.id, ...d.data() }));
+    const todayOrders = rows(todays).filter(o => o.status !== "cancelled"), byStatus = {};
+    for (const o of todayOrders) byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+    const open = [...rows(registered), ...rows(collected), ...rows(processing)];
+    const out = {
+      success: true, date: today, truncated,
+      today: { orders: todayOrders.length, cancelled: rows(todays).length - todayOrders.length, byStatus },
+      attention: {
+        samplesToCollect: Math.min(toCollect.docs.length, DASH_LIMIT), samplesToReceive: Math.min(toReceive.docs.length, DASH_LIMIT),
+        resultsToVerify: rows(entered).filter(r => r.complete === true).length, resultsIncomplete: rows(entered).filter(r => r.complete !== true).length,
+        resultsToApprove: Math.min(verified.docs.length, DASH_LIMIT), overdueOrders: open.filter(o => isOverdue(o, today)).length, openOrders: open.length
+      }
+    };
+    if (seeMoney) {
+      const entries = rows(ledger), paise = kind => entries.filter(e => e.kind === kind).reduce((n, e) => n + Math.round(Number(e.amount || 0) * 100), 0);
+      out.money = { billedToday: todayOrders.reduce((n, o) => n + Math.round(Number(o.total || 0) * 100), 0) / 100, receivedToday: paise("payment") / 100, refundedToday: paise("refund") / 100,
+        duesCount: rows(dues).filter(o => o.status !== "cancelled").length, duesAmount: rows(dues).filter(o => o.status !== "cancelled").reduce((n, o) => n + Math.round(Number(o.balance || 0) * 100), 0) / 100 };
+    }
+    if (seeNames) out.latest = todayOrders.slice().sort((a, b) => String(b.sampleNo).localeCompare(String(a.sampleNo))).slice(0, 8).map(o => ({ id: o.id, sampleNo: o.sampleNo, labNo: o.labNo, patientName: o.patientName, status: o.status, tests: (o.tests || []).length }));
+    res.json(out);
+  }));
 
   /* ---------- refunds (records, not payments) ----------
      The app never moves money. A refund here is the record that cash/UPI/card was handed back for a cancelled order. */

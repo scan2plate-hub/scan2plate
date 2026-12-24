@@ -95,6 +95,25 @@ Tests: `test/lab-report-core.test.mjs` (8), `test/lab-reports-api.test.mjs` (12)
 
 Tests: `test/lab-billing-api.test.mjs` (7) and additions to `test/lab-core.test.mjs`.
 
+## Staff roles and dashboard (Phase 5 of `docs/LAB_LIS_PLAN.md`)
+**Laboratory roles.** No new platform-wide roles were added. A person in a laboratory business may carry a `labRole` beside their platform role, and that decides what they can do in the laboratory screens and routes (`labCan` in `public/js/rbac.js`, used by both the browser and the server):
+
+| Role | Platform role stored with it | Can |
+|---|---|---|
+| Front desk | cashier | register, bill, collect samples, collection report |
+| Technician | staff | register, collect, enter results, verify |
+| Pathologist / approver | staff | see the work list, enter results, verify, approve, amend, issue reports (no patient list, no billing) |
+| Lab manager | manager | everything except approving results: catalogue, report design, concessions, cancellations and refunds |
+| Administrator / owner | admin / owner | everything |
+
+Someone with no `labRole` keeps exactly what their platform role gave them before, so existing teams are unaffected. A `labRole` overrides the stored platform role inside the laboratory only; the owner and administrators are never limited by it. Kitchen and waiter roles are refused for laboratories. The Team tab (owner and administrators) adds people who already have an account, changes or removes them, and shows a table generated from the same permission definitions.
+
+**Dashboard.** `GET /dashboard`: today's orders by status, samples to collect and receive, results to verify and approve, incomplete results, overdue orders and open orders. Overdue means the order's expected date has passed (registration date plus whole days of the longest turnaround; never early). People who may bill also see today's billed, received and refunded money and all outstanding dues; people who may register patients also see the latest orders. Counts are read from the live records, capped at 300 each (the screen says so when capped), and refresh every minute while the tab is open. There are no charts of invented data, and "recent activity" is not shown because the audit log is not indexed for it.
+
+**Fixes found while building this.** Cancelling an order now closes its unprocessed samples, so they leave the work list; and an order that already has results cannot be cancelled. Two stale notices on the page were corrected.
+
+Tests: `test/lab-roles-api.test.mjs` (8) and updates to the Phase 3 and Phase 4 tests.
+
 ## Not built
 Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 
