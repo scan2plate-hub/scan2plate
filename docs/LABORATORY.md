@@ -114,6 +114,29 @@ Someone with no `labRole` keeps exactly what their platform role gave them befor
 
 Tests: `test/lab-roles-api.test.mjs` (8) and updates to the Phase 3 and Phase 4 tests.
 
+## Super Admin and subscription (Phase 6 of `docs/LAB_LIS_PLAN.md`)
+Laboratories use the platform's existing subscription fields (`status`, `subscriptionStatus`, `planExpiryDate`, `billingState`), so Super Admin's Renew button, the Razorpay webhook mirror and the owner's renew page work unchanged. `public/js/lab-subscription-core.js` turns those fields into one state, used by the lab routes, the lab screen, My businesses and Super Admin:
+
+| State | Meaning | What the laboratory can do |
+|---|---|---|
+| active | paid, more than 7 days left | everything |
+| renewal due | ends within 7 days | everything, with a notice and a Renew button |
+| trial | free trial running (Super Admin grants one, once, 1 to 60 days) | everything, with days left |
+| grace | plan ended less than 7 days ago | everything, with a warning and the last working day |
+| lapsed | grace over, or a trial ended (no grace after a trial) | **read-only**: orders, patients, reports and data export; no new work, no money screens |
+| awaiting payment | never paid | nothing until the first payment or a trial |
+| suspended | locked by Super Admin | nothing, except that issued reports can still be checked by their QR code |
+
+The expiry day itself is still a working day. A trial is recorded as `trialEndsOn`; once a paid renewal moves the expiry date past it, the laboratory is simply active (no flag to clear). Annual plans, monthly plans and trial days are the existing plan system: create a plan with business type `laboratory` in Super Admin and set its monthly and yearly prices there. This release sets no prices.
+
+**Super Admin** (Laboratories tab): every laboratory with its state, expiry and plan; search and filter; Start trial; Suspend and Reactivate (the existing routes, with a reason); and per-laboratory usage as **counts only** (patients, orders, orders in the last 30 days, reports issued, active staff). No route or screen in Super Admin can open a patient, order, result or report. The records are under `labData/`, which no browser can read (including Super Admin, which the rules test now asserts), and the lab API only admits members of the laboratory. Every Super Admin action on a laboratory is written to the audit log under that laboratory.
+
+**Owner and staff:** the lab screen shows a banner for each state; owners and administrators get a Renew button that opens the existing renew page. My businesses opens a laboratory in grace or read-only instead of sending it straight to renewal.
+
+**Payments.** Subscription payments go through the existing Razorpay flow. Nothing here was run against Razorpay. Before launch, run the owner's checklist with Razorpay **test** keys on the staging project: first payment, a renewal, a failed payment, an annual plan, and a cancelled subscription, and confirm each state above appears. No live payment has been made or tested.
+
+Tests: `test/lab-subscription-core.test.mjs` (6) and `test/lab-superadmin-api.test.mjs` (7); the lab API and rules tests were updated for read-only mode and the Super Admin assertions.
+
 ## Not built
 Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 

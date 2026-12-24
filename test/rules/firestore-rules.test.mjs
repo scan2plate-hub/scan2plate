@@ -741,6 +741,10 @@ test("laboratory: staff can read the test catalogue only; patients, orders and b
   await assertFails(getDoc(doc(other, "restaurants", RID, "lab_profiles", "x1")));
   await assertFails(getDoc(doc(anon, "restaurants", RID, "lab_profiles", "x1")));
   await assertFails(setDoc(doc(staff, "restaurants", RID, "lab_profiles", "new"), { name: "forged" }));
+  // Super Admin runs the product but has no browser access to any laboratory record, report or report-check index.
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "labVerify", "tok1"), { businessId: RID, reportNo: "x" }); });
+  for (const n of closed) { await assertFails(getDoc(doc(sup, "labData", RID, n, "x1"))); await assertFails(setDoc(doc(sup, "labData", RID, n, "forged"), { name: "forged" })); }
+  await assertFails(getDoc(doc(sup, "labVerify", "tok1"))); await assertFails(getDoc(doc(owner, "labVerify", "tok1")));
   for (const n of closed) for (const who of [staff, owner, other, anon]) {
     await assertFails(getDoc(doc(who, "labData", RID, n, "x1")));
     await assertFails(getDocs(collection(who, "labData", RID, n)));

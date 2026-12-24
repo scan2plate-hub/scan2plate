@@ -1,19 +1,19 @@
-import { auth, db } from "./firebase.js?v=s2p-22d929651b71";
+import { auth, db } from "./firebase.js?v=s2p-86bb2f25c4d4";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-22d929651b71";
-import { can, labCan, labRoleName } from "./rbac.js?v=s2p-22d929651b71";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-22d929651b71";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-22d929651b71";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-22d929651b71";
-import { initBench } from "./lab-bench.js?v=s2p-22d929651b71";
-import { initDesign } from "./lab-design.js?v=s2p-22d929651b71";
-import { initCollection } from "./lab-collection.js?v=s2p-22d929651b71";
-import { initDashboard } from "./lab-dashboard.js?v=s2p-22d929651b71";
-import { initTeam } from "./lab-team.js?v=s2p-22d929651b71";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-22d929651b71";
+import { getBackendBaseUrl } from "./common.js?v=s2p-86bb2f25c4d4";
+import { can, labCan, labRoleName } from "./rbac.js?v=s2p-86bb2f25c4d4";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-86bb2f25c4d4";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-86bb2f25c4d4";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-86bb2f25c4d4";
+import { initBench } from "./lab-bench.js?v=s2p-86bb2f25c4d4";
+import { initDesign } from "./lab-design.js?v=s2p-86bb2f25c4d4";
+import { initCollection } from "./lab-collection.js?v=s2p-86bb2f25c4d4";
+import { initDashboard } from "./lab-dashboard.js?v=s2p-86bb2f25c4d4";
+import { initTeam } from "./lab-team.js?v=s2p-86bb2f25c4d4";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-86bb2f25c4d4";
 
-const state = { labRole: "", businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
+const state = { closed: false, readOnly: false, sub: null, labRole: "", businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 const lcan = permission => labCan(state.role, state.labRole, permission);
 
 // POST when a body is given, otherwise GET. Patients, orders and bills are only read through the API (limited by role and logged).
@@ -31,8 +31,29 @@ async function guarded(button, work) {
   finally { state.busy = false; if (button) button.disabled = false; }
 }
 
+// What the plan allows right now (the server enforces it; this only explains it and tidies the screen).
+async function loadSubscription() {
+  try {
+    const { subscription: sub, canRenew } = await api("/subscription");
+    state.sub = sub; state.readOnly = sub.locked && sub.readOnly; state.closed = sub.locked && !sub.readOnly;
+    const show = sub.message && sub.state !== "active";
+    $("subBanner").hidden = !show; if (!show) return;
+    const tone = sub.locked ? "bad" : ["grace", "renewal_due"].includes(sub.state) ? "warn" : "ok";
+    $("subBanner").className = `ph-notice ${tone}`;
+    $("subBanner").innerHTML = `<span>${esc(sub.message)}</span>${canRenew && sub.state !== "suspended" ? ' <button class="ph-btn small" type="button" id="subRenew">Renew or subscribe</button>' : ""}`;
+    const renew = $("subRenew");
+    if (renew) renew.addEventListener("click", () => {
+      const user = auth.currentUser, session = { uid: user.uid, email: user.email || "", name: "", role: "expired", restaurantId: state.businessId, permissions: [], assignedSection: "", assignedTable: "", kitchenAccess: false };
+      localStorage.setItem("scan2plate_user", JSON.stringify(session)); localStorage.setItem("scan2serve_user", JSON.stringify(session)); localStorage.setItem("scan2plate_last_restaurant_id", state.businessId);
+      location.assign("./renew.html");
+    });
+    if (state.closed) { document.querySelectorAll("#phTabs button").forEach(b => { b.hidden = true; }); document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = true; }); }
+    if (state.readOnly) for (const tab of ["dashboard", "new", "bench", "dues", "collection", "tests", "design"]) document.querySelector(`[data-tab="${tab}"]`).hidden = true;
+  } catch { /* the banner is a convenience: every route enforces the plan itself */ }
+}
+
 async function refresh() {
-  const work = [loadBilling(), dashboard.reload()];
+  const work = state.readOnly ? [] : [loadBilling(), dashboard.reload()];
   if (lcan("lab.register")) work.push(loadOrders(), runSearch(), runPatientSearch());
   await Promise.all(work).catch(() => {});
 }
@@ -59,7 +80,9 @@ onAuthStateChanged(auth, async user => {
     $("phName").textContent = mine.name || "Laboratory"; $("phRole").textContent = labRoleName(mine.role, mine.labRole);
     for (const need of ["manage", "bill", "collect", "register"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !lcan(`lab.${need}`); });
     document.querySelectorAll('[data-need="members"]').forEach(el => { el.hidden = !can(mine.role, "members.manage"); });
-    showTab("dashboard");
+    await loadSubscription();
+    if (state.closed) return;                                   // suspended or never paid: the banner says why; nothing else is offered
+    showTab(state.readOnly ? "orders" : "dashboard");
     $("oDate").value = todayIST(); $("sDate").value = todayIST();
     subscribe();
   } catch { notify("Could not load your laboratory. Check your connection and reload."); }
@@ -70,7 +93,7 @@ function subscribe() {
   onSnapshot(collection(db, `restaurants/${state.businessId}/lab_tests`), s => { state.tests = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.testsChanged(); renderTestPicker(); }, error => notify(`Could not load tests: ${error.message}`));
   onSnapshot(collection(db, `restaurants/${state.businessId}/lab_profiles`), snap => { state.profiles = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.setProfiles(state.profiles); renderPackagePicker(); }, () => {});
   if (lcan("lab.register")) loadOrders();
-  loadBilling();
+  if (!state.readOnly) loadBilling();
   // Refreshed every 20 s; the server logs one line per person per window, not one per refresh.
   setInterval(() => { if (!document.hidden && !state.busy && lcan("lab.register")) loadOrders(); }, 20_000);
 }

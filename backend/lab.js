@@ -49,7 +49,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { resolveAccess, clean } from "./access.js";
 import { can, labCan } from "../public/js/rbac.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
-import { isLegacyLocked } from "../public/js/subscription-core.js";
+import { labSubscription } from "../public/js/lab-subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill, toPaise,
   validatePatient, validateOrderTests, validateRefund, summariseCollection, isOverdue, validateOrderDetails, settle, validatePaymentAmount,
@@ -90,14 +90,17 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     if (recentlyLogged.size > 5000) for (const [k, t] of recentlyLogged) if (now - t > 10 * 60_000) recentlyLogged.delete(k);
     return true;
   };
-  const guard = permission => async (req, res, next) => {
+  // keepReadable: a laboratory whose plan has lapsed (but is not suspended) can still READ its own records, reports and exports.
+  // Anything that writes, and everything while suspended, stays closed.
+  const guard = (permission, { keepReadable = false } = {}) => async (req, res, next) => {
     try {
       const db = getFirestore();
       const access = await resolveAccess(db, req.user, req.params.businessId);
       if (!access || normalizeBusinessType(access.business.businessType) !== "laboratory") return res.status(404).json({ success: false, error: "Laboratory not found." });
       if (!labCan(access.role, access.labRole, permission)) return res.status(403).json({ success: false, error: "You do not have permission to do this." });
-      if (isLegacyLocked(access.business)) return res.status(402).json({ success: false, error: "This laboratory's subscription is not active. Renew it to continue." });
-      req.ctx = { db, ...access };
+      const subscription = labSubscription(access.business);
+      if (subscription.locked && !(subscription.readOnly && keepReadable)) return res.status(402).json({ success: false, error: subscription.message || "This laboratory's subscription is not active. Renew it to continue.", state: subscription.state });
+      req.ctx = { db, ...access, subscription };
       next();
     } catch (error) {
       console.error("lab guard failed:", error.message);
@@ -257,7 +260,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
 
 
   /* ---------- reads (limited by role, logged by id) ---------- */
-  router.get("/patients", limiter, verifyUser, guard("lab.register"), run(async (req, res) => {
+  router.get("/patients", limiter, verifyUser, guard("lab.register", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, q = clean(req.query.q, 60);
     if (q.length < 2) throw fail(400, "Type at least 2 characters to search.");
     const coll = db.collection(col(businessId, "lab_patients")), found = new Map();
@@ -271,7 +274,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     res.json({ success: true, patients });
   }));
 
-  router.get("/patients/:id", limiter, verifyUser, guard("lab.register"), run(async (req, res) => {
+  router.get("/patients/:id", limiter, verifyUser, guard("lab.register", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
     const snap = await db.doc(`${col(businessId, "lab_patients")}/${id}`).get();
     if (!snap.exists) throw fail(404, "Patient not found.");
@@ -279,7 +282,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     res.json({ success: true, patient: publicPatient(id, snap.data()) });
   }));
 
-  router.get("/orders", limiter, verifyUser, guard("lab.register"), run(async (req, res) => {
+  router.get("/orders", limiter, verifyUser, guard("lab.register", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, date = clean(req.query.date, 10) || todayIST();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw fail(400, "Enter a valid date.");
     const snap = await db.collection(col(businessId, "lab_orders")).where("date", "==", date).limit(500).get();
@@ -304,7 +307,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     res.json({ success: true, dues });
   }));
 
-  router.get("/patients/:id/export", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
+  router.get("/patients/:id/export", limiter, verifyUser, guard("lab.manage", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
     const snap = await db.doc(`${col(businessId, "lab_patients")}/${id}`).get();
     if (!snap.exists) throw fail(404, "Patient not found.");
@@ -506,6 +509,14 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     res.json({ success: true, refundDue });
   }));
 
+
+  /* ---------- subscription state (the owner can always see it, even when the laboratory is locked) ---------- */
+  router.get("/subscription", limiter, verifyUser, run(async (req, res) => {
+    const db = getFirestore(), access = await resolveAccess(db, req.user, req.params.businessId);
+    if (!access || normalizeBusinessType(access.business.businessType) !== "laboratory") throw fail(404, "Laboratory not found.");
+    const b = access.business;
+    res.json({ success: true, subscription: labSubscription(b), planName: clean(b.subscriptionPlanName, 60) || "", canRenew: access.role === "owner" || access.role === "admin" });
+  }));
 
   /* ---------- dashboard ---------- */
   // Counts of work waiting, for whoever may see the work list. Money figures only for those who may bill; patient names only for
@@ -826,7 +837,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
   router.post("/orders/:id/results/:testId/approve", limiter, verifyUser, guard("lab.approve"), review("approved", canApprove, r => r.status === "approved" ? "This result is already approved." : "A technologist must verify this result first."));
 
   /* ---------- report design ---------- */
-  router.get("/settings/report", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+  router.get("/settings/report", limiter, verifyUser, guard("lab.collect", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, business } = req.ctx;
     const snap = await db.doc(`${col(businessId, "lab_settings")}/report`).get();
     const saved = snap.exists ? snap.data() : null;
@@ -895,12 +906,12 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     res.status(201).json({ success: true, revision, reportNo: number, token });
   }));
 
-  router.get("/orders/:id/reports", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+  router.get("/orders/:id/reports", limiter, verifyUser, guard("lab.collect", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId } = req.ctx;
     const list = await reportsOf(db, businessId, clean(req.params.id, 60));
     res.json({ success: true, reports: list.map(r => ({ revision: r.revision, reportNo: r.reportNo, issuedOn: r.issuedOn, issuedAt: r.issuedAt, current: !r.supersededBy })) });
   }));
-  router.get("/orders/:id/reports/:n", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+  router.get("/orders/:id/reports/:n", limiter, verifyUser, guard("lab.collect", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, role } = req.ctx;
     const orderId = clean(req.params.id, 60), n = Math.floor(Number(req.params.n));
     if (!Number.isInteger(n) || n < 1) throw fail(400, "Choose a report revision.");

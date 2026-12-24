@@ -1,8 +1,8 @@
-import { auth } from "./firebase.js?v=s2p-22d929651b71";
+import { auth } from "./firebase.js?v=s2p-86bb2f25c4d4";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-22d929651b71";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-22d929651b71";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-22d929651b71";
+import { getBackendBaseUrl } from "./common.js?v=s2p-86bb2f25c4d4";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-86bb2f25c4d4";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-86bb2f25c4d4";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -35,6 +35,7 @@ function showTab(name) {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
   if (name === "audit") loadAudit();
+  if (name === "labs") loadLabs();
   if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
@@ -144,3 +145,36 @@ $("ivCsv").addEventListener("click", () => guarded($("ivCsv"), async () => {
   if (!response.ok) throw new Error("Could not download the CSV.");
   const a = document.createElement("a"); a.href = URL.createObjectURL(await response.blob()); a.download = "scan2plate-invoices.csv"; a.click(); URL.revokeObjectURL(a.href);
 }));
+
+/* ================= laboratories ================= */
+const LAB_STATE = { active: ["Active", "ok"], renewal_due: ["Renewal due", "warn"], trial: ["Trial", "ok"], grace: ["Grace period", "warn"], lapsed: ["Ended (read-only)", "bad"], awaiting_payment: ["Awaiting first payment", "warn"], suspended: ["Suspended", "bad"] };
+async function loadLabs() {
+  const qs = new URLSearchParams({ q: $("lbQ").value.trim(), state: $("lbState").value, limit: "100" });
+  try {
+    const r = await api(`/labs?${qs}`);
+    $("lbSummary").innerHTML = Object.entries(r.summary).map(([k, n]) => `<div class="ph-kpi"><b>${esc(n)}</b><span>${esc((LAB_STATE[k] || [k])[0])}</span></div>`).join("") || '<p class="ph-muted">No laboratories yet.</p>';
+    $("lbCount").textContent = `${r.total} match${r.total === 1 ? "" : "es"}`;
+    $("lbRows").innerHTML = r.labs.map(l => {
+      const s = l.subscription, [label, tone] = LAB_STATE[s.state] || [s.state, ""];
+      const detail = s.state === "trial" ? `trial ends ${day(s.trialEndsOn)}` : s.expiresOn ? `to ${day(s.expiresOn)}${s.daysLeft !== null ? ` (${s.daysLeft >= 0 ? `${s.daysLeft} days left` : `${-s.daysLeft} days ago`})` : ""}` : "no end date";
+      const suspended = s.state === "suspended";
+      return `<tr><td><strong>${esc(l.name)}</strong>${l.staging ? ' <span class="ph-tag warn">staging</span>' : ""}<br><small>${esc(l.id)}${l.city ? " · " + esc(l.city) : ""}</small></td>
+        <td>${esc(s.planName || "—")}<br><small>${esc(detail)}</small></td><td><span class="ph-tag ${tone}">${esc(label)}</span>${suspended && l.suspendedReason ? `<br><small>${esc(l.suspendedReason)}</small>` : ""}</td>
+        <td><div class="ph-actions" style="margin:0"><button class="ph-btn ghost small" type="button" data-lab-usage="${esc(l.id)}">Usage</button>${suspended ? `<button class="ph-btn small" type="button" data-lab-un="${esc(l.id)}">Reactivate</button>` : `<button class="ph-btn ghost small" type="button" data-lab-sus="${esc(l.id)}">Suspend</button>`}${!suspended && !l.trialGranted ? `<button class="ph-btn ghost small" type="button" data-lab-trial="${esc(l.id)}">Start trial</button>` : ""}</div></td></tr>`;
+    }).join("") || '<tr><td colspan="4" class="ph-muted">No laboratories match.</td></tr>';
+  } catch (error) { notify(error.message); }
+}
+let labTimer; $("lbQ").addEventListener("input", () => { clearTimeout(labTimer); labTimer = setTimeout(loadLabs, 300); }); $("lbState").addEventListener("change", loadLabs);
+$("lbRows").addEventListener("click", event => {
+  const usage = event.target.closest("[data-lab-usage]"), sus = event.target.closest("[data-lab-sus]"), un = event.target.closest("[data-lab-un]"), trial = event.target.closest("[data-lab-trial]");
+  if (usage) guarded(usage, async () => {
+    const r = await api(`/labs/${encodeURIComponent(usage.dataset.labUsage)}`), u = r.usage;
+    $("lbDetail").hidden = false;
+    $("lbDetail").innerHTML = `<h2>${esc(r.lab.name)}</h2><p class="ph-muted">Counts only. This view cannot show any patient, order, result or report.</p>
+      <div class="ph-kpis">${[["Patients", u.patients], ["Orders", u.orders], ["Orders, last 30 days", u.ordersLast30Days], ["Reports issued", u.reportsIssued], ["Active staff", u.staff]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>`;
+    $("lbDetail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  if (sus) { const reason = prompt("Why is this laboratory being suspended? Its staff are locked out of every screen until you reactivate it. Nothing is deleted, and reports already issued can still be checked by QR code."); if (reason) guarded(sus, async () => { await api(`/businesses/${encodeURIComponent(sus.dataset.labSus)}/suspend`, { reason }); notify("Laboratory suspended.", true); await loadLabs(); }); }
+  if (un && confirm("Reactivate this laboratory?")) guarded(un, async () => { await api(`/businesses/${encodeURIComponent(un.dataset.labUn)}/reactivate`, {}); notify("Laboratory reactivated.", true); await loadLabs(); });
+  if (trial) { const days = Number(prompt("Free trial length in days (1 to 60). A laboratory gets one trial.", "14")); if (days) guarded(trial, async () => { const r = await api(`/labs/${encodeURIComponent(trial.dataset.labTrial)}/trial`, { days }); notify(`Trial started. It ends on ${r.trialEndsOn}.`, true); await loadLabs(); }); }
+});
