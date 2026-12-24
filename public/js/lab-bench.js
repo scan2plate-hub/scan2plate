@@ -1,15 +1,16 @@
 /* Laboratory bench: the day's samples (collect, receive, process, complete, reject, recollect), barcode labels, and result entry.
    The rules (sample states, formulas, ranges, flags, barcode) live in lab-results-core.js, shared with the server, which
    recomputes and enforces everything: what this screen shows while typing is only a preview of the server's numbers. */
-import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-aea9290dfb7b";
+import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-93757c271fbd";
 
 const STEP = { pending: "Collected", collected: "Received", received: "Start processing", processing: "Complete" };
 const TO = { pending: "collected", collected: "received", received: "processing", processing: "completed" };
 const TAG = { pending: "warn", collected: "", received: "", processing: "", completed: "ok", rejected: "bad" };
 const LABEL = { pending: "Waiting", collected: "Collected", received: "Received", processing: "Processing", completed: "Completed", rejected: "Rejected" };
 
-export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter }) {
-  const ui = { samples: [], orders: new Map(), timer: null, rc: null, seq: 0 };
+export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, canVerify, canApprove }) {
+  const ui = { samples: [], orders: new Map(), timer: null, rc: null, seq: 0, signatories: null };
+  const STATE_TAG = { entered: "", verified: "ok", approved: "ok" };
 
   /* ---------- the worklist ---------- */
   async function load() {
@@ -97,27 +98,30 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter }) 
     try {
       const data = await api(`/orders/${encodeURIComponent(rc.orderId)}/results/${encodeURIComponent(testId)}`);
       if (ui.rc !== rc || rc.testId !== testId) return;
-      Object.assign(rc, { data, saved: { ...data.entered } });
+      Object.assign(rc, { data, saved: { ...data.entered }, amending: false });
+      $("rRemarks").value = data.remarks || ""; $("rReason").value = "";
       $("rNotice").textContent = !data.parameters.length ? "This test has no parameters yet. Add them in the Test catalogue." : data.canEnter ? "" : "Receive the sample before entering results.";
-      $("rHistory").innerHTML = data.history.length ? data.history.map(h => `<div>${esc(new Date(h.at).toLocaleString("en-IN"))} · ${esc(h.changes.length)} value(s)${h.reason ? ` · reason: ${esc(h.reason)}` : ""}</div>`).join("") : "No changes saved yet.";
-      draw(); $("rSave").disabled = !data.canEnter || !data.parameters.length;
+      $("rHistory").innerHTML = data.history.length ? data.history.map(h => `<div>${esc(new Date(h.at).toLocaleString("en-IN"))} · ${h.action ? esc(h.action) : `${esc((h.changes || []).length)} value(s)${h.amended ? " amended" : ""}`}${h.reason ? ` · reason: ${esc(h.reason)}` : ""}</div>`).join("") : "No changes saved yet.";
+      draw(); updateControls();
     } catch (error) { $("rRows").innerHTML = ""; notify(error.message); }
   }
   const patientFor = data => ({ gender: data.patient.gender, ageDays: data.patient.ageDays });
   function draw(keepFocus) {
-    const { data } = ui.rc, entered = current(), sheet = buildSheet(data.parameters, entered, patientFor(data));
+    const { data } = ui.rc, entered = current(), sheet = buildSheet(data.parameters, entered, patientFor(data)), editable = data.canEnter || ui.rc.amending;
     const active = keepFocus ? document.activeElement?.dataset?.code : "";
     $("rRows").innerHTML = sheet.rows.map(r => {
       const input = r.calculated ? `<strong data-calc="${esc(r.code)}">${r.value === null ? "—" : esc(r.value)}</strong>${r.note ? `<br><small>${esc(r.note)}</small>` : ""}`
-        : r.kind === "choice" ? `<select data-code="${esc(r.code)}" ${data.canEnter ? "" : "disabled"}><option value=""></option>${r.choices.map(c => `<option ${String(entered[r.code]) === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`
-        : `<input data-code="${esc(r.code)}" ${r.kind === "number" ? 'inputmode="decimal"' : 'maxlength="200"'} value="${esc(entered[r.code] ?? "")}" ${data.canEnter ? "" : "disabled"} aria-label="${esc(r.name)}" />`;
+        : r.kind === "choice" ? `<select data-code="${esc(r.code)}" ${editable ? "" : "disabled"}><option value=""></option>${r.choices.map(c => `<option ${String(entered[r.code]) === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`
+        : `<input data-code="${esc(r.code)}" ${r.kind === "number" ? 'inputmode="decimal"' : 'maxlength="200"'} value="${esc(entered[r.code] ?? "")}" ${editable ? "" : "disabled"} aria-label="${esc(r.name)}" />`;
       return `<tr><td><strong>${esc(r.name)}</strong>${r.calculated ? ' <small>calculated</small>' : ""}</td><td>${input}</td><td>${esc(r.unit)}</td><td>${rangeText(r.range)}</td><td>${flagTag(r)}</td></tr>`;
     }).join("");
     if (active) $("rRows").querySelector(`[data-code="${CSS.escape(active)}"]`)?.focus();
     const changed = Object.keys(ui.rc.saved).some(code => ui.rc.saved[code] !== undefined && ui.rc.saved[code] !== "" && String(entered[code] ?? "") !== String(ui.rc.saved[code]));
-    $("rReasonBox").hidden = !changed;
+    const remarksChanged = !!data.remarks && $("rRemarks").value !== data.remarks;
+    $("rReasonBox").hidden = !(changed || remarksChanged || ui.rc.amending);
   }
   const current = () => { const out = { ...ui.rc.saved }; for (const el of $("rRows").querySelectorAll("[data-code]")) { if (el.value === "") delete out[el.dataset.code]; else out[el.dataset.code] = el.value; } return out; };
+  $("rRemarks").addEventListener("input", () => { if (ui.rc) draw(true); });
   $("rRows").addEventListener("input", () => { if (ui.rc) draw(true); });
   $("rRows").addEventListener("change", () => { if (ui.rc) draw(true); });
   $("rSave").addEventListener("click", event => {
@@ -125,11 +129,50 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter }) 
     const entered = current(), values = {};
     for (const p of rc.data.parameters) if (!p.formula) values[p.code] = entered[p.code] ?? "";
     guarded(event.target, async () => {
-      const r = await api(`/orders/${encodeURIComponent(rc.orderId)}/results/${encodeURIComponent(rc.testId)}`, { values, reason: $("rReason").value });
+      const r = await api(`/orders/${encodeURIComponent(rc.orderId)}/results/${encodeURIComponent(rc.testId)}${rc.amending ? "/amend" : ""}`, { values, remarks: $("rRemarks").value, reason: $("rReason").value });
       $("rReason").value = "";
       notify(r.unchanged ? "Nothing changed." : r.complete ? "Results saved. All values entered." : "Results saved. Some values are still missing.", true);
-      rc.resultsByTest.set(rc.testId, { testId: rc.testId, complete: r.complete === true });
+      rc.resultsByTest.set(rc.testId, { testId: rc.testId, complete: r.complete === true, status: "entered" });
       renderTestButtons(rc.testId); await loadSheet(rc.testId);
+    });
+  });
+
+  /* ---------- review, amendment and reports ---------- */
+  function updateControls() {
+    const rc = ui.rc, d = rc.data, status = d.status || "";
+    $("rStatus").innerHTML = status ? `Status: <span class="ph-tag ${STATE_TAG[status] || ""}">${esc(status)}</span>${d.verifiedAt && status !== "entered" ? ` · verified ${esc(new Date(d.verifiedAt).toLocaleString("en-IN"))}` : ""}${d.approvedAt ? ` · approved ${esc(new Date(d.approvedAt).toLocaleString("en-IN"))}` : ""}${d.revision ? ` · revision ${esc(d.revision)}` : ""}` : "Nothing saved yet.";
+    $("rRemarks").disabled = !(d.canEnter || rc.amending);
+    $("rSave").hidden = !(d.canEnter || rc.amending); $("rSave").disabled = !d.parameters.length;
+    $("rSave").textContent = rc.amending ? "Save amendment" : "Save results";
+    $("rVerify").hidden = !(canVerify() && status === "entered" && d.complete);
+    $("rApprove").hidden = !(canApprove() && status === "verified");
+    $("rAmend").hidden = !(canApprove() && !!status && !d.canEnter && !rc.amending);   // locked or past the entry stage: an approver amends, with a reason
+    $("rIssue").hidden = !canApprove();
+    if (canApprove()) loadReports();
+  }
+  async function loadReports() {
+    const rc = ui.rc; if (!rc) return;
+    try {
+      if (!ui.signatories) { const { settings } = await api("/settings/report"); ui.signatories = settings.signatories || []; }
+      $("rSig").innerHTML = ui.signatories.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("") || '<option value="">No signatory yet (see Report design)</option>';
+      const { reports } = await api(`/orders/${encodeURIComponent(rc.orderId)}/reports`);
+      $("rReports").innerHTML = reports.length ? reports.map(r => `<div><a href="./lab-report.html?o=${encodeURIComponent(rc.orderId)}&n=${esc(r.revision)}" target="_blank" rel="noopener">${esc(r.reportNo)}${r.revision > 1 ? `-R${esc(r.revision - 1)}` : ""}</a> · issued ${esc(r.issuedOn)}${r.current ? "" : " · replaced"}</div>`).join("") : '<p class="ph-muted">No report issued yet.</p>';
+    } catch (error) { $("rReports").textContent = error.message; }
+  }
+  const review = (button, verb, done) => guarded(button, async () => {
+    const rc = ui.rc; await api(`/orders/${encodeURIComponent(rc.orderId)}/results/${encodeURIComponent(rc.testId)}/${verb}`, {});
+    notify(done, true); rc.resultsByTest.set(rc.testId, { ...(rc.resultsByTest.get(rc.testId) || { testId: rc.testId, complete: true }), status: verb === "verify" ? "verified" : "approved" });
+    renderTestButtons(rc.testId); await loadSheet(rc.testId);
+  });
+  $("rVerify").addEventListener("click", event => review(event.target, "verify", "Result verified."));
+  $("rApprove").addEventListener("click", event => review(event.target, "approve", "Result approved. It is now locked."));
+  $("rAmend").addEventListener("click", () => { ui.rc.amending = true; draw(); updateControls(); $("rReason").focus(); });
+  $("rIssueBtn").addEventListener("click", event => {
+    const rc = ui.rc; if (!rc) return;
+    guarded(event.target, async () => {
+      const r = await api(`/orders/${encodeURIComponent(rc.orderId)}/report`, { signatoryId: $("rSig").value });
+      notify(`Report ${r.reportNo}${r.revision > 1 ? ` revision ${r.revision}` : ""} issued.`, true);
+      await loadReports(); window.open(`./lab-report.html?o=${encodeURIComponent(rc.orderId)}&n=${r.revision}`, "_blank", "noopener");
     });
   });
 

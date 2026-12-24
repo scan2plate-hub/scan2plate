@@ -15,17 +15,17 @@
    hold no money secrets and are written straight to Firestore,
    where the Super Admin rules already apply.
 ========================================================= */
-import { db } from "./firebase.js?v=s2p-aea9290dfb7b";
+import { db } from "./firebase.js?v=s2p-93757c271fbd";
 import {
   collection, doc, addDoc, setDoc, deleteDoc, getDocs, onSnapshot, query, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { listBusinessTypes, businessTypeLabel, normalizeBusinessType } from "./business-types.js?v=s2p-aea9290dfb7b";
+import { listBusinessTypes, businessTypeLabel, normalizeBusinessType } from "./business-types.js?v=s2p-93757c271fbd";
 import {
   formatMoney, statusLabel, statusTone, toDate, planPrice, offerIsLive,
   normalizeCouponCode, isCouponOffer
-} from "./subscription-core.js?v=s2p-aea9290dfb7b";
-import { savePlan, clearSubscriptionCache } from "./subscription-client.js?v=s2p-aea9290dfb7b";
-import { getBackendBaseUrl } from "./common.js?v=s2p-aea9290dfb7b";
+} from "./subscription-core.js?v=s2p-93757c271fbd";
+import { savePlan, clearSubscriptionCache } from "./subscription-client.js?v=s2p-93757c271fbd";
+import { getBackendBaseUrl } from "./common.js?v=s2p-93757c271fbd";
 
 const esc = value => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")

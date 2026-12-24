@@ -18,6 +18,7 @@
       <button data-tab="patients">Patients</button>
       <button data-tab="dues" data-need="bill">Billing &amp; dues</button>
       <button data-tab="tests" data-need="manage">Test catalogue</button>
+      <button data-tab="design" data-need="manage">Report design</button>
     </nav>
     <a class="ph-link" href="./my-businesses.html">All businesses</a>
   </header>
@@ -89,9 +90,17 @@
         <div id="rTests" class="ph-actions"></div>
         <p id="rNotice" class="ph-muted" role="status"></p>
         <div class="ph-scroll"><table class="ph-table lab-sheet"><thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead><tbody id="rRows"></tbody></table></div>
+        <p id="rStatus" class="ph-muted" role="status"></p>
+        <label for="rRemarks">Remarks for the report (optional)</label><textarea id="rRemarks" maxlength="500" rows="2"></textarea>
         <div id="rReasonBox" hidden><label for="rReason">Reason for changing a saved result *</label><input id="rReason" maxlength="200" /></div>
-        <div class="ph-actions"><button id="rSave" class="ph-btn" type="button">Save results</button></div>
-        <p class="ph-muted">Calculated values and flags are worked out from your catalogue's formulas and ranges. They are for your technologist to check; approval and the printed report come in a later release.</p>
+        <div class="ph-actions"><button id="rSave" class="ph-btn" type="button">Save results</button><button id="rVerify" class="ph-btn" type="button" hidden>Verify</button><button id="rApprove" class="ph-btn" type="button" hidden>Approve</button><button id="rAmend" class="ph-btn ghost" type="button" hidden>Amend approved result</button></div>
+        <div id="rIssue" class="lab-issue" hidden>
+          <h3 class="lab-h">Report</h3>
+          <div class="ph-inline"><label for="rSig" class="lab-inline-label">Signatory</label><select id="rSig"></select><button id="rIssueBtn" class="ph-btn" type="button">Issue report</button></div>
+          <p class="ph-muted">A report contains every approved result of this order. A new revision is made only when approved content changes; the report number stays the same.</p>
+          <div id="rReports"></div>
+        </div>
+        <p class="ph-muted">Calculated values and flags are worked out from your catalogue's formulas and ranges, and are only as correct as the ranges you entered. A technologist verifies and an authorised approver signs off before a report can be issued.</p>
         <details><summary>History</summary><div id="rHistory" class="ph-muted"></div></details>
       </div>
     </section>
@@ -124,6 +133,30 @@
       <div class="ph-card"><h2>Balance due</h2><p class="ph-muted">Orders with money still to collect (cancelled orders are not listed).</p>
         <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Order</th><th>Patient</th><th>Total</th><th>Paid</th><th>Balance</th><th></th></tr></thead><tbody id="dueRows"></tbody></table></div></div>
       <div class="ph-card"><h2>Recent bills</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Bill</th><th>Date</th><th>Patient</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr></thead><tbody id="bRows"></tbody></table></div></div>
+    </section>
+
+    <section data-panel="design" hidden>
+      <form id="dForm" class="ph-card">
+        <h2>Report design</h2>
+        <p class="ph-muted">Everything printed on a report comes from what you enter here and from the approved results. Nothing is filled in for you, and a report cannot be issued until at least one signatory is added. Changing this later never changes a report that was already issued.</p>
+        <div class="ph-grid three">
+          <div><label for="dName">Laboratory name *</label><input id="dName" maxlength="100" /></div>
+          <div><label for="dPhone">Phone</label><input id="dPhone" maxlength="30" /></div>
+          <div><label for="dEmail">Email</label><input id="dEmail" maxlength="100" type="email" /></div>
+          <div><label for="dWeb">Website</label><input id="dWeb" maxlength="100" /></div>
+          <div><label for="dAcc">Registration / accreditation line (as you want it printed)</label><input id="dAcc" maxlength="120" /></div>
+        </div>
+        <label for="dAddr">Address</label><input id="dAddr" maxlength="200" />
+        <label for="dFoot">Footer note (printed at the end of every report)</label><input id="dFoot" maxlength="300" />
+        <label for="dLogo">Logo (PNG or JPEG, under about 100 KB)</label>
+        <div class="ph-inline"><input id="dLogo" type="file" accept="image/png,image/jpeg" /><button id="dLogoClear" class="ph-btn ghost" type="button">Remove logo</button></div>
+        <div id="dLogoPreview" class="lab-logo-preview"></div>
+        <h3 class="lab-h">Authorised signatories (up to 5)</h3>
+        <div id="dSigs"></div>
+        <div class="ph-actions"><button id="dAddSig" class="ph-btn ghost" type="button">+ Add signatory</button></div>
+        <label class="lab-check"><input id="dTwo" type="checkbox" /> Require a different person to approve than the one who verified</label>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save report design</button></div>
+      </form>
     </section>
 
     <section data-panel="tests" hidden>
@@ -187,6 +220,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-aea9290dfb7b"></script>
+  <script type="module" src="./js/lab.js?v=s2p-93757c271fbd"></script>
 </body>
 </html>
