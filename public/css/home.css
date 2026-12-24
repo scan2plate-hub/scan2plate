@@ -150,3 +150,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 /* Customer QR-ordering mode (same page, ?r=…): keep only the logo bar, as the old header did. */
 body.customer-menu-mode .h-nav,body.customer-menu-mode .h-menu-btn,body.customer-menu-mode .h-skip,body.customer-menu-mode .h-brand small{display:none}
 body.customer-menu-mode .h-bar{min-height:56px}
+
+/* Footer: the company block is shared with every page. Here the columns already hold the links, so show only the legal details. */
+.h-footer .seo-company-links{display:none}
+.h-footer .seo-company p{margin:3px 0}

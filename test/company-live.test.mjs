@@ -6,7 +6,7 @@ import vm from "node:vm";
 const pub = new URL("../public/", import.meta.url);
 const read = name => readFileSync(new URL(name, pub), "utf8");
 const company = JSON.parse(readFileSync(new URL("../content/company.json", import.meta.url), "utf8"));
-const FIELDS = ["legalName", "gstin", "pan", "cin", "tan", "address", "email"];
+const FIELDS = ["legalName", "gstin", "cin", "address", "email", "phone"];   // footer block; PAN and TAN live on About and Contact only
 
 test("every page with the company block marks each detail for live update and loads the updater", () => {
   const walk = dir => readdirSync(new URL(dir, pub)).flatMap(name => {

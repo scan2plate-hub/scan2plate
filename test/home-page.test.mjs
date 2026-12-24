@@ -95,3 +95,13 @@ test("every internal link and anchor on the landing resolves", () => {
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
   for (const [, href] of landing.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(href), `#${href}`);
 });
+
+test("footer shows only the legal essentials: name, CIN, GSTIN, address, email, phone; no PAN, TAN or price", () => {
+  const foot = html.slice(html.indexOf('<footer class="h-footer">'), html.indexOf("<!-- home:main:end -->"));
+  const t = foot.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  for (const v of ["SCAN2PLATE PRIVATE LIMITED", "U62091BR2026PTC088933", "10ABVCS4198Q1ZC", "Darbhanga, Bihar", "info@scan2plate.com", "9142579601"]) assert.ok(t.includes(v), v);
+  for (const v of ["PTNS23233A", "PAN", "TAN", "per business per month"]) assert.ok(!t.includes(v), `footer must not include ${v}`);
+  assert.ok(!/\bABVCS4198Q\b/.test(t), "PAN must not appear on its own (it is inside the GSTIN, which stays)");
+  for (const href of ["/privacy-policy", "/terms-of-service", "/refund-policy"]) assert.ok(foot.includes(`href="${href}"`), href);
+  assert.equal((t.match(/SCAN2PLATE PRIVATE LIMITED/g) || []).length, 1, "company name appears once");
+});

@@ -24,7 +24,10 @@ test("every indexable page with the standard footer carries the company block an
   assert.ok(marketing.length > 25);
   for (const file of marketing) {
     const html = read(`public/${file}`);
-    assert.ok(html.includes(company.gstin) && html.includes(company.cin) && html.includes(company.pan), `${file}: company block`);
+    assert.ok(html.includes(company.gstin) && html.includes(company.cin) && html.includes(company.phone), `${file}: company block`);
+    const footer = (html.split("s2p:company:start")[1] || "").split("s2p:company:end")[0];
+    assert.ok(!new RegExp(`\\b${company.pan}\\b`).test(footer) && !footer.includes(company.tan), `${file}: PAN and TAN are not in the footer`);
+    assert.ok(!/per business per month/.test(footer), `${file}: no price text in the footer`);
     for (const [label, href] of NAV_LINKS) assert.ok(html.includes(`<a href="${href}">${label}</a>`), `${file}: nav link ${label}`);
     assert.ok(html.includes("Get Started"), `${file}: Get Started`);
   }

@@ -299,7 +299,7 @@ function footer(companyBlock) {
   return `<footer class="h-footer">
       <div class="container">
         <div class="h-fgrid">
-          <div class="h-fbrand"><a class="h-brand" href="/"><img src="/assets/logo.PNG" alt="" width="40" height="40" loading="lazy" /><span><strong>SCAN2PLATE</strong><small>One Account. Multiple Businesses. Complete Control.</small></span></a><p>SCAN2PLATE PRIVATE LIMITED</p></div>
+          <div class="h-fbrand"><a class="h-brand" href="/"><img src="/assets/logo.PNG" alt="" width="40" height="40" loading="lazy" /><span><strong>SCAN2PLATE</strong><small>One Account. Multiple Businesses. Complete Control.</small></span></a></div>
           ${col("Products", [...PRODUCTS.map(p => [SHORT[p.id], `/products/${p.id}`]), ["All products", "/products"]])}
           ${col("Solutions", [...GROUPS.map(g => [g.name, "/industries"]), ["Pricing", "#pricing"], ["Download app", "/download", " data-open-download-modal"], ["Order food: delivery and takeaway", "/customer-order.html"]])}
           ${col("Support", [["Restaurant &amp; Hotel login", "/admin-login.html"], ["My Businesses (owner portal)", "/my-businesses.html"], ["Contact", "/contact"], ["Book a demo", "#demo"], ["About", "/about"], ["Help and FAQ", "#faq"]])}
