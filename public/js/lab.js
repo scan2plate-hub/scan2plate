@@ -1,12 +1,13 @@
-import { auth, db } from "./firebase.js?v=s2p-9b1c216971cc";
+import { auth, db } from "./firebase.js?v=s2p-aea9290dfb7b";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-9b1c216971cc";
-import { can } from "./rbac.js?v=s2p-9b1c216971cc";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-9b1c216971cc";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-9b1c216971cc";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-9b1c216971cc";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-9b1c216971cc";
+import { getBackendBaseUrl } from "./common.js?v=s2p-aea9290dfb7b";
+import { can } from "./rbac.js?v=s2p-aea9290dfb7b";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-aea9290dfb7b";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-aea9290dfb7b";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-aea9290dfb7b";
+import { initBench } from "./lab-bench.js?v=s2p-aea9290dfb7b";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-aea9290dfb7b";
 
 const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 
@@ -38,8 +39,8 @@ onAuthStateChanged(auth, async user => {
     if (!mine || normalizeBusinessType(mine.businessType) !== "laboratory") return location.replace("./my-businesses.html");
     state.role = mine.role; state.business = mine;
     $("phName").textContent = mine.name || "Laboratory"; $("phRole").textContent = mine.role;
-    for (const need of ["manage", "bill"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !can(mine.role, `lab.${need}`); });
-    $("oDate").value = todayIST();
+    for (const need of ["manage", "bill", "collect"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !can(mine.role, `lab.${need}`); });
+    $("oDate").value = todayIST(); $("sDate").value = todayIST();
     subscribe();
   } catch { notify("Could not load your laboratory. Check your connection and reload."); }
 });
@@ -77,6 +78,7 @@ async function runPatientSearch() {
 function showTab(name) {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
+  if (name === "bench" && state.businessId) bench.load();
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 
@@ -217,3 +219,6 @@ $("pForm").addEventListener("submit", event => { event.preventDefault(); guarded
 
 /* ================= test catalogue (see lab-catalogue.js) ================= */
 const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: () => state.tests, canManage: () => can(state.role, "lab.manage") });
+
+/* ================= samples and results (see lab-bench.js) ================= */
+const bench = initBench({ $, esc, notify, api, guarded, todayIST, canEnter: () => can(state.role, "lab.results") });

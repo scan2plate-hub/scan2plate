@@ -1,6 +1,6 @@
 /* Laboratory test catalogue screens: list with search and paging, the test form with its parameter and range editor,
    the import card, and profiles. The rules live in lab-catalogue-core.js (shared with the server, which enforces them). */
-import { ageToDays, prepareImport, parseCsv, MAX_AGE_DAYS, MAX_PARAMETERS, MAX_RANGES } from "./lab-catalogue-core.js?v=s2p-9b1c216971cc";
+import { ageToDays, prepareImport, parseCsv, MAX_AGE_DAYS, MAX_PARAMETERS, MAX_RANGES } from "./lab-catalogue-core.js?v=s2p-aea9290dfb7b";
 
 const PAGE = 50;
 
@@ -56,7 +56,7 @@ export function initCatalogue({ $, esc, inr, notify, api, guarded, getTests, can
   };
   const paramHtml = (p = {}) => {
     const kind = p.kind || "number";
-    return `<fieldset class="lab-param kind-${esc(kind)}" data-kind="${esc(kind)}"><legend>Parameter</legend>
+    return `<fieldset class="lab-param kind-${esc(kind)}" data-kind="${esc(kind)}" data-code="${esc(p.code || "")}"><legend>Parameter</legend>
       <div class="lab-param-head">
         <div><label>Name *</label><input data-f="name" maxlength="80" value="${esc(p.name || "")}" /></div>
         <div><label>Type</label><select data-f="kind"><option value="number"${kind === "number" ? " selected" : ""}>Number</option><option value="text"${kind === "text" ? " selected" : ""}>Text</option><option value="choice"${kind === "choice" ? " selected" : ""}>Choice</option></select></div>
@@ -64,6 +64,7 @@ export function initCatalogue({ $, esc, inr, notify, api, guarded, getTests, can
         <div class="num-only"><label>Decimals</label><input data-f="decimals" type="number" min="0" max="6" step="1" value="${esc(p.decimals ?? 1)}" /></div>
         <button type="button" class="lab-x" data-del-param aria-label="Remove this parameter">×</button>
       </div>
+      <div class="num-only"><label>Formula (optional: this result is then calculated, not typed)</label><input data-f="formula" maxlength="200" value="${esc(p.formula || "")}" placeholder="for example  part_a / part_b * 100" /><small class="ph-muted">Use other parameters by their name with underscores${p.code ? ` (this one is ${esc(p.code.replace(/-/g, "_"))})` : ""}. + - * / ( ) and ROUND, MIN, MAX, ABS.</small></div>
       <div class="choice-only"><label>Choices (separate with commas)</label><input data-f="choices" value="${esc((p.choices || []).join(", "))}" /></div>
       <div data-ranges>${(p.ranges || []).map(rangeHtml).join("")}</div>
       <div class="ph-actions"><button type="button" class="ph-btn ghost" data-add-range>+ Add reference range</button></div></fieldset>`;
@@ -79,7 +80,7 @@ export function initCatalogue({ $, esc, inr, notify, api, guarded, getTests, can
         else out.expected = val(r, "expected");
         return out;
       });
-      return { name: val(el, "name"), kind, unit: val(el, "unit"), decimals: val(el, "decimals"), choices: val(el, "choices"), ranges };
+      return { name: val(el, "name"), code: el.dataset.code || "", kind, unit: val(el, "unit"), decimals: val(el, "decimals"), choices: val(el, "choices"), formula: val(el, "formula"), ranges };
     });
   }
   $("tParams").addEventListener("click", event => {

@@ -5,6 +5,14 @@
      GET  /tests/:id                  one test's full definition with parameters and ranges (lab staff)
      POST /tests/import               bulk add/update tests by code; dryRun previews (manager+)
      POST /profiles                   a named bundle of tests with its own price (manager+)
+
+   Samples and results (Phase 2). Medical data: API only, role-limited, reads logged by id.
+     GET  /samples?date=&status=      the day's samples with their status (lab staff)
+     GET  /orders/:id/bench           an order's samples and which tests have results (lab staff)
+     POST /samples/:id/status         collected -> received -> processing -> completed, or rejected with a reason
+     POST /samples/:id/recollect      a new sample (new accession) after a rejection
+     GET  /orders/:id/results/:testId the result sheet for one test of an order (results permission)
+     POST /orders/:id/results/:testId save values; formulas and flags are computed here; a change to a saved value needs a reason
      POST /patients                   register; lab number issued here
      POST /orders                     register an order: tests, bill, sample number, first payment
      POST /orders/:id/status          sample collected -> processing -> report ready -> delivered
@@ -21,8 +29,8 @@
      GET  /patients/:id/export        everything held about a patient (manager+)
      POST /patients/:id/erase         remove a patient's personal details (manager+)
 
-   NO TEST RESULTS, no reports and no clinical notes are accepted or stored:
-   only who, which tests were ordered, the sample number, status and money.
+   Orders, bills and patients never carry test results or clinical notes: those fields are
+   refused. Results are accepted only through /orders/:id/results/:testId (Phase 2).
    Audit entries carry record ids and amounts, never a patient's name or phone.
    Refunds are NOT handled by the platform: a cancelled, already-paid order is
    flagged with the amount to hand back so a person settles it.
@@ -38,12 +46,13 @@ import {
   canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS
 } from "../public/js/lab-core.js";
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
+import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE_REASON_MIN, buildSheet, validateValue } from "../public/js/lab-results-core.js";
 
 // Patients, orders and bills hold personal data. They live OUTSIDE restaurants/{id}/ because the rules give a business's
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
 // lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs"]);
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -288,13 +297,14 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
     const snap = await db.doc(`${col(businessId, "lab_patients")}/${id}`).get();
     if (!snap.exists) throw fail(404, "Patient not found.");
-    const [orders, bills] = await Promise.all([
+    const [orders, bills, results] = await Promise.all([
       db.collection(col(businessId, "lab_orders")).where("patientId", "==", id).get(),
-      db.collection(col(businessId, "lab_bills")).where("patientId", "==", id).get()
+      db.collection(col(businessId, "lab_bills")).where("patientId", "==", id).get(),
+      db.collection(col(businessId, "lab_results")).where("patientId", "==", id).get()
     ]);
-    await audit(db, businessId, "patient_exported", req, role, { id, orders: orders.size, bills: bills.size });
+    await audit(db, businessId, "patient_exported", req, role, { id, orders: orders.size, bills: bills.size, results: results.size });
     const c = snap.data().consent;
-    res.json({ success: true, export: { patient: { ...publicPatient(id, snap.data()), consent: c ? { given: true, version: c.version } : null, erasedReason: snap.data().erasedReason || "" }, orders: orders.docs.map(stripTimes), bills: bills.docs.map(stripTimes), note: "Only the data this system holds: registration details, orders (tests, sample number, status) and bills. It holds no test results or reports." } });
+    res.json({ success: true, export: { patient: { ...publicPatient(id, snap.data()), consent: c ? { given: true, version: c.version } : null, erasedReason: snap.data().erasedReason || "" }, orders: orders.docs.map(stripTimes), bills: bills.docs.map(stripTimes), results: results.docs.map(stripTimes), note: "Only the data this system holds: registration details, orders (tests, sample number, status), bills and entered test results. Reports are not stored." } });
   }));
 
   // Removes a patient's personal details. Lab number, sample/bill numbers, tests and amounts stay: bills are accounting
@@ -382,6 +392,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       tx.set(orderRef, order);
     });
     await audit(db, businessId, "order_registered", req, role, { id: orderRef.id, receiptNo: bill.receiptNo, total: bill.total, paid: bill.paid, tests: order.tests.length, ...(discountPercent ? { discountPercent } : {}) });
+    try { await ensureSamples(db, businessId, orderRef.id, order); } catch (error) { console.warn("lab samples not created at registration (they are created when the bench is opened):", error.message); }
     res.status(201).json({ success: true, id: orderRef.id, sampleNo: order.sampleNo, bill: { ...bill, createdAt: undefined } });
   }));
 
@@ -449,6 +460,197 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     });
     await audit(db, businessId, "order_cancelled", req, role, { id: req.params.id, reason, refundDue });
     res.json({ success: true, refundDue });
+  }));
+
+
+  /* ---------- samples ---------- */
+  // One sample per sample type in an order. Created when the order is registered, or when the bench is first opened for an older
+  // order. The id is fixed (order + type) so creating twice, even at the same moment, can never make a duplicate.
+  async function ensureSamples(db, businessId, orderId, order) {
+    const plan = planSamples(order.sampleNo, order.tests || []), now = FieldValue.serverTimestamp();
+    if (!plan.length) return;
+    await db.runTransaction(async tx => {
+      const refs = plan.map(item => db.doc(`${col(businessId, "lab_samples")}/${orderId}_${item.sampleType}`));
+      const snaps = [];
+      for (const ref of refs) snaps.push(await tx.get(ref));
+      plan.forEach((item, i) => {
+        if (snaps[i].exists) return;
+        tx.set(refs[i], { orderId, patientId: order.patientId, labNo: order.labNo, date: order.date, accession: item.accession, sampleType: item.sampleType, testIds: item.testIds, status: "pending", attempt: 0, history: [], createdAt: now, updatedAt: now });
+      });
+    });
+  }
+  const isoNow = () => new Date().toISOString();
+  const publicSample = d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined });
+  async function loadOrder(db, businessId, id) {
+    const snap = await db.doc(`${col(businessId, "lab_orders")}/${clean(id, 60)}`).get();
+    if (!snap.exists) throw fail(404, "Order not found.");
+    return { id: snap.id, ...snap.data() };
+  }
+  const resultId = (orderId, testId) => `${orderId}_${testId}`;
+
+  router.get("/samples", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || "")) ? String(req.query.date) : todayIST();
+    const status = String(req.query.status || "open");
+    if (status !== "open" && status !== "all" && !SAMPLE_STATUSES.includes(status)) throw fail(400, "Choose a valid status.");
+    const snap = await db.collection(col(businessId, "lab_samples")).where("date", "==", date).get();
+    const open = new Set(["pending", "collected", "received", "processing"]);
+    const samples = snap.docs.map(publicSample).filter(x => status === "all" || (status === "open" ? open.has(x.status) : x.status === status)).sort((a, b) => String(a.accession).localeCompare(String(b.accession))).slice(0, 300);
+    if (firstLookRecently(`${req.user.uid}|samples|${date}`)) await audit(db, businessId, "samples_viewed", req, role, { date, count: samples.length });
+    res.json({ success: true, date, samples });
+  }));
+
+  router.get("/orders/:id/bench", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const order = await loadOrder(db, businessId, req.params.id);
+    if (order.status === "cancelled") throw fail(409, "This order was cancelled.");
+    await ensureSamples(db, businessId, order.id, order);
+    const [samples, results] = await Promise.all([
+      db.collection(col(businessId, "lab_samples")).where("orderId", "==", order.id).get(),
+      db.collection(col(businessId, "lab_results")).where("orderId", "==", order.id).get()
+    ]);
+    if (firstLookRecently(`${req.user.uid}|bench|${order.id}`)) await audit(db, businessId, "bench_viewed", req, role, { id: order.id });
+    res.json({
+      success: true,
+      order: { id: order.id, sampleNo: order.sampleNo, labNo: order.labNo, patientName: order.patientName, date: order.date, status: order.status, tests: (order.tests || []).map(t => ({ id: t.id, name: t.name, sampleType: t.sampleType })) },
+      samples: samples.docs.map(publicSample).sort((a, b) => String(a.accession).localeCompare(String(b.accession))),
+      results: results.docs.map(d => ({ testId: d.data().testId, complete: d.data().complete === true, flagged: d.data().flagged || 0 }))
+    });
+  }));
+
+  router.post("/samples/:id/status", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const to = String(req.body?.status || ""), reason = clean(req.body?.reason, 200);
+    if (!SAMPLE_STATUSES.includes(to) || to === "pending") throw fail(400, "Choose a valid status.");
+    if (to === "rejected" && reason.length < SAMPLE_REASON_MIN) throw fail(400, "Enter the reason for rejecting this sample.");
+    const ref = db.doc(`${col(businessId, "lab_samples")}/${clean(req.params.id, 80)}`);
+    const first = await ref.get();
+    if (!first.exists) throw fail(404, "Sample not found.");
+    const sample = first.data();
+    // Looked up outside the transaction: which tests of this sample have results, and which need them before it can be completed.
+    const resultSnaps = await Promise.all(sample.testIds.map(testId => db.doc(`${col(businessId, "lab_results")}/${resultId(sample.orderId, testId)}`).get()));
+    if (to === "rejected" && resultSnaps.some(r => r.exists)) throw fail(409, "Results have already been entered for this sample, so it cannot be rejected. Correct the results instead.");
+    if (to === "completed") {
+      for (let i = 0; i < sample.testIds.length; i++) {
+        const def = await db.doc(`${col(businessId, "lab_testdefs")}/${sample.testIds[i]}`).get();
+        const needs = def.exists && (def.data().parameters || []).length > 0;
+        if (needs && !(resultSnaps[i].exists && resultSnaps[i].data().complete === true)) throw fail(409, "Enter every result for this sample before completing it.");
+      }
+    }
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref), s = snap.data();
+      if (!canMoveSample(s.status, to)) throw fail(409, `A sample that is ${s.status} cannot be marked ${to}.`);
+      const history = [...(s.history || []), { status: to, at: isoNow(), by: req.user.uid, ...(reason ? { reason } : {}) }].slice(-50);
+      tx.update(ref, { status: to, history, [`${to}At`]: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), ...(to === "rejected" ? { rejectedReason: reason } : {}) });
+    });
+    await audit(db, businessId, `sample_${to}`, req, role, { id: ref.id, accession: sample.accession });
+    res.json({ success: true });
+  }));
+
+  router.post("/samples/:id/recollect", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const ref = db.doc(`${col(businessId, "lab_samples")}/${clean(req.params.id, 80)}`);
+    let created = null;
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "Sample not found.");
+      const old = snap.data();
+      if (old.status !== "rejected") throw fail(409, "Only a rejected sample can be recollected.");
+      if (old.recollected) throw fail(409, "A new sample was already requested for this one.");
+      const attempt = (Number(old.attempt) || 0) + 1, now = FieldValue.serverTimestamp();
+      const next = db.doc(`${col(businessId, "lab_samples")}/${old.orderId}_${old.sampleType}_r${attempt}`);
+      created = { id: next.id, accession: recollectAccession(old.accession, attempt) };
+      tx.set(next, { orderId: old.orderId, patientId: old.patientId, labNo: old.labNo, date: old.date, accession: created.accession, sampleType: old.sampleType, testIds: old.testIds, status: "pending", attempt, recollectOf: ref.id, history: [], createdAt: now, updatedAt: now });
+      tx.update(ref, { recollected: true, recollectedAs: next.id, updatedAt: now });
+    });
+    await audit(db, businessId, "sample_recollect", req, role, { id: ref.id, newId: created.id });
+    res.status(201).json({ success: true, ...created });
+  }));
+
+  /* ---------- results ---------- */
+  const ENTRY_STATES = new Set(["received", "processing"]);
+  async function resultContext(db, businessId, orderId, testId) {
+    const order = await loadOrder(db, businessId, orderId);
+    if (order.status === "cancelled") throw fail(409, "This order was cancelled.");
+    const line = (order.tests || []).find(t => t.id === testId);
+    if (!line) throw fail(404, "That test is not part of this order.");
+    await ensureSamples(db, businessId, order.id, order);
+    const samples = (await db.collection(col(businessId, "lab_samples")).where("orderId", "==", order.id).get()).docs.map(publicSample);
+    // The newest sample of the matching type that carries this test (a recollection replaces a rejected one).
+    const sample = samples.filter(x => x.testIds.includes(testId)).sort((a, b) => (b.attempt || 0) - (a.attempt || 0))[0] || null;
+    const [patientSnap, defSnap, resultSnap] = await Promise.all([
+      db.doc(`${col(businessId, "lab_patients")}/${order.patientId}`).get(),
+      db.doc(`${col(businessId, "lab_testdefs")}/${testId}`).get(),
+      db.doc(`${col(businessId, "lab_results")}/${resultId(order.id, testId)}`).get()
+    ]);
+    const patient = patientSnap.exists ? patientSnap.data() : {};
+    const existing = resultSnap.exists ? resultSnap.data() : null;
+    // A saved result keeps the definition it was entered against, so a later catalogue edit cannot silently re-judge it.
+    const parameters = existing ? existing.parameters : defSnap.exists ? defSnap.data().parameters || [] : [];
+    const version = existing ? existing.testVersion : defSnap.exists ? defSnap.data().version || 1 : 1;
+    return { order, line, sample, patient, existing, parameters, version, onDate: new Date(`${order.date}T12:00:00Z`) };
+  }
+  const ageText = days => (days === null || days === undefined ? "" : days < 60 ? `${days} days` : days < 730 ? `${Math.floor(days / 30)} months` : `${Math.floor(days / 365)} years`);
+  const sheetPayload = (c, entered) => {
+    const sheet = buildSheet(c.parameters, entered, c.patient, c.onDate);
+    return { sheet, patient: { labNo: c.order.labNo, name: c.order.patientName, gender: c.patient.gender || "", age: ageText(sheet.context.ageDays), ageDays: sheet.context.ageDays } };
+  };
+
+  router.get("/orders/:id/results/:testId", limiter, verifyUser, guard("lab.results"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const c = await resultContext(db, businessId, clean(req.params.id, 60), clean(req.params.testId, 60));
+    const entered = c.existing?.entered || {};
+    const { sheet, patient } = sheetPayload(c, entered);
+    if (firstLookRecently(`${req.user.uid}|results|${c.order.id}|${c.line.id}`)) await audit(db, businessId, "results_viewed", req, role, { orderId: c.order.id, testId: c.line.id });
+    res.json({
+      success: true, test: { id: c.line.id, name: c.line.name }, version: c.version, parameters: c.parameters, entered, patient,
+      sample: c.sample ? { id: c.sample.id, accession: c.sample.accession, status: c.sample.status } : null, canEnter: !!c.sample && ENTRY_STATES.has(c.sample.status),
+      rows: sheet.rows, complete: c.existing?.complete === true, history: (c.existing?.history || []).slice(-20).reverse()
+    });
+  }));
+
+  router.post("/orders/:id/results/:testId", limiter, verifyUser, guard("lab.results"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const orderId = clean(req.params.id, 60), testId = clean(req.params.testId, 60);
+    const submitted = req.body?.values;
+    if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) throw fail(400, "Send the values to save.");
+    const c = await resultContext(db, businessId, orderId, testId);
+    if (!c.sample || !ENTRY_STATES.has(c.sample.status)) throw fail(409, "Receive the sample before entering results.");
+    if (!c.parameters.length) throw fail(400, "This test has no parameters. Add them in the test catalogue first.");
+    const byCode = new Map(c.parameters.map(p => [p.code, p]));
+    const previous = c.existing?.entered || {}, next = { ...previous }, changes = [];
+    for (const [code, raw] of Object.entries(submitted)) {
+      const p = byCode.get(code);
+      if (!p) throw fail(400, `Unknown parameter ${clean(code, 20)}.`);
+      if (p.formula) continue;                                           // calculated here; anything sent for it is ignored
+      const checked = validateValue(p, raw);
+      if (!checked.ok) throw fail(400, checked.error);
+      const before = previous[code] ?? null;
+      if (before === checked.value) continue;
+      changes.push({ code, from: before, to: checked.value });
+      if (checked.value === null) delete next[code]; else next[code] = checked.value;
+    }
+    if (!changes.length) return res.json({ success: true, unchanged: true });
+    const corrected = changes.some(x => x.from !== null);
+    const reason = clean(req.body?.reason, 200);
+    if (corrected && reason.length < SAMPLE_REASON_MIN) throw fail(400, "Enter the reason for changing a saved result.");
+    const sheet = buildSheet(c.parameters, next, c.patient, c.onDate);
+    if (sheet.problems.length) throw fail(400, sheet.problems[0]);
+    const complete = c.parameters.filter(p => !p.formula).every(p => next[p.code] !== undefined && next[p.code] !== null);
+    const flagged = sheet.rows.filter(r => r.flag && r.flag !== "normal").length;
+    const ref = db.doc(`${col(businessId, "lab_results")}/${resultId(orderId, testId)}`);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref), live = snap.exists ? snap.data() : null;
+      if (!!live !== !!c.existing || (live && (live.history || []).length !== (c.existing.history || []).length)) throw fail(409, "These results were just changed by someone else. Reload and try again.");
+      const history = [...(live?.history || []), { at: isoNow(), by: req.user.uid, changes, ...(corrected ? { reason } : {}) }].slice(-200);
+      const now = FieldValue.serverTimestamp();
+      tx.set(ref, {
+        orderId, testId, testName: c.line.name, testVersion: c.version, sampleId: c.sample.id, patientId: c.order.patientId, labNo: c.order.labNo, date: c.order.date,
+        parameters: c.parameters, entered: next, complete, flagged, status: "entered", history, updatedBy: req.user.uid, updatedAt: now, ...(live ? {} : { createdAt: now, createdBy: req.user.uid })
+      });
+    });
+    await audit(db, businessId, corrected ? "result_corrected" : "result_saved", req, role, { orderId, testId, changed: changes.length, flagged });
+    res.json({ success: true, complete, flagged, rows: sheet.rows });
   }));
 
   return router;

@@ -13,8 +13,9 @@
    1 year = 365 days when entered in those units: an approximation the lab
    chooses its bands around).
 ========================================================= */
-import { validateTest } from "./lab-core.js?v=s2p-9b1c216971cc";
-import { GST_RATES } from "./billing-core.js?v=s2p-9b1c216971cc";
+import { validateTest } from "./lab-core.js?v=s2p-aea9290dfb7b";
+import { GST_RATES } from "./billing-core.js?v=s2p-aea9290dfb7b";
+import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-aea9290dfb7b";
 
 export const PARAM_KINDS = ["number", "text", "choice"];
 export const SEXES = ["any", "male", "female"];
@@ -125,7 +126,7 @@ export function validateParameter(input = {}) {
     ranges.push(r.value);
   }
   if (findRangeOverlap(ranges)) return { ok: false, error: `${name}: two ranges for the same sex cover the same ages.` };
-  return { ok: true, value: { name, code: codeOf(input.code || name), kind, unit: kind === "number" ? text(input.unit, 20) : "", decimals: kind === "number" ? decimals : 0, choices, ranges, heading: text(input.heading, 80) } };
+  return { ok: true, value: { name, code: codeOf(input.code || name), kind, unit: kind === "number" ? text(input.unit, 20) : "", decimals: kind === "number" ? decimals : 0, choices, ranges, heading: text(input.heading, 80), formula: kind === "number" ? String(input.formula ?? "").trim().slice(0, MAX_FORMULA_LENGTH + 1) : "" } };
 }
 
 /** A test: the existing front-office fields plus category, preparation, method and parameters. */
@@ -143,6 +144,9 @@ export function validateTestDefinition(input = {}) {
     seen.add(code);
     parameters.push({ ...p.value, code, order: parameters.length + 1 });
   }
+  const refs = new Set();
+  for (const p of parameters) { const ref = refOf(p.code); if (refs.has(ref)) errors.push(`Parameters ${p.code} and another one share the formula name ${ref}.`); refs.add(ref); }
+  if (!errors.length) { const formulaError = checkFormulas(parameters); if (formulaError) errors.push(formulaError); }
   return {
     ok: !errors.length, errors,
     value: { ...base.value, category: text(input.category, 60), preparation: text(input.preparation, 400), method: text(input.method, 80), parameters }
