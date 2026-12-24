@@ -1,0 +1,24 @@
+[
+  {
+    "name": "Sample panel (fictional)",
+    "code": "SP1",
+    "price": 100,
+    "category": "Sample group 1",
+    "sampleType": "blood",
+    "preparation": "Example preparation text",
+    "parameters": [
+      {
+        "name": "Analyte A",
+        "kind": "number",
+        "unit": "u",
+        "decimals": 1,
+        "ranges": [
+          { "sex": "any", "ageMinDays": 0, "ageMaxDays": 4380, "low": 1, "high": 2, "note": "Made-up numbers. Replace with your laboratory's validated ranges." },
+          { "sex": "male", "ageMinDays": 4380, "low": 10, "high": 20, "criticalLow": 5, "criticalHigh": 40 },
+          { "sex": "female", "ageMinDays": 4380, "low": 8, "high": 18 }
+        ]
+      },
+      { "name": "Colour", "kind": "choice", "choices": ["Pale", "Dark"], "ranges": [{ "expected": "Pale" }] }
+    ]
+  }
+]

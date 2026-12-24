@@ -1,7 +1,10 @@
 /* =========================================================
    LABORATORY FRONT-OFFICE API  (/api/lab/:businessId)
 
-     POST /tests                      the test catalogue and prices (manager+)
+     POST /tests                      the test catalogue: prices, parameters, units, reference ranges (manager+)
+     GET  /tests/:id                  one test's full definition with parameters and ranges (lab staff)
+     POST /tests/import               bulk add/update tests by code; dryRun previews (manager+)
+     POST /profiles                   a named bundle of tests with its own price (manager+)
      POST /patients                   register; lab number issued here
      POST /orders                     register an order: tests, bill, sample number, first payment
      POST /orders/:id/status          sample collected -> processing -> report ready -> delivered
@@ -31,14 +34,16 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill, toPaise,
-  validateTest, validatePatient, validateOrderTests, validateOrderDetails, settle, validatePaymentAmount,
+  validatePatient, validateOrderTests, validateOrderDetails, settle, validatePaymentAmount,
   canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS
 } from "../public/js/lab-core.js";
+import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
 
 // Patients, orders and bills hold personal data. They live OUTSIDE restaurants/{id}/ because the rules give a business's
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills"]);
+// lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -89,21 +94,109 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
   };
 
   /* ---------- test catalogue ---------- */
+  // The list document (name, price, sample, category, parameter count) is what every screen reads live. The definition
+  // (parameters, units, reference ranges) is a second document read on demand. A save that sends no `parameters` keeps the
+  // parameters already stored, so the older catalogue form cannot wipe them. Every definition change raises `version`.
+  const testRefs = (db, businessId, id) => ({ list: db.doc(`${col(businessId, "lab_tests")}/${id}`), def: db.doc(`${col(businessId, "lab_testdefs")}/${id}`) });
+
   router.post("/tests", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
     const { db, businessId, role } = req.ctx;
-    const checked = validateTest(req.body);
+    const checked = validateTestDefinition(req.body);
     if (!checked.ok) throw fail(400, checked.errors[0]);
     const id = clean(req.body.id, 60), now = FieldValue.serverTimestamp();
+    const sendsParameters = Array.isArray(req.body.parameters);
     if (id) {
-      const ref = db.doc(`${col(businessId, "lab_tests")}/${id}`);
-      if (!(await ref.get()).exists) throw fail(404, "Test not found.");
-      await ref.set({ ...checked.value, updatedAt: now }, { merge: true });      // orders already placed keep the price they were placed at
-      await audit(db, businessId, "test_updated", req, role, { id });
+      const refs = testRefs(db, businessId, id);
+      if (!(await refs.list.get()).exists) throw fail(404, "Test not found.");
+      const before = await refs.def.get();
+      const previous = before.exists ? before.data() : {};
+      const parameters = sendsParameters ? checked.value.parameters : previous.parameters || [];
+      const version = (Number(previous.version) || 0) + 1;
+      const value = { ...checked.value, parameters };
+      const batch = db.batch();
+      batch.set(refs.list, { ...listFields(value), version, updatedAt: now }, { merge: true });      // orders already placed keep the price they were placed at
+      batch.set(refs.def, { parameters, version, updatedAt: now, updatedBy: req.user.uid }, { merge: true });
+      await batch.commit();
+      await audit(db, businessId, "test_updated", req, role, { id, version });
+      return res.json({ success: true, id, version });
+    }
+    const listRef = db.collection(col(businessId, "lab_tests")).doc();
+    const refs = testRefs(db, businessId, listRef.id);
+    const batch = db.batch();
+    batch.set(refs.list, { ...listFields(checked.value), version: 1, createdAt: now, updatedAt: now });
+    batch.set(refs.def, { parameters: checked.value.parameters, version: 1, createdAt: now, updatedAt: now, updatedBy: req.user.uid });
+    await batch.commit();
+    await audit(db, businessId, "test_created", req, role, { id: listRef.id });
+    res.status(201).json({ success: true, id: listRef.id });
+  }));
+
+  router.get("/tests/:id", limiter, verifyUser, guard("lab.collect"), run(async (req, res) => {
+    const { db, businessId } = req.ctx;
+    const id = clean(req.params.id, 60);
+    const refs = testRefs(db, businessId, id);
+    const [list, def] = await Promise.all([refs.list.get(), refs.def.get()]);
+    if (!list.exists) throw fail(404, "Test not found.");
+    res.json({ success: true, test: { id, ...list.data(), createdAt: undefined, updatedAt: undefined, parameters: def.exists ? def.data().parameters || [] : [], version: def.exists ? def.data().version || 1 : 1 } });
+  }));
+
+  // Bulk add or update by CODE. A dry run changes nothing and says how many would be created, updated or refused. A real run
+  // refuses to start while any row is invalid unless the caller says skipInvalid, so nothing is silently dropped.
+  router.post("/tests/import", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const prepared = prepareImport(req.body.rows);
+    if (!prepared.ok) throw fail(400, prepared.error);
+    const existing = new Map();
+    for (const doc of (await db.collection(col(businessId, "lab_tests")).get()).docs) { const code = doc.data().code; if (code) existing.set(code, doc.id); }
+    const good = prepared.items.filter(i => i.ok);
+    const updates = good.filter(i => i.value.code && existing.has(i.value.code)).length;
+    const summary = { total: prepared.items.length, valid: good.length, invalid: prepared.invalid, wouldCreate: good.length - updates, wouldUpdate: updates };
+    const problems = prepared.items.filter(i => !i.ok).slice(0, 50).map(i => ({ row: i.row, errors: i.errors }));
+    if (req.body.dryRun === true) return res.json({ success: true, dryRun: true, ...summary, problems });
+    if (prepared.invalid && req.body.skipInvalid !== true) throw fail(400, `${prepared.invalid} row(s) have problems. Fix them, or import only the valid rows.`);
+    if (!good.length) throw fail(400, "There are no valid rows to import.");
+    const now = FieldValue.serverTimestamp();
+    let created = 0, updated = 0;
+    for (let i = 0; i < good.length; i += 100) {                           // 2 writes per test: stay well under the 500-write batch limit
+      const batch = db.batch();
+      for (const item of good.slice(i, i + 100)) {
+        const known = item.value.code ? existing.get(item.value.code) : "";
+        const id = known || db.collection(col(businessId, "lab_tests")).doc().id;
+        const refs = testRefs(db, businessId, id);
+        const hasParameters = item.value.parameters.length > 0;
+        if (known) {
+          batch.set(refs.list, { ...listFields(item.value), updatedAt: now }, { merge: true });
+          if (hasParameters) batch.set(refs.def, { parameters: item.value.parameters, updatedAt: now, updatedBy: req.user.uid }, { merge: true });
+          updated++;
+        } else {
+          batch.set(refs.list, { ...listFields(item.value), version: 1, createdAt: now, updatedAt: now });
+          batch.set(refs.def, { parameters: item.value.parameters, version: 1, createdAt: now, updatedAt: now, updatedBy: req.user.uid });
+          if (item.value.code) existing.set(item.value.code, id);
+          created++;
+        }
+      }
+      await batch.commit();
+    }
+    await audit(db, businessId, "catalogue_imported", req, role, { created, updated, skipped: prepared.invalid });
+    res.json({ success: true, dryRun: false, created, updated, skipped: prepared.invalid, problems });
+  }));
+
+  /* ---------- profiles and packages ---------- */
+  router.post("/profiles", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const checked = validateProfile(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    for (const testId of checked.value.testIds) if (!(await db.doc(`${col(businessId, "lab_tests")}/${testId}`).get()).exists) throw fail(400, "One of the chosen tests is not in your catalogue.");
+    const id = clean(req.body.id, 60), now = FieldValue.serverTimestamp();
+    if (id) {
+      const ref = db.doc(`${col(businessId, "lab_profiles")}/${id}`);
+      if (!(await ref.get()).exists) throw fail(404, "Profile not found.");
+      await ref.set({ ...checked.value, updatedAt: now }, { merge: true });
+      await audit(db, businessId, "profile_updated", req, role, { id });
       return res.json({ success: true, id });
     }
-    const ref = db.collection(col(businessId, "lab_tests")).doc();
+    const ref = db.collection(col(businessId, "lab_profiles")).doc();
     await ref.set({ ...checked.value, createdAt: now, updatedAt: now });
-    await audit(db, businessId, "test_created", req, role, { id: ref.id });
+    await audit(db, businessId, "profile_created", req, role, { id: ref.id });
     res.status(201).json({ success: true, id: ref.id });
   }));
 

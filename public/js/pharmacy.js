@@ -1,14 +1,14 @@
-import { auth, db } from "./firebase.js?v=s2p-69fedba253bb";
+import { auth, db } from "./firebase.js?v=s2p-9b1c216971cc";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, doc, getDoc, onSnapshot, query, orderBy, limit
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-69fedba253bb";
-import { can } from "./rbac.js?v=s2p-69fedba253bb";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-69fedba253bb";
+import { getBackendBaseUrl } from "./common.js?v=s2p-9b1c216971cc";
+import { can } from "./rbac.js?v=s2p-9b1c216971cc";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-9b1c216971cc";
 import {
   computeBill, stockAlerts, todayIST, expiryStatus, CASHIER_MAX_DISCOUNT_PERCENT
-} from "./pharmacy-core.js?v=s2p-69fedba253bb";
+} from "./pharmacy-core.js?v=s2p-9b1c216971cc";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));

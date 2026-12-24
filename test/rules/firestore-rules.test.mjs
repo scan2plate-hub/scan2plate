@@ -726,9 +726,10 @@ test("invoices: the queue, the issued invoices and the counters are closed to ev
 /* ================= phase 4: laboratory front office ================= */
 
 test("laboratory: staff can read the test catalogue only; patients, orders and bills (labData/) are closed to every browser, owner included", async () => {
-  const closed = ["lab_patients", "lab_orders", "lab_bills"];
+  const closed = ["lab_patients", "lab_orders", "lab_bills", "lab_testdefs"];
   await env.withSecurityRulesDisabled(async ctx => {
     await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_tests", "x1"), { name: "seed" });
+    await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_profiles", "x1"), { name: "seed" });
     for (const n of closed) await setDoc(doc(ctx.firestore(), "labData", RID, n, "x1"), { name: "seed", total: 1 });
   });
   await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "lab_tests", "x1")));
@@ -736,6 +737,10 @@ test("laboratory: staff can read the test catalogue only; patients, orders and b
   await assertFails(getDoc(doc(other, "restaurants", RID, "lab_tests", "x1")));
   await assertFails(getDoc(doc(anon, "restaurants", RID, "lab_tests", "x1")));
   await assertFails(setDoc(doc(staff, "restaurants", RID, "lab_tests", "new"), { name: "forged" }));
+  await assertSucceeds(getDoc(doc(staff, "restaurants", RID, "lab_profiles", "x1")));
+  await assertFails(getDoc(doc(other, "restaurants", RID, "lab_profiles", "x1")));
+  await assertFails(getDoc(doc(anon, "restaurants", RID, "lab_profiles", "x1")));
+  await assertFails(setDoc(doc(staff, "restaurants", RID, "lab_profiles", "new"), { name: "forged" }));
   for (const n of closed) for (const who of [staff, owner, other, anon]) {
     await assertFails(getDoc(doc(who, "labData", RID, n, "x1")));
     await assertFails(getDocs(collection(who, "labData", RID, n)));

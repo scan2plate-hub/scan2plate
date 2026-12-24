@@ -1,11 +1,12 @@
-import { auth, db } from "./firebase.js?v=s2p-69fedba253bb";
+import { auth, db } from "./firebase.js?v=s2p-9b1c216971cc";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-69fedba253bb";
-import { can } from "./rbac.js?v=s2p-69fedba253bb";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-69fedba253bb";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-69fedba253bb";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-69fedba253bb";
+import { getBackendBaseUrl } from "./common.js?v=s2p-9b1c216971cc";
+import { can } from "./rbac.js?v=s2p-9b1c216971cc";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-9b1c216971cc";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-9b1c216971cc";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-9b1c216971cc";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-9b1c216971cc";
 
 const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 
@@ -45,7 +46,8 @@ onAuthStateChanged(auth, async user => {
 
 function subscribe() {
   // The test catalogue holds no personal data, so it can still be read live.
-  onSnapshot(collection(db, `restaurants/${state.businessId}/lab_tests`), s => { state.tests = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); renderTests(); renderTestPicker(); }, error => notify(`Could not load tests: ${error.message}`));
+  onSnapshot(collection(db, `restaurants/${state.businessId}/lab_tests`), s => { state.tests = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.testsChanged(); renderTestPicker(); }, error => notify(`Could not load tests: ${error.message}`));
+  onSnapshot(collection(db, `restaurants/${state.businessId}/lab_profiles`), snap => catalogue.setProfiles(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name))), () => {});
   loadOrders(); loadBilling();
   // Refreshed every 20 s; the server logs one line per person per window, not one per refresh.
   setInterval(() => { if (!document.hidden && !state.busy) loadOrders(); }, 20_000);
@@ -213,19 +215,5 @@ $("pForm").addEventListener("submit", event => { event.preventDefault(); guarded
   $("pForm").hidden = true; notify(r.labNo ? `Patient registered. Lab number ${r.labNo}.` : "Patient saved.", true);
 }); });
 
-/* ================= test catalogue ================= */
-function renderTests() {
-  const q = $("tFilter").value.trim().toLowerCase();
-  $("tRows").innerHTML = state.tests.filter(t => !q || `${t.name} ${t.code || ""}`.toLowerCase().includes(q)).map(t => `<tr><td><strong>${esc(t.name)}</strong>${t.code ? ` <small>${esc(t.code)}</small>` : ""}${t.active === false ? ' <span class="ph-tag">off</span>' : ""}${t.fasting ? " <small>fasting</small>" : ""}</td><td>${esc(t.sampleType)}</td><td>${inr(t.price)}${t.gstPercent ? ` <small>+GST ${esc(t.gstPercent)}%</small>` : ""}</td><td>${esc(t.turnaroundHours)} h</td><td><button class="ph-btn ghost small" type="button" data-edit="${esc(t.id)}">Edit</button></td></tr>`).join("") || '<tr><td colspan="5" class="ph-muted">No tests yet.</td></tr>';
-}
-$("tFilter").addEventListener("input", renderTests);
-function openTest(t) {
-  $("tForm").hidden = false; $("tId").value = t?.id || ""; $("tFormTitle").textContent = t ? `Edit ${t.name}` : "Add test";
-  $("tName").value = t?.name || ""; $("tCode").value = t?.code || ""; $("tPrice").value = t?.price ?? ""; $("tSample").value = t?.sampleType || "blood"; $("tHours").value = t?.turnaroundHours ?? 24; $("tFasting").value = t?.fasting ? "1" : "0"; $("tGst").value = String(t?.gstPercent ?? 0); $("tActive").value = t?.active === false ? "0" : "1";
-}
-$("tNew").addEventListener("click", () => openTest(null)); $("tCancel").addEventListener("click", () => { $("tForm").hidden = true; });
-$("tRows").addEventListener("click", event => { const b = event.target.closest("[data-edit]"); if (b) openTest(state.tests.find(t => t.id === b.dataset.edit)); });
-$("tForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
-  await api("/tests", { id: $("tId").value, name: $("tName").value, code: $("tCode").value, price: $("tPrice").value, sampleType: $("tSample").value, turnaroundHours: Number($("tHours").value), fasting: $("tFasting").value === "1", gstPercent: Number($("tGst").value), active: $("tActive").value === "1" });
-  $("tForm").hidden = true; notify("Test saved.", true);
-}); });
+/* ================= test catalogue (see lab-catalogue.js) ================= */
+const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: () => state.tests, canManage: () => can(state.role, "lab.manage") });
