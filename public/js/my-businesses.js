@@ -1,11 +1,11 @@
-import { auth } from "./firebase.js?v=s2p-445da4e4b2bb";
+import { auth } from "./firebase.js?v=s2p-69fedba253bb";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-445da4e4b2bb";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-445da4e4b2bb";
-import { getBackendBaseUrl } from "./common.js?v=s2p-445da4e4b2bb";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-69fedba253bb";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-69fedba253bb";
+import { getBackendBaseUrl } from "./common.js?v=s2p-69fedba253bb";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -116,7 +116,14 @@ async function loadBusinesses() {
     $("listMsg").textContent = "";
     renderBusinesses();
   } catch (error) {
-    $("listMsg").textContent = `${error.message} The server may be starting up; please retry in a moment.`;
+    // Existing restaurants and hotels can always open their panel through the original admin login,
+    // which does not depend on this page's server route.
+    const msg = $("listMsg");
+    msg.textContent = `${error.message} The server may be starting up; please retry in a moment. `;
+    const link = document.createElement("a");
+    link.href = "/admin-login.html";
+    link.textContent = "Open your restaurant or hotel panel with the admin login instead.";
+    msg.appendChild(link);
   }
 }
 

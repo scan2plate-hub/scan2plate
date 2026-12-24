@@ -7,22 +7,22 @@ import { validateLead, LEAD_CATEGORIES } from "../public/js/lead-core.js";
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const part = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
 const landing = part("<!-- home:header:start", "<!-- home:main:end -->");
-const cards = part('id="industries"', 'id="one-account"');
+const cards = part('id="industries"', 'id="solutions"');
 const text = landing.replace(/<[^>]+>/g, " ").replace(/&#8377;/g, "₹").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 test("every catalogue product has exactly one card linking to its page, with the catalogue's status", () => {
   for (const p of PRODUCTS) {
-    const card = cards.match(new RegExp(`<article class="h-card" id="app-${p.id}">[\\s\\S]*?</article>`))[0];
+    const card = cards.match(new RegExp(`<article class="h-card rv" id="app-${p.id}"[^>]*>[\\s\\S]*?</article>`))[0];
     assert.equal(card.split(`href="/products/${p.id}"`).length - 1, 1, `${p.id} link`);
     assert.equal(card.includes("Available now"), p.launched === true, `${p.id} available`);
     assert.equal(card.includes("Coming soon"), p.launched !== true, `${p.id} soon`);
   }
-  assert.equal((cards.match(/class="h-card"/g) || []).length, PRODUCTS.length);
+  assert.equal((cards.match(/class="h-card rv"/g) || []).length, PRODUCTS.length);
 });
 
 test("only Restaurant and Hotel are offered for sign-up; the rest have no buy button", () => {
   assert.deepEqual(PRODUCTS.filter(p => p.launched).map(p => p.id).sort(), ["hotel", "restaurant"]);
-  const pricing = part('id="pricing"', 'id="why"');
+  const pricing = part('id="pricing"', 'id="demo"');
   assert.equal((pricing.match(/data-open-checkout/g) || []).length, 1);
 });
 
@@ -35,7 +35,7 @@ test("price is stated per business, GST-inclusive, and never as one price for ev
 });
 
 test("the pricing illustration is computed from the data-price attribute", () => {
-  assert.match(landing, /class="h-eq" data-price="499"/);
+  assert.match(landing, /class="h-eq rv" data-price="499"/);
   assert.equal((landing.match(/name="calc"/g) || []).length, PRODUCTS.length);
 });
 
@@ -54,7 +54,7 @@ test("unbuilt hardware is never presented as available", () => {
 });
 
 test("hospital and laboratory are described as front-office tools", () => {
-  const sol = part('id="solutions"', 'id="hardware"');
+  const sol = part('id="solutions"', 'id="one-account"');
   assert.match(sol, /stores no medical records/);
   assert.match(sol, /stores no test results/);
 });
@@ -85,7 +85,8 @@ test("FAQ has the ten questions and the page keeps the customer ordering screen 
 test("header has Products and Solutions menus, Login and Get Started, and a skip link", () => {
   const head = part("<!-- home:header:start", "<!-- home:header:end -->");
   assert.equal((head.match(/class="h-dd-item"/g) || []).length, PRODUCTS.length);
-  assert.match(head, /href="\/my-businesses.html">Login/);
+  assert.match(head, /href="\/admin-login.html"[^>]*>Login/, "the original login must stay one click away");
+  assert.match(head, /href="\/my-businesses.html">My Businesses/);
   assert.match(head, /Get Started/);
   assert.match(head, /h-skip/);
 });
@@ -93,4 +94,14 @@ test("header has Products and Solutions menus, Login and Get Started, and a skip
 test("every internal link and anchor on the landing resolves", () => {
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
   for (const [, href] of landing.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(href), `#${href}`);
+});
+
+test("footer shows only the legal essentials: name, CIN, GSTIN, address, email, phone; no PAN, TAN or price", () => {
+  const foot = html.slice(html.indexOf('<footer class="h-footer">'), html.indexOf("<!-- home:main:end -->"));
+  const t = foot.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  for (const v of ["SCAN2PLATE PRIVATE LIMITED", "U62091BR2026PTC088933", "10ABVCS4198Q1ZC", "Darbhanga, Bihar", "info@scan2plate.com", "9142579601"]) assert.ok(t.includes(v), v);
+  for (const v of ["PTNS23233A", "PAN", "TAN", "per business per month"]) assert.ok(!t.includes(v), `footer must not include ${v}`);
+  assert.ok(!/\bABVCS4198Q\b/.test(t), "PAN must not appear on its own (it is inside the GSTIN, which stays)");
+  for (const href of ["/privacy-policy", "/terms-of-service", "/refund-policy"]) assert.ok(foot.includes(`href="${href}"`), href);
+  assert.equal((t.match(/SCAN2PLATE PRIVATE LIMITED/g) || []).length, 1, "company name appears once");
 });

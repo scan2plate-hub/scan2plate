@@ -16,6 +16,7 @@
       if (!FIELD.test(key) || typeof company[key] !== "string" || !company[key]) continue;
       node.textContent = company[key];
       if (node.hasAttribute("data-co-mail")) node.setAttribute("href", "mailto:" + encodeURIComponent(company[key]).replace(/%40/g, "@"));
+      if (node.hasAttribute("data-co-tel")) node.setAttribute("href", "tel:" + company[key].replace(/[^+\d]/g, ""));
     }
   }
 

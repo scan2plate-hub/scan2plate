@@ -36,13 +36,14 @@ export function navBlock() {
 }
 
 export function companyBlock() {
+  const tel = company.phone.replace(/[^+\d]/g, "");
   return `${CO_START}
     <div class="container seo-company">
-      <p><strong data-co="legalName">${company.legalName}</strong> &middot; <span data-co="tagline">${company.tagline}</span></p>
-      <p>GSTIN <span data-co="gstin">${company.gstin}</span> &middot; PAN <span data-co="pan">${company.pan}</span> &middot; CIN <span data-co="cin">${company.cin}</span> &middot; TAN <span data-co="tan">${company.tan}</span></p>
-      <p>Subscription: &#8377;499 per business per month, inclusive of GST.</p>
-      <p>Registered address: <span data-co="address">${company.address}</span></p>
-      <p><a data-co="email" data-co-mail href="mailto:${company.email}">${company.email}</a> &middot; <a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
+      <p><strong data-co="legalName">${company.legalName}</strong></p>
+      <p>CIN <span data-co="cin">${company.cin}</span> &middot; GSTIN <span data-co="gstin">${company.gstin}</span></p>
+      <p>Registered office: <span data-co="address">${company.address}</span></p>
+      <p><a data-co="email" data-co-mail href="mailto:${company.email}">${company.email}</a> &middot; <a data-co="phone" data-co-tel href="tel:${tel}">${company.phone}</a></p>
+      <p class="seo-company-links"><a href="/products">Products</a> &middot; <a href="/industries">Industries</a> &middot; <a href="/pricing">Pricing</a></p>
     </div>
     <script defer src="/js/company-live.js"></script>
     ${CO_END}`;

@@ -7,8 +7,8 @@
    covers its start date and end date INCLUSIVE, so a 30-day plan starting
    on the 1st ends on the 30th.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-445da4e4b2bb";
-export * from "./billing-core.js?v=s2p-445da4e4b2bb";
+import { GST_RATES } from "./billing-core.js?v=s2p-69fedba253bb";
+export * from "./billing-core.js?v=s2p-69fedba253bb";
 
 export const EXPIRING_SOON_DAYS = 7;
 export const MAX_FREEZE_DAYS = 90;

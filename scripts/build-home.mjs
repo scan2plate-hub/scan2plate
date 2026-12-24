@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { PRODUCTS, MONTHLY_PRICE_PAISE } from "../public/js/products-catalog.js";
 import { COPY } from "../content/products.mjs";
-import { BULLETS, GROUPS, SOLUTIONS, PLATFORM, HARDWARE, WHY, FAQ } from "../content/home.mjs";
+import { BULLETS, GROUPS, SOLUTIONS, HARDWARE, FAQ, ROTATE, SHOWCASE, HOW, FEATURES, WHY_SIMPLE } from "../content/home.mjs";
 import { ICONS, UI_ICONS } from "./lib/icons.mjs";
 import { companyBlock } from "./lib/site-chrome.mjs";
 import { LEAD_CATEGORIES } from "../public/js/lead-core.js";
@@ -58,7 +58,8 @@ function header() {
         <a href="/about">About</a>
         <a href="/contact">Support</a>
         <span class="h-nav-actions">
-          <a class="h-link" href="/my-businesses.html">Login</a>
+          <a class="h-link" href="/admin-login.html" title="Restaurant and hotel admin login">Login</a>
+          <a class="h-link" href="/my-businesses.html">My Businesses</a>
           <a class="btn btn-primary h-cta" href="/my-businesses.html">Get Started</a>
         </span>
       </nav>
@@ -67,64 +68,111 @@ function header() {
   <!-- home:header:end -->`;
 }
 
+/* ---------------- mockups (HTML/CSS illustrations with sample data; no real figures) ---------------- */
+const win = (title, body, cls = "") => `<div class="h-win ${cls}"><div class="h-win-bar"><span class="h-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>${title}</b></div><div class="h-win-body">${body}</div></div>`;
+const spark = (d, cls = "") => `<svg class="h-spark ${cls}" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true"><path class="h-spark-fill" d="${d} L120 40 L0 40Z"/><path class="h-spark-line" pathLength="1" d="${d}"/></svg>`;
+const LINE = "M0 30 C12 26 18 14 30 18 S52 32 64 22 S88 6 100 12 S114 8 120 4";
+const bars = (arr) => `<div class="h-bars2" aria-hidden="true">${arr.map((h, i) => `<i style="--h:${h}%;--i:${i}"></i>`).join("")}</div>`;
+const rows = list => list.map(([a, b, c]) => `<div class="h-row"><span>${a}</span><em>${b}</em>${c ? `<b class="h-pill ${c[0]}">${c[1]}</b>` : ""}</div>`).join("");
+
+function heroDash() {
+  return `<div class="h-stage" data-parallax>
+          <div class="h-layer h-l-main">${win("SCAN2PLATE · Business Overview", `
+            <div class="h-dash2">
+              <aside aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></aside>
+              <div class="h-dash2-main">
+                <div class="h-kpis2"><div><small>Today's sales</small><strong>${inr(48250)}</strong></div><div><small>Open orders</small><strong>12</strong></div><div><small>Low stock</small><strong>3 items</strong></div></div>
+                <div class="h-chart"><div class="h-chart-head"><b>Revenue</b><span>Last 7 days</span></div>${spark(LINE, "big")}</div>
+                <div class="h-split">
+                  <div class="h-mini"><b>Orders</b>${rows([["Table 4", "3 items", ["ok", "Served"]], ["Table 7", "5 items", ["warn", "Preparing"]], ["Takeaway", "2 items", ["info", "New"]]])}</div>
+                  <div class="h-mini"><b>Inventory</b>${bars([70, 45, 82, 30, 60, 52])}</div>
+                </div>
+              </div>
+            </div>`)}</div>
+          <div class="h-layer h-l-card h-l-sales"><small>Sales</small><strong>${inr(48250)}</strong>${spark("M0 32 C20 30 30 14 50 18 S84 8 120 6", "mini")}</div>
+          <div class="h-layer h-l-card h-l-order"><span class="h-live" aria-hidden="true"></span><div><strong>New order</strong><small>Table 7 · 5 items</small></div></div>
+          <div class="h-layer h-l-card h-l-bill"><small>Bill #1042</small><div class="h-bill-l"><span>Paneer tikka</span><b>${inr(260)}</b></div><div class="h-bill-l"><span>Butter naan ×2</span><b>${inr(80)}</b></div><div class="h-bill-l t"><span>Total</span><b>${inr(340)}</b></div></div>
+          <div class="h-layer h-l-phone"><div class="h-phone" aria-hidden="true"><i class="h-notch"></i><div class="h-phone-in"><small>My Businesses</small><div class="h-pb"><span>Restaurant</span><b class="h-pill ok">Active</b></div><div class="h-pb"><span>Hotel</span><b class="h-pill ok">Active</b></div><div class="h-pb dim"><span>Laboratory</span><b class="h-pill soon">Soon</b></div>${bars([40, 62, 50, 78])}</div></div></div>
+        </div>`;
+}
+
+const SCREENS = {
+  restaurant: () => win("Restaurant · Tables and bill", `<div class="h-two"><div class="h-tables">${["T1:free", "T2:busy", "T3:busy", "T4:free", "T5:bill", "T6:free", "T7:busy", "T8:free"].map(x => { const [n, st] = x.split(":"); return `<span class="h-t ${st}">${n}</span>`; }).join("")}</div><div class="h-ticket"><b>Table 7</b><div class="h-bill-l"><span>Veg biryani</span><b>${inr(220)}</b></div><div class="h-bill-l"><span>Masala dosa</span><b>${inr(140)}</b></div><div class="h-bill-l"><span>Lassi ×2</span><b>${inr(120)}</b></div><div class="h-bill-l t"><span>Total</span><b>${inr(480)}</b></div><u>Print bill</u></div></div>`),
+  hotel: () => win("Hotel · Rooms", `<div class="h-rooms">${[101, 102, 103, 104, 201, 202, 203, 204, 301, 302, 303, 304].map((n, i) => `<span class="h-room ${["occ", "vac", "vac", "cln", "occ", "occ", "vac", "cln", "vac", "occ", "vac", "vac"][i]}">${n}</span>`).join("")}</div><div class="h-legend"><i class="vac"></i>Vacant <i class="occ"></i>Occupied <i class="cln"></i>Housekeeping</div>`),
+  hospital: () => win("Hospital · OPD queue", `<div class="h-now"><small>Now serving</small><strong>Token 12</strong><em>Dr. Sample · OPD</em></div>${rows([["Token 13", "Registered", ["info", "Waiting"]], ["Token 14", "Registered", ["info", "Waiting"]], ["Token 11", "Fee paid", ["ok", "Done"]]])}`),
+  laboratory: () => win("Laboratory · Samples", rows([["Sample L-2041", "Blood test", ["warn", "Collected"]], ["Sample L-2042", "Urine test", ["info", "Processing"]], ["Sample L-2040", "Lipid profile", ["ok", "Ready"]], ["Sample L-2039", "Thyroid", ["ok", "Delivered"]]])),
+  pharmacy: () => win("Pharmacy · Batches", `<div class="h-tbl"><div class="h-th"><span>Medicine</span><span>Batch</span><span>Expiry</span></div>${[["Medicine A", "B-101", "Mar 2027", ""], ["Medicine B", "B-087", "Jan 2027", "warn"], ["Medicine C", "B-054", "Expired", "bad"], ["Medicine D", "B-112", "Aug 2027", ""]].map(r => `<div class="h-tr ${r[3]}"><span>${r[0]}</span><span>${r[1]}</span><span>${r[2]}</span></div>`).join("")}</div>`),
+  retail: () => win("Retail · Counter", `<div class="h-ticket w"><b>Bill</b><div class="h-bill-l"><span>Shirt · M · Blue</span><b>${inr(899)}</b></div><div class="h-bill-l"><span>Shirt · L · White</span><b>${inr(899)}</b></div><div class="h-bill-l"><span>Belt · 34</span><b>${inr(499)}</b></div><div class="h-bill-l t"><span>Total</span><b>${inr(2297)}</b></div><u>Scan barcode</u></div>`)
+};
+
 /* ---------------- hero ---------------- */
-const HERO_TILES = ["restaurant", "hotel", "hospital", "laboratory", "school", "pharmacy", "retail", "photography"];
-const BARS = { restaurant: [38, 54, 46, 70, 62], hotel: [30, 44, 58, 50, 66], hospital: [42, 36, 52, 48, 60], laboratory: [26, 40, 34, 56, 48], school: [50, 46, 58, 54, 62], pharmacy: [34, 48, 44, 60, 52], retail: [40, 52, 36, 64, 58], photography: [22, 38, 30, 46, 42] };
 function hero() {
-  const tiles = HERO_TILES.map(id => `<div class="h-tile"><div class="h-tile-top">${industryIcon(id)}<strong>${SHORT[id].replace(" Management", "").replace(" / College", "")}</strong></div><div class="h-bars" aria-hidden="true">${BARS[id].map(h => `<i style="height:${h}%"></i>`).join("")}</div>${chip(P[id])}</div>`).join("");
-  return `<section class="h-hero" aria-labelledby="heroTitle">
-      <div class="container h-hero-grid">
-        <div class="h-hero-copy">
+  return `<section class="h-hero2" aria-labelledby="heroTitle">
+      <div class="container">
+        <div class="h-hero2-copy">
           <span class="h-eyebrow">MULTI-INDUSTRY BUSINESS SOFTWARE</span>
-          <h1 id="heroTitle">Every Business.<br /><span>One Platform.</span></h1>
-          <p class="h-lead">Smart billing and business management software for restaurants, hotels, hospitals, laboratories, schools, pharmacies, retail shops and more.</p>
-          <p class="h-sub">Manage billing, inventory, customers, staff and daily operations with software designed for your industry.</p>
-          <div class="h-actions">
-            <a class="btn btn-primary h-btn-lg" href="#industries">Explore All Software ${ui("arrow")}</a>
+          <h1 id="heroTitle"><span class="h-rv-line">Every Business.</span><span class="h-rv-line h-or">One Powerful Platform.</span></h1>
+          <p class="h-rotor" aria-live="off"><span class="h-rotor-in" data-rotor="${ROTATE.join("|")}">${ROTATE[0]}</span></p>
+          <p class="h-lead">Powerful business management software designed to simplify billing, operations, inventory and growth, across every industry.</p>
+          <div class="h-actions h-center">
+            <a class="btn btn-primary h-btn-lg" href="#industries">Explore Products ${ui("arrow")}</a>
             <a class="btn btn-outline h-btn-lg" href="#demo">Book a Free Demo</a>
           </div>
-          <ul class="h-benefits" aria-label="Key benefits">
+          <ul class="h-benefits h-center" aria-label="Key benefits">
             <li>${ui("check")}One Owner Account</li>
             <li>${ui("check")}Industry-Specific Applications</li>
             <li>${ui("check")}Centralised Business Management</li>
           </ul>
-          <p class="h-price-line">Starting at <strong>${inr(PRICE)}/month</strong> per business application, inclusive of GST.</p>
         </div>
-        <figure class="h-dash" aria-label="Illustration of the SCAN2PLATE owner dashboard">
-          <div class="h-dash-card">
-            <div class="h-dash-head"><span class="h-dots" aria-hidden="true"><i></i><i></i><i></i></span><strong>Business Overview</strong><span class="h-sample">Sample data</span></div>
-            <div class="h-kpis">
-              <div><small>Total revenue</small><strong>${inr(248500)}</strong><em>this month</em></div>
-              <div><small>Active businesses</small><strong>3</strong><em>of 8 shown</em></div>
-              <div><small>Subscriptions</small><strong>${inr(PRICE * 3)}</strong><em>per month</em></div>
-            </div>
-            <div class="h-tiles">${tiles}</div>
-          </div>
-          <figcaption>Representative product illustration with sample figures. Each application has its own dashboard today. The combined owner dashboard is in development.</figcaption>
-        </figure>
+        ${heroDash()}
+        <p class="h-caption">Illustration of the SCAN2PLATE interface with sample data. Each application has its own screens; the combined owner dashboard is in development.</p>
       </div>
     </section>`;
 }
 
 /* ---------------- industry cards ---------------- */
 function industries() {
-  const cards = PRODUCTS.map(p => {
-    const learn = `<a class="h-card-link" href="/products/${p.id}">Explore Software ${ui("arrow")}</a>`;
+  const cards = PRODUCTS.map((p, i) => {
+    const learn = `<a class="h-card-link" href="/products/${p.id}">Explore ${ui("arrow")}</a>`;
     const extra = p.launched ? "" : `<a class="h-card-notify" href="#demo" data-software="${p.id}">Request a demo</a>`;
-    return `<article class="h-card" id="app-${p.id}">
-          <header>${industryIcon(p.id)}${chip(p)}</header>
+    return `<article class="h-card rv" id="app-${p.id}" style="--i:${i % 5}">
+          <div class="h-art" aria-hidden="true"><span class="h-art-orb"></span>${industryIcon(p.id)}</div>
+          <header>${chip(p)}</header>
           <h3>${esc(p.name)}</h3>
           <p>${esc(COPY[p.id].short)}</p>
-          <ul>${BULLETS[p.id].map(b => `<li>${ui("check")}${esc(b)}</li>`).join("")}</ul>
+          <ul>${BULLETS[p.id].slice(0, 3).map(b => `<li>${ui("check")}${esc(b)}</li>`).join("")}</ul>
           <footer>${learn}${extra}</footer>
         </article>`;
   }).join("\n        ");
   return `<section class="h-section" id="industries" aria-labelledby="indTitle">
       <div class="container">
-        <div class="h-head"><span class="h-kicker">Software</span><h2 id="indTitle">Choose Software for Your Business</h2><p>Powerful, specialised applications for the way your business works.</p></div>
-        <p class="h-note">Restaurant and Hotel are open for sign-up today. The other applications are marked Coming soon and cannot be bought yet.</p>
+        <div class="h-head rv"><span class="h-kicker">Industries</span><h2 id="indTitle">One Platform. Multiple Industries.</h2><p>Purpose-built software to help different businesses manage their daily operations with confidence.</p></div>
+        <p class="h-note rv">Restaurant and Hotel are open for sign-up today. The other applications are marked Coming soon and cannot be bought yet.</p>
         <div class="h-cards">
         ${cards}
+        </div>
+      </div>
+    </section>`;
+}
+
+/* ---------------- interactive product showcase ---------------- */
+function showcase() {
+  const tabs = SHOWCASE.map((id, i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${industryIcon(id)}<span>${SHORT[id].replace(" Management", "").replace(" & Clothing", "")}</span></button>`).join("\n          ");
+  const panels = SHOWCASE.map((id, i) => { const p = P[id]; return `<div class="h-panel" role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}"${i === 0 ? "" : " hidden"} tabindex="0">
+          <div class="h-panel-copy"><span class="h-kicker">${esc(SHORT[id])}</span><h3>${esc(SOLUTIONS[id][0])}</h3><p>${esc(SOLUTIONS[id][1])}</p>
+          <ul>${BULLETS[id].map(b => `<li>${ui("check")}${esc(b)}</li>`).join("")}</ul>
+          <p class="h-panel-meta">${chip(p)} <a class="btn ${p.launched ? "btn-primary" : "btn-outline"}" href="/products/${id}">${p.launched ? "See how it works" : "Read the product page"} ${ui("arrow")}</a></p>
+          ${id === "restaurant" ? `<p class="h-panel-meta">Ordering food? <a href="/customer-order.html">Order delivery or takeaway</a> from restaurants that offer it.</p>` : ""}</div>
+          <figure class="h-panel-shot">${SCREENS[id]()}<figcaption>Illustration with sample data, not a customer screenshot.</figcaption></figure>
+        </div>`; }).join("\n        ");
+  return `<section class="h-section h-dark" id="solutions" aria-labelledby="solTitle">
+      <div class="container">
+        <div class="h-head rv"><span class="h-kicker">Product</span><h2 id="solTitle">Powerful Software. Built for Your Business.</h2><p>Choose an industry to see what its application does.</p></div>
+        <div class="h-tabs rv" data-tabs>
+          <div class="h-tablist" role="tablist" aria-label="Industries">
+          ${tabs}
+          </div>
+        ${panels}
         </div>
       </div>
     </section>`;
@@ -136,65 +184,81 @@ function oneAccount() {
   const total = DEFAULT_PICK.length * PRICE;
   const eq = DEFAULT_PICK.map(id => `<div class="h-eq-item">${industryIcon(id)}<strong>${SHORT[id]}</strong><span>${inr(PRICE)}/month</span></div>`).join('<span class="h-eq-op" aria-hidden="true">+</span>');
   const checks = PRODUCTS.map(p => `<label class="h-pick"><input type="checkbox" name="calc" value="${p.id}"${DEFAULT_PICK.includes(p.id) ? " checked" : ""} /><span>${industryIcon(p.id)}<b>${SHORT[p.id]}</b>${chip(p)}</span></label>`).join("\n            ");
+  const node = (id, side) => `<div class="h-node h-node-${side}">${industryIcon(id)}<div><strong>${SHORT[id].replace(" Management", "")}</strong>${chip(P[id])}</div><i class="h-conn" aria-hidden="true"></i></div>`;
   return `<section class="h-section h-alt" id="one-account" aria-labelledby="oneTitle">
       <div class="container">
-        <div class="h-head"><span class="h-kicker">One account</span><h2 id="oneTitle">One Owner Account. Multiple Businesses.</h2><p>Manage all your businesses from one powerful SCAN2PLATE account.</p></div>
-        <div class="h-eq" data-price="${PRICE}" aria-live="polite">
+        <div class="h-head rv"><span class="h-kicker">One account</span><h2 id="oneTitle">All Your Businesses. One Account.</h2><p>Manage multiple businesses through one SCAN2PLATE owner account, with separate applications and independent business data.</p></div>
+        <div class="h-hub rv" aria-label="One owner account connected to separate business applications">
+          <div class="h-hub-side">${node("restaurant", "l")}${node("hotel", "l")}</div>
+          <div class="h-owner">${ui("lock")}<strong>Owner account</strong><small>One login · My Businesses</small></div>
+          <div class="h-hub-side">${node("hospital", "r")}${node("laboratory", "r")}</div>
+        </div>
+        <ul class="h-points h-points-row rv">
+          <li>${ui("check")}One owner login for every business</li>
+          <li>${ui("check")}A separate application for each business</li>
+          <li>${ui("check")}A separate subscription for each business</li>
+          <li>${ui("check")}Independent data and staff roles per business</li>
+        </ul>
+        <p class="h-note">Combined revenue reporting across businesses is in development. Today each application has its own reports.</p>
+        <div class="h-eq rv" data-price="${PRICE}" aria-live="polite">
           <div class="h-eq-row" id="eqRow">${eq}</div>
           <span class="h-eq-op h-eq-equals" aria-hidden="true">=</span>
           <div class="h-eq-total"><small>Total</small><strong id="eqTotal">${inr(total)}/month</strong></div>
         </div>
         <p class="h-note" id="eqNote">Example: ${DEFAULT_PICK.length} businesses at ${inr(PRICE)} each, inclusive of GST. Laboratory is shown as an example: it is Coming soon and cannot be subscribed to yet.</p>
-        <div class="h-calc">
-          <fieldset><legend>Try your own combination <small>(illustrative)</small></legend>
-            <div class="h-picks">
+        <fieldset class="h-calc-set rv"><legend>Try your own combination <small>(illustrative)</small></legend>
+          <div class="h-picks">
             ${checks}
-            </div>
-          </fieldset>
-          <ul class="h-points">
-            <li>${ui("check")}One owner login for every business</li>
-            <li>${ui("check")}A separate application for each business</li>
-            <li>${ui("check")}A separate subscription for each business</li>
-            <li>${ui("check")}Independent data for each business</li>
-            <li>${ui("check")}Staff permissions set for each business</li>
-            <li>${ui("check")}My Businesses lists them all in one place</li>
-          </ul>
-        </div>
-      </div>
-    </section>`;
-}
-
-/* ---------------- platform features ---------------- */
-function platform() {
-  const tone = s => s === "Available" ? "on" : s === "In development" ? "dev" : "per";
-  return `<section class="h-section" id="platform" aria-labelledby="platTitle">
-      <div class="container">
-        <div class="h-head"><span class="h-kicker">Platform</span><h2 id="platTitle">Everything Your Business Needs. One Connected Platform.</h2><p>Each application also has its own industry-specific modules. Not every feature is in every application.</p></div>
-        <div class="h-feats">
-          ${PLATFORM.map(([icon, title, text, state]) => `<article class="h-feat">${svg(UI_ICONS[icon])}<div><h3>${esc(title)}</h3><p>${esc(text)}</p><span class="h-chip ${tone(state)}">${state}</span></div></article>`).join("\n          ")}
-        </div>
-      </div>
-    </section>`;
-}
-
-/* ---------------- industry solutions (tabs) ---------------- */
-function solutions() {
-  const tabs = PRODUCTS.map((p, i) => `<button type="button" role="tab" id="tab-${p.id}" aria-controls="panel-${p.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${industryIcon(p.id)}<span>${SHORT[p.id]}</span></button>`).join("\n          ");
-  const panels = PRODUCTS.map((p, i) => `<div class="h-panel" role="tabpanel" id="panel-${p.id}" aria-labelledby="tab-${p.id}"${i === 0 ? "" : " hidden"} tabindex="0">
-          <div><h3>${esc(SOLUTIONS[p.id][0])}</h3><p>${esc(SOLUTIONS[p.id][1])}</p>
-          <p class="h-panel-meta">${chip(p)} <a class="h-card-link" href="/products/${p.id}">${p.launched ? "See how it works" : "Read the product page"} ${ui("arrow")}</a></p>
-          ${p.id === "restaurant" ? `<p class="h-panel-meta">Ordering food? <a href="/customer-order.html">Order delivery or takeaway</a> from restaurants that offer it.</p>` : ""}</div>
-          <ul>${BULLETS[p.id].map(b => `<li>${ui("check")}${esc(b)}</li>`).join("")}</ul>
-        </div>`).join("\n        ");
-  return `<section class="h-section h-alt" id="solutions" aria-labelledby="solTitle">
-      <div class="container">
-        <div class="h-head"><span class="h-kicker">Solutions</span><h2 id="solTitle">Software Built Around Your Industry</h2><p>Pick your industry to see what its application does.</p></div>
-        <div class="h-tabs" data-tabs>
-          <div class="h-tablist" role="tablist" aria-label="Industries">
-          ${tabs}
           </div>
-        ${panels}
+        </fieldset>
+      </div>
+    </section>`;
+}
+
+/* ---------------- how it works ---------------- */
+function how() {
+  return `<section class="h-section" id="how" aria-labelledby="howTitle">
+      <div class="container">
+        <div class="h-head rv"><span class="h-kicker">How it works</span><h2 id="howTitle">Up and running in three steps.</h2></div>
+        <ol class="h-steps">
+          ${HOW.map(([t, d], i) => `<li class="rv" style="--i:${i}"><span class="h-step-n">${i + 1}</span><div class="h-step-art" aria-hidden="true">${[ui("layers"), ui("receipt"), ui("chart")][i]}</div><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`).join("\n          ")}
+        </ol>
+      </div>
+    </section>`;
+}
+
+/* ---------------- features ---------------- */
+function features() {
+  return `<section class="h-section h-alt" id="platform" aria-labelledby="featTitle">
+      <div class="container">
+        <div class="h-head rv"><span class="h-kicker">Features</span><h2 id="featTitle">Everything You Need to Run Your Business.</h2><p>Shown here only where an application does it today. Not every feature is in every application.</p></div>
+        <div class="h-feats">
+          ${FEATURES.map(([icon, title, text], i) => `<article class="h-feat rv" style="--i:${i % 4}">${svg(UI_ICONS[icon])}<div><h3>${esc(title)}</h3><p>${esc(text)}</p></div></article>`).join("\n          ")}
         </div>
+      </div>
+    </section>`;
+}
+
+/* ---------------- why ---------------- */
+function why() {
+  return `<section class="h-section" id="why" aria-labelledby="whyTitle">
+      <div class="container">
+        <div class="h-head rv"><span class="h-kicker">Why SCAN2PLATE</span><h2 id="whyTitle">Business Management, Without the Complexity.</h2></div>
+        <div class="h-why">
+          ${WHY_SIMPLE.map(([t, d], i) => `<article class="rv" style="--i:${i % 3}"><span class="h-num">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join("\n          ")}
+        </div>
+      </div>
+    </section>`;
+}
+
+/* ---------------- final call to action ---------------- */
+function finalCta() {
+  return `<section class="h-final" aria-labelledby="finalTitle">
+      <div class="h-final-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="container h-final-in rv">
+        <h2 id="finalTitle">Ready to Simplify Your Business?</h2>
+        <p>Discover a smarter way to manage your daily business operations with SCAN2PLATE.</p>
+        <div class="h-actions h-center"><a class="btn btn-primary h-btn-lg" href="/my-businesses.html">Get Started ${ui("arrow")}</a><a class="btn btn-ghost h-btn-lg" href="#demo">Book a Free Demo</a></div>
       </div>
     </section>`;
 }
@@ -232,18 +296,6 @@ function pricing() {
           <li>${ui("check")}Plan and renewal date for each business in My Businesses</li>
         </ul>
         <div class="h-actions h-center"><a class="btn btn-primary h-btn-lg" href="#industries">Choose Your Software</a><a class="btn btn-outline h-btn-lg" href="/contact">Talk to Our Team</a></div>
-      </div>
-    </section>`;
-}
-
-/* ---------------- why ---------------- */
-function why() {
-  return `<section class="h-section" id="why" aria-labelledby="whyTitle">
-      <div class="container">
-        <div class="h-head"><span class="h-kicker">Why SCAN2PLATE</span><h2 id="whyTitle">Why Choose SCAN2PLATE?</h2></div>
-        <div class="h-why">
-          ${WHY.map(([t, d], i) => `<article><span class="h-num">${i + 1}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join("\n          ")}
-        </div>
       </div>
     </section>`;
 }
@@ -298,10 +350,10 @@ function footer(companyBlock) {
   return `<footer class="h-footer">
       <div class="container">
         <div class="h-fgrid">
-          <div class="h-fbrand"><a class="h-brand" href="/"><img src="/assets/logo.PNG" alt="" width="40" height="40" loading="lazy" /><span><strong>SCAN2PLATE</strong><small>One Account. Multiple Businesses. Complete Control.</small></span></a><p>SCAN2PLATE PRIVATE LIMITED</p></div>
+          <div class="h-fbrand"><a class="h-brand" href="/"><img src="/assets/logo.PNG" alt="" width="40" height="40" loading="lazy" /><span><strong>SCAN2PLATE</strong><small>One Account. Multiple Businesses. Complete Control.</small></span></a></div>
           ${col("Products", [...PRODUCTS.map(p => [SHORT[p.id], `/products/${p.id}`]), ["All products", "/products"]])}
           ${col("Solutions", [...GROUPS.map(g => [g.name, "/industries"]), ["Pricing", "#pricing"], ["Download app", "/download", " data-open-download-modal"], ["Order food: delivery and takeaway", "/customer-order.html"]])}
-          ${col("Support", [["Contact", "/contact"], ["Book a demo", "#demo"], ["About", "/about"], ["Help and FAQ", "#faq"]])}
+          ${col("Support", [["Restaurant &amp; Hotel login", "/admin-login.html"], ["My Businesses (owner portal)", "/my-businesses.html"], ["Contact", "/contact"], ["Book a demo", "#demo"], ["About", "/about"], ["Help and FAQ", "#faq"]])}
           ${col("Legal", [["Privacy Policy", "/privacy-policy"], ["Terms of Service", "/terms-of-service"], ["Refund Policy", "/refund-policy"]])}
         </div>
       </div>
@@ -318,14 +370,16 @@ const main = `<!-- home:main:start (generated by scripts/build-home.mjs) -->
     <div id="main">
     ${hero()}
     ${industries()}
+    ${showcase()}
     ${oneAccount()}
-    ${platform()}
-    ${solutions()}
+    ${how()}
+    ${features()}
+    ${why()}
     ${hardware()}
     ${pricing()}
-    ${why()}
     ${demo()}
     ${faq()}
+    ${finalCta()}
     </div>
     ${footer(companyBlock())}
     <!-- home:main:end -->`;
