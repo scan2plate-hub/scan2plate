@@ -11,9 +11,9 @@
    sharing are NOT part of this module. Medical results need consent, retention
    and access-audit design this module does not claim to provide.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-4c08a71b43d1";
-import { validatePatient } from "./hospital-core.js?v=s2p-4c08a71b43d1";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-4c08a71b43d1";
+import { GST_RATES } from "./billing-core.js?v=s2p-22d929651b71";
+import { validatePatient } from "./hospital-core.js?v=s2p-22d929651b71";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-22d929651b71";
 export { validatePatient };
 
 export const ORDER_STATUSES = ["registered", "collected", "processing", "ready", "delivered", "cancelled"];
@@ -128,3 +128,16 @@ export function validatePaymentAmount(amount, balance) {
   if (paise > Math.round(Number(balance) * 100)) return { ok: false, error: "The amount is more than the balance due." };
   return { ok: true, amount: paise / 100 };
 }
+
+/**
+ * The last day an order's report is expected: the registration date plus whole days of its longest turnaround.
+ * A turnaround under 24 hours is due the same day. It never claims lateness early.
+ */
+export function dueDate(date, turnaroundHours) {
+  const base = Date.parse(`${date}T00:00:00Z`);
+  if (Number.isNaN(base)) return "";
+  const days = Math.max(0, Math.floor((Number(turnaroundHours) || 0) / 24));
+  return new Date(base + days * 864e5).toISOString().slice(0, 10);
+}
+/** Past due: not yet ready/delivered/cancelled, and the due date is before today. */
+export const isOverdue = (order, today) => ["registered", "collected", "processing"].includes(order?.status) && !!dueDate(order.date, order.maxTurnaroundHours) && dueDate(order.date, order.maxTurnaroundHours) < today;

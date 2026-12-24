@@ -12,22 +12,33 @@
   <header class="ph-top">
     <div><strong id="phName">Laboratory</strong><span id="phRole" class="ph-role"></span></div>
     <nav class="ph-tabs" id="phTabs" role="tablist">
-      <button data-tab="orders" class="on">Orders</button>
+      <button data-tab="dashboard" class="on">Dashboard</button>
+      <button data-tab="orders" data-need="register">Orders</button>
       <button data-tab="new" data-need="bill">New order</button>
       <button data-tab="bench" data-need="collect">Samples &amp; results</button>
-      <button data-tab="patients">Patients</button>
+      <button data-tab="patients" data-need="register">Patients</button>
       <button data-tab="dues" data-need="bill">Billing &amp; dues</button>
       <button data-tab="collection" data-need="bill">Collection</button>
       <button data-tab="tests" data-need="manage">Test catalogue</button>
       <button data-tab="design" data-need="manage">Report design</button>
+      <button data-tab="team" data-need="members">Team</button>
     </nav>
     <a class="ph-link" href="./my-businesses.html">All businesses</a>
   </header>
   <div id="phNotice" class="ph-notice" role="status" hidden></div>
-  <p class="ph-muted" style="margin:8px 16px">Registration, tests, bills, samples and result entry. <strong>Verification, approval and printed reports are not available yet.</strong></p>
+  <p class="ph-muted" style="margin:8px 16px">Registration, tests, bills, samples, results, verification, approval and printed reports. <strong>Medical correctness of ranges, formulas and report wording is your laboratory's responsibility.</strong></p>
 
   <main>
-    <section data-panel="orders">
+    <section data-panel="dashboard">
+      <div class="ph-card"><h2>Today</h2><div id="dbToday" class="ph-kpis"></div></div>
+      <div class="ph-card"><h2>Needs attention</h2><p class="ph-muted">Counted from your live records. Overdue means the order's expected date has passed.</p><div id="dbAttention" class="ph-kpis"></div></div>
+      <div class="ph-card" id="dbMoneyCard" hidden><h2>Money today</h2><div id="dbMoney" class="ph-kpis"></div></div>
+      <div class="ph-card" id="dbLatestCard" hidden><h2>Latest orders today</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Sample</th><th>Patient</th><th>Tests</th><th>Status</th></tr></thead><tbody id="dbLatest"></tbody></table></div></div>
+      <div class="ph-card"><h2>Quick actions</h2><div id="dbActions" class="ph-actions"></div></div>
+      <p id="dbNote" class="ph-muted"></p>
+    </section>
+
+    <section data-panel="orders" hidden>
       <div class="ph-card">
         <h2>Orders</h2>
         <div class="ph-inline"><input id="oDate" type="date" aria-label="Date" /><input id="oFilter" type="search" placeholder="Filter by name, lab number or sample number" /></div>
@@ -163,6 +174,21 @@
       <div class="ph-card" id="cOut"><p class="ph-muted">Choose a period and press Show.</p></div>
     </section>
 
+    <section data-panel="team" hidden>
+      <form id="tmForm" class="ph-card">
+        <h2>Team</h2>
+        <p class="ph-muted">Add people who already have a Scan2Plate account (they sign up first), give each a laboratory role, and change or remove them any time. The owner always has every permission.</p>
+        <div class="ph-grid three">
+          <div><label for="tmEmail">Their account email *</label><input id="tmEmail" type="email" maxlength="120" autocomplete="off" /></div>
+          <div><label for="tmName">Name (optional)</label><input id="tmName" maxlength="80" /></div>
+          <div><label for="tmRole">Laboratory role *</label><select id="tmRole"></select></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Add or change</button></div>
+      </form>
+      <div class="ph-card"><h2>People</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Email</th><th>Role</th><th></th></tr></thead><tbody id="tmRows"></tbody></table></div></div>
+      <div class="ph-card"><h2>What each role can do</h2><div class="ph-scroll" id="tmMatrix"></div></div>
+    </section>
+
     <section data-panel="design" hidden>
       <form id="dForm" class="ph-card">
         <h2>Report design</h2>
@@ -227,7 +253,7 @@
       </div>
 
       <div class="ph-card"><div class="ph-head"><h2>Profiles &amp; packages</h2><button id="prNew" class="ph-btn" type="button">+ Add profile</button></div>
-        <p class="ph-muted">A profile bundles catalogue tests under one name and price. Profiles are stored and listed here; <strong>ordering a profile from the New order screen is not available yet</strong>, so orders still pick individual tests.</p>
+        <p class="ph-muted">A profile bundles catalogue tests under one name and price. A profile is sold as a package from the New order screen, at the price set here.</p>
         <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Profile</th><th>Tests</th><th>Price</th><th></th></tr></thead><tbody id="prRows"></tbody></table></div></div>
       <form id="prForm" class="ph-card" hidden>
         <h2 id="prTitle">Add profile</h2><input type="hidden" id="prId" />
@@ -248,6 +274,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-4c08a71b43d1"></script>
+  <script type="module" src="./js/lab.js?v=s2p-22d929651b71"></script>
 </body>
 </html>

@@ -31,3 +31,8 @@
 .lab-sig{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:8px;align-items:end;margin-top:8px}.lab-sig label{font-size:12px;margin:0 0 2px;display:block}
 @media(max-width:700px){.lab-sig{grid-template-columns:1fr 1fr}}
 #rRemarks{width:100%}
+
+button.ph-kpi{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+button.ph-kpi:hover,button.ph-kpi:focus-visible{outline:2px solid #f39a2b}
+.ph-kpi.warn{background:#ffe9cc}
+#dbToday,#dbAttention,#dbMoney{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}

@@ -28,7 +28,7 @@ export async function resolveAccess(db, user, businessId) {
   if (membership.exists) {
     const data = membership.data();
     if (data.uid === user.uid && data.businessId === id && !INACTIVE_MEMBER.has(lower(data.status || "active"))) {
-      return { business, businessId: id, role: normalizeRole(data.role), branchIds: Array.isArray(data.branchIds) ? data.branchIds : [] };
+      return { business, businessId: id, role: normalizeRole(data.role), labRole: clean(data.labRole, 20), branchIds: Array.isArray(data.branchIds) ? data.branchIds : [] };
     }
     return null;
   }

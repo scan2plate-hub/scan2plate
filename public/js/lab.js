@@ -1,17 +1,20 @@
-import { auth, db } from "./firebase.js?v=s2p-4c08a71b43d1";
+import { auth, db } from "./firebase.js?v=s2p-22d929651b71";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4c08a71b43d1";
-import { can } from "./rbac.js?v=s2p-4c08a71b43d1";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-4c08a71b43d1";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-4c08a71b43d1";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-4c08a71b43d1";
-import { initBench } from "./lab-bench.js?v=s2p-4c08a71b43d1";
-import { initDesign } from "./lab-design.js?v=s2p-4c08a71b43d1";
-import { initCollection } from "./lab-collection.js?v=s2p-4c08a71b43d1";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-4c08a71b43d1";
+import { getBackendBaseUrl } from "./common.js?v=s2p-22d929651b71";
+import { can, labCan, labRoleName } from "./rbac.js?v=s2p-22d929651b71";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-22d929651b71";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-22d929651b71";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-22d929651b71";
+import { initBench } from "./lab-bench.js?v=s2p-22d929651b71";
+import { initDesign } from "./lab-design.js?v=s2p-22d929651b71";
+import { initCollection } from "./lab-collection.js?v=s2p-22d929651b71";
+import { initDashboard } from "./lab-dashboard.js?v=s2p-22d929651b71";
+import { initTeam } from "./lab-team.js?v=s2p-22d929651b71";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-22d929651b71";
 
-const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
+const state = { labRole: "", businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
+const lcan = permission => labCan(state.role, state.labRole, permission);
 
 // POST when a body is given, otherwise GET. Patients, orders and bills are only read through the API (limited by role and logged).
 async function api(path, body) {
@@ -28,7 +31,20 @@ async function guarded(button, work) {
   finally { state.busy = false; if (button) button.disabled = false; }
 }
 
-async function refresh() { await Promise.all([loadOrders(), loadBilling(), runSearch(), runPatientSearch()]).catch(() => {}); }
+async function refresh() {
+  const work = [loadBilling(), dashboard.reload()];
+  if (lcan("lab.register")) work.push(loadOrders(), runSearch(), runPatientSearch());
+  await Promise.all(work).catch(() => {});
+}
+
+// Team management uses the platform's own member routes (the same ones the rest of the product uses); the server decides who may.
+async function platformApi(path, body, method) {
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(`${getBackendBaseUrl()}/api/platform/businesses/${encodeURIComponent(state.businessId)}${path}`, { method: method || (body === undefined ? "GET" : "POST"), headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
 
 onAuthStateChanged(auth, async user => {
   if (!user) return location.replace("./my-businesses.html");
@@ -39,9 +55,11 @@ onAuthStateChanged(auth, async user => {
     const data = await (await fetch(`${getBackendBaseUrl()}/api/platform/me/businesses`, { headers: { Authorization: `Bearer ${token}` } })).json();
     const mine = (data.businesses || []).find(b => b.id === state.businessId);
     if (!mine || normalizeBusinessType(mine.businessType) !== "laboratory") return location.replace("./my-businesses.html");
-    state.role = mine.role; state.business = mine;
-    $("phName").textContent = mine.name || "Laboratory"; $("phRole").textContent = mine.role;
-    for (const need of ["manage", "bill", "collect"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !can(mine.role, `lab.${need}`); });
+    state.role = mine.role; state.labRole = mine.labRole || ""; state.business = mine;
+    $("phName").textContent = mine.name || "Laboratory"; $("phRole").textContent = labRoleName(mine.role, mine.labRole);
+    for (const need of ["manage", "bill", "collect", "register"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !lcan(`lab.${need}`); });
+    document.querySelectorAll('[data-need="members"]').forEach(el => { el.hidden = !can(mine.role, "members.manage"); });
+    showTab("dashboard");
     $("oDate").value = todayIST(); $("sDate").value = todayIST();
     subscribe();
   } catch { notify("Could not load your laboratory. Check your connection and reload."); }
@@ -51,16 +69,17 @@ function subscribe() {
   // The test catalogue holds no personal data, so it can still be read live.
   onSnapshot(collection(db, `restaurants/${state.businessId}/lab_tests`), s => { state.tests = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.testsChanged(); renderTestPicker(); }, error => notify(`Could not load tests: ${error.message}`));
   onSnapshot(collection(db, `restaurants/${state.businessId}/lab_profiles`), snap => { state.profiles = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.setProfiles(state.profiles); renderPackagePicker(); }, () => {});
-  loadOrders(); loadBilling();
+  if (lcan("lab.register")) loadOrders();
+  loadBilling();
   // Refreshed every 20 s; the server logs one line per person per window, not one per refresh.
-  setInterval(() => { if (!document.hidden && !state.busy) loadOrders(); }, 20_000);
+  setInterval(() => { if (!document.hidden && !state.busy && lcan("lab.register")) loadOrders(); }, 20_000);
 }
 async function loadOrders() {
   try { state.orders = (await api(`/orders?date=${encodeURIComponent($("oDate").value || todayIST())}`)).orders; renderOrders(); }
   catch (error) { notify(`Could not load orders: ${error.message}`); }
 }
 async function loadBilling() {
-  if (!can(state.role, "lab.bill")) return;
+  if (!lcan("lab.bill")) return;
   try {
     const [b, d] = await Promise.all([api("/bills"), api("/dues")]);
     state.bills = b.bills; state.dues = d.dues; renderBilling();
@@ -81,6 +100,8 @@ function showTab(name) {
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
   if (name === "bench" && state.businessId) bench.load();
+  if (name === "dashboard" && state.businessId) dashboard.open();
+  if (name === "team" && state.businessId) team.load();
   if (name === "design" && state.businessId) design.load();
   if (name === "collection" && state.businessId) collection_.open();
 }
@@ -95,7 +116,7 @@ function renderOrders() {
   const list = state.orders.filter(o => !q || `${o.patientName} ${o.labNo} ${o.sampleNo}`.toLowerCase().includes(q)).sort((a, b) => String(a.sampleNo).localeCompare(String(b.sampleNo)));
   const count = s => state.orders.filter(o => o.status === s).length;
   $("oKpis").innerHTML = [["Registered", count("registered")], ["In lab", count("collected") + count("processing")], ["Report ready", count("ready")], ["Delivered", count("delivered")], ["Cancelled", count("cancelled")]].map(([l, v]) => `<div class="ph-kpi"><b>${v}</b><span>${l}</span></div>`).join("");
-  const canBill = can(state.role, "lab.bill"), canVoid = can(state.role, "lab.void");
+  const canBill = lcan("lab.bill"), canVoid = lcan("lab.void");
   $("oRows").innerHTML = list.map(o => {
     const [tone, label] = TAG[o.status] || ["", o.status], next = NEXT_LABEL[o.status], btn = (act, t, ghost = true) => `<button class="ph-btn ${ghost ? "ghost " : ""}small" type="button" data-act="${act}" data-id="${esc(o.id)}">${t}</button>`;
     return `<tr><td><strong>${esc(o.sampleNo)}</strong>${o.homeCollection ? "<br><small>home collection</small>" : ""}${o.fasting ? "<br><small>fasting</small>" : ""}</td><td>${esc(o.patientName)}<br><small>${esc(o.labNo)}</small></td><td>${o.tests.map(t => esc(t.name)).join(", ")}</td>
@@ -210,7 +231,7 @@ $("bRows").addEventListener("click", event => { const v = event.target.closest("
 /* ================= patients ================= */
 function renderPatients() {
   if ($("pFilter").value.trim().length < 2) { $("pRows").innerHTML = '<tr><td colspan="4" class="ph-muted">Search to find a patient. The full list is never loaded. Each search is recorded.</td></tr>'; return; }
-  const canManage = can(state.role, "lab.manage");
+  const canManage = lcan("lab.manage");
   $("pRows").innerHTML = state.patients.map(p => `<tr><td><strong>${esc(p.name)}</strong> <small>${esc(p.labNo)}</small></td><td>${esc(p.age !== "" && p.age != null ? `${p.age} y` : p.dob ? dmy(p.dob) : "—")} · ${esc(p.gender)}</td><td>${esc(p.phone)}</td><td><button class="ph-btn ghost small" type="button" data-edit="${esc(p.id)}">Edit</button>${canManage ? ` <button class="ph-btn ghost small" type="button" data-export="${esc(p.id)}">Export</button> <button class="ph-btn danger small" type="button" data-erase="${esc(p.id)}">Erase details</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No match. Search finds the start of a name, a phone number or a lab number.</td></tr>';
 }
 $("pFilter").addEventListener("input", () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(runSearch, 350); });
@@ -241,9 +262,11 @@ $("pForm").addEventListener("submit", event => { event.preventDefault(); guarded
 }); });
 
 /* ================= test catalogue (see lab-catalogue.js) ================= */
-const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: () => state.tests, canManage: () => can(state.role, "lab.manage") });
+const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: () => state.tests, canManage: () => lcan("lab.manage") });
 
 /* ================= samples and results (see lab-bench.js) ================= */
-const bench = initBench({ $, esc, notify, api, guarded, todayIST, canEnter: () => can(state.role, "lab.results"), canVerify: () => can(state.role, "lab.verify"), canApprove: () => can(state.role, "lab.approve") });
+const bench = initBench({ $, esc, notify, api, guarded, todayIST, canEnter: () => lcan("lab.results"), canVerify: () => lcan("lab.verify"), canApprove: () => lcan("lab.approve") });
 const design = initDesign({ $, esc, notify, api, guarded });
+const dashboard = initDashboard({ $, esc, api, inr, lcan, showTab, notify });
+const team = initTeam({ $, esc, notify, api: (path, body, method) => platformApi(path, body, method), guarded, getBusiness: () => state.business, labRoleName });
 const collection_ = initCollection({ $, esc, notify, api, guarded, todayIST, inr });
