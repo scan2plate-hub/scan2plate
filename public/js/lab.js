@@ -1,16 +1,17 @@
-import { auth, db } from "./firebase.js?v=s2p-93757c271fbd";
+import { auth, db } from "./firebase.js?v=s2p-4c08a71b43d1";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-93757c271fbd";
-import { can } from "./rbac.js?v=s2p-93757c271fbd";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-93757c271fbd";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-93757c271fbd";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-93757c271fbd";
-import { initBench } from "./lab-bench.js?v=s2p-93757c271fbd";
-import { initDesign } from "./lab-design.js?v=s2p-93757c271fbd";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-93757c271fbd";
+import { getBackendBaseUrl } from "./common.js?v=s2p-4c08a71b43d1";
+import { can } from "./rbac.js?v=s2p-4c08a71b43d1";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-4c08a71b43d1";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-4c08a71b43d1";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-4c08a71b43d1";
+import { initBench } from "./lab-bench.js?v=s2p-4c08a71b43d1";
+import { initDesign } from "./lab-design.js?v=s2p-4c08a71b43d1";
+import { initCollection } from "./lab-collection.js?v=s2p-4c08a71b43d1";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-4c08a71b43d1";
 
-const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
+const state = { businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 
 // POST when a body is given, otherwise GET. Patients, orders and bills are only read through the API (limited by role and logged).
 async function api(path, body) {
@@ -49,7 +50,7 @@ onAuthStateChanged(auth, async user => {
 function subscribe() {
   // The test catalogue holds no personal data, so it can still be read live.
   onSnapshot(collection(db, `restaurants/${state.businessId}/lab_tests`), s => { state.tests = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.testsChanged(); renderTestPicker(); }, error => notify(`Could not load tests: ${error.message}`));
-  onSnapshot(collection(db, `restaurants/${state.businessId}/lab_profiles`), snap => catalogue.setProfiles(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name))), () => {});
+  onSnapshot(collection(db, `restaurants/${state.businessId}/lab_profiles`), snap => { state.profiles = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name)); catalogue.setProfiles(state.profiles); renderPackagePicker(); }, () => {});
   loadOrders(); loadBilling();
   // Refreshed every 20 s; the server logs one line per person per window, not one per refresh.
   setInterval(() => { if (!document.hidden && !state.busy) loadOrders(); }, 20_000);
@@ -81,6 +82,7 @@ function showTab(name) {
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
   if (name === "bench" && state.businessId) bench.load();
   if (name === "design" && state.businessId) design.load();
+  if (name === "collection" && state.businessId) collection_.open();
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 
@@ -97,8 +99,8 @@ function renderOrders() {
   $("oRows").innerHTML = list.map(o => {
     const [tone, label] = TAG[o.status] || ["", o.status], next = NEXT_LABEL[o.status], btn = (act, t, ghost = true) => `<button class="ph-btn ${ghost ? "ghost " : ""}small" type="button" data-act="${act}" data-id="${esc(o.id)}">${t}</button>`;
     return `<tr><td><strong>${esc(o.sampleNo)}</strong>${o.homeCollection ? "<br><small>home collection</small>" : ""}${o.fasting ? "<br><small>fasting</small>" : ""}</td><td>${esc(o.patientName)}<br><small>${esc(o.labNo)}</small></td><td>${o.tests.map(t => esc(t.name)).join(", ")}</td>
-      <td><span class="ph-tag ${tone}">${label}</span></td><td>${o.status === "cancelled" ? (o.refundDue > 0 ? `<span class="ph-tag bad">refund ${inr(o.refundDue)}</span>` : "—") : payTag(o)}<br><small>${esc(o.receiptNo)}</small></td>
-      <td><div class="ph-actions" style="margin:0">${next ? btn(next[0], next[1], false) : ""}${canBill && o.status !== "cancelled" && o.balance > 0 ? btn("pay", "Collect balance") : ""}${btn("view", "Bill")}${canVoid && ["registered", "collected"].includes(o.status) ? btn("cancel", "Cancel") : ""}</div></td></tr>`;
+      <td><span class="ph-tag ${tone}">${label}</span></td><td>${o.status === "cancelled" ? (o.refundDue > 0 ? ((o.refundPending ?? o.refundDue) > 0 ? `<span class="ph-tag bad">refund due ${inr(o.refundPending ?? o.refundDue)}</span>` : `<span class="ph-tag ok">refunded ${inr(o.refunded)}</span>`) : "—") : payTag(o)}<br><small>${esc(o.receiptNo)}</small></td>
+      <td><div class="ph-actions" style="margin:0">${next ? btn(next[0], next[1], false) : ""}${canBill && o.status !== "cancelled" && o.balance > 0 ? btn("pay", "Collect balance") : ""}${btn("view", "Bill")}${canVoid && ["registered", "collected"].includes(o.status) ? btn("cancel", "Cancel") : ""}${canVoid && o.status === "cancelled" && (o.refundPending ?? o.refundDue) > 0 ? btn("refund", "Record refund") : ""}</div></td></tr>`;
   }).join("") || '<tr><td colspan="6" class="ph-muted">No orders for this day.</td></tr>';
 }
 $("oFilter").addEventListener("input", renderOrders); $("oDate").addEventListener("change", loadOrders);
@@ -106,14 +108,27 @@ $("oRows").addEventListener("click", event => {
   const b = event.target.closest("[data-act]"); if (!b) return;
   const o = state.orders.find(x => x.id === b.dataset.id), enc = encodeURIComponent(o.id), act = b.dataset.act;
   if (act === "pay") return openPay(o);
+  if (act === "refund") return openRefund(o);
   if (act === "view") return showBill(state.bills.find(x => x.id === o.billId) || { orderId: o.id, receiptNo: o.receiptNo, patientName: o.patientName, labNo: o.labNo, date: o.date, lines: [], totals: { total: o.total }, paid: o.paid, balance: o.balance, payments: [] });
   if (act === "cancel") {
     const reason = prompt("Why is this order being cancelled? (its bill will be voided)"); if (!reason) return;
-    return guarded(b, async () => { const r = await api(`/orders/${enc}/cancel`, { reason }); notify(r.refundDue > 0 ? `Order cancelled. Hand back ${inr(r.refundDue)} to the patient: the app does not refund money.` : "Order cancelled.", true); });
+    return guarded(b, async () => { const r = await api(`/orders/${enc}/cancel`, { reason }); notify(r.refundDue > 0 ? `Order cancelled. Hand back ${inr(r.refundDue)} to the patient, then press Record refund on the order: the app does not move money.` : "Order cancelled.", true); });
   }
   if (act === "delivered" && o.balance > 0 && !confirm(`${inr(o.balance)} is still due on this order. Deliver anyway?`)) return;
   guarded(b, async () => { await api(`/orders/${enc}/status`, { status: act }); });
 });
+
+function openRefund(o) {
+  const owed = o.refundPending ?? o.refundDue;
+  $("refundForm").hidden = false; $("refundOrder").value = o.id; $("refundTitle").textContent = `Record a refund — ${o.sampleNo}, ${o.patientName} (${inr(owed)} still to hand back)`;
+  $("refundAmount").value = owed; $("refundAmount").max = owed; $("refundMode").value = "cash"; $("refundRef").value = ""; $("refundReason").value = "";
+  $("refundForm").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("refundCancel").addEventListener("click", () => { $("refundForm").hidden = true; });
+$("refundForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
+  const r = await api(`/orders/${encodeURIComponent($("refundOrder").value)}/refund`, { amount: Number($("refundAmount").value), mode: $("refundMode").value, reference: $("refundRef").value, reason: $("refundReason").value });
+  $("refundForm").hidden = true; notify(`Refund ${r.refundNo} recorded: ${inr(r.amount)}.${r.pending > 0 ? ` ${inr(r.pending)} still to hand back.` : ""}`, true);
+}); });
 
 function openPay(o) {
   $("payForm").hidden = false; $("payOrder").value = o.id; $("payTitle").textContent = `Collect balance — ${o.sampleNo}, ${o.patientName} (due ${inr(o.balance)})`; $("payAmount").value = o.balance; $("payAmount").max = o.balance; $("payMode").value = "cash"; $("payRef").value = "";
@@ -141,25 +156,31 @@ function renderTestPicker() {
   $("nTests").innerHTML = list.map(t => `<label class="ph-result"><input type="checkbox" data-test="${esc(t.id)}" ${state.picked.has(t.id) ? "checked" : ""}> ${esc(t.name)} <small>${inr(t.price)}${t.fasting ? " · fasting" : ""}</small></label>`).join("") || '<p class="ph-muted">No tests. Add them in the Test catalogue tab.</p>';
   updateSummary();
 }
+function renderPackagePicker() {
+  const list = state.profiles.filter(p => p.active !== false);
+  $("nPackages").innerHTML = list.map(p => `<label class="ph-result"><input type="checkbox" data-package="${esc(p.id)}" ${state.pickedPackages.has(p.id) ? "checked" : ""}> ${esc(p.name)} <small>${inr(p.price)} · ${esc((p.testIds || []).length)} tests</small></label>`).join("") || '<p class="ph-muted">No packages yet. A manager can add them in the Test catalogue.</p>';
+  updateSummary();
+}
+$("nPackages").addEventListener("change", event => { const c = event.target.closest("[data-package]"); if (!c) return; c.checked ? state.pickedPackages.add(c.dataset.package) : state.pickedPackages.delete(c.dataset.package); updateSummary(); });
 $("nTestSearch").addEventListener("input", renderTestPicker);
 $("nTests").addEventListener("change", event => { const c = event.target.closest("[data-test]"); if (!c) return; c.checked ? state.picked.add(c.dataset.test) : state.picked.delete(c.dataset.test); updateSummary(); });
 $("nHome").addEventListener("change", () => { $("nAddrBox").hidden = $("nHome").value !== "1"; });
 function currentBill() {
-  const chosen = state.tests.filter(t => state.picked.has(t.id));
-  return { chosen, bill: computeBill(chosen.map(t => ({ mrp: Number(t.price), qty: 1, gstPercent: Number(t.gstPercent) })), { billDiscountPercent: Math.min(100, Math.max(0, Number($("nDisc").value) || 0)) }) };
+  const chosen = state.tests.filter(t => state.picked.has(t.id)), packages = state.profiles.filter(p => state.pickedPackages.has(p.id));
+  return { chosen, packages, bill: computeBill([...chosen.map(t => ({ mrp: Number(t.price), qty: 1, gstPercent: Number(t.gstPercent) })), ...packages.map(p => ({ mrp: Number(p.price), qty: 1, gstPercent: Number(p.gstPercent) || 0 }))], { billDiscountPercent: Math.min(100, Math.max(0, Number($("nDisc").value) || 0)) }) };
 }
 function updateSummary() {
-  const { chosen, bill } = currentBill();
-  $("nChosen").textContent = chosen.length ? `Chosen: ${chosen.map(t => t.name).join(", ")}` : "No tests chosen yet.";
+  const { chosen, packages, bill } = currentBill(), names = [...packages.map(p => `${p.name} (package)`), ...chosen.map(t => t.name)];
+  $("nChosen").textContent = names.length ? `Chosen: ${names.join(", ")}` : "No tests or packages chosen yet.";
   const amount = $("nAmount").value === "" ? bill.totals.total : Number($("nAmount").value), money = settle(bill.totals.total, [{ amount: Math.min(amount || 0, bill.totals.total) }]);
-  $("nSummary").textContent = chosen.length ? `Total ${inr(bill.totals.total)}${bill.totals.cgst + bill.totals.sgst ? ` (includes GST ${inr(bill.totals.cgst + bill.totals.sgst)})` : ""} · received ${inr(money.paid)} · balance ${inr(money.balance)}` : "";
+  $("nSummary").textContent = names.length ? `Total ${inr(bill.totals.total)}${bill.totals.cgst + bill.totals.sgst ? ` (includes GST ${inr(bill.totals.cgst + bill.totals.sgst)})` : ""} · received ${inr(money.paid)} · balance ${inr(money.balance)}` : "";
 }
 for (const id of ["nDisc", "nAmount"]) $(id).addEventListener("input", updateSummary);
 $("nForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
   const { bill } = currentBill();
   const amount = $("nAmount").value === "" ? bill.totals.total : Number($("nAmount").value);
-  const r = await api("/orders", { patientId: $("nPatient").value, testIds: [...state.picked], referredBy: $("nRef").value, homeCollection: $("nHome").value === "1", collectionAddress: $("nAddr").value, discountPercent: Number($("nDisc").value) || 0, reason: $("nWhy").value, payment: { amount, mode: $("nMode").value, reference: $("nPayRef").value } });
-  state.picked.clear(); $("nForm").reset(); $("nPatient").value = ""; $("nPatientChosen").textContent = ""; $("nAddrBox").hidden = true; renderTestPicker();
+  const r = await api("/orders", { patientId: $("nPatient").value, testIds: [...state.picked], profileIds: [...state.pickedPackages], referredBy: $("nRef").value, homeCollection: $("nHome").value === "1", collectionAddress: $("nAddr").value, discountPercent: Number($("nDisc").value) || 0, reason: $("nWhy").value, payment: { amount, mode: $("nMode").value, reference: $("nPayRef").value } });
+  state.picked.clear(); state.pickedPackages.clear(); renderPackagePicker(); $("nForm").reset(); $("nPatient").value = ""; $("nPatientChosen").textContent = ""; $("nAddrBox").hidden = true; renderTestPicker();
   notify(`Order registered. Sample number ${r.sampleNo}. Bill ${r.bill.receiptNo}.`, true); showBill({ id: r.bill.id, ...r.bill });
 }); });
 
@@ -225,3 +246,4 @@ const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: (
 /* ================= samples and results (see lab-bench.js) ================= */
 const bench = initBench({ $, esc, notify, api, guarded, todayIST, canEnter: () => can(state.role, "lab.results"), canVerify: () => can(state.role, "lab.verify"), canApprove: () => can(state.role, "lab.approve") });
 const design = initDesign({ $, esc, notify, api, guarded });
+const collection_ = initCollection({ $, esc, notify, api, guarded, todayIST, inr });

@@ -1,4 +1,4 @@
-import { db, auth } from "./firebase.js?v=s2p-93757c271fbd";
+import { db, auth } from "./firebase.js?v=s2p-4c08a71b43d1";
 import {
   collection,
   doc,
@@ -20,8 +20,8 @@ import {
   withTimeout,
   registerCleanup,
   guardedAction
-} from "./common.js?v=s2p-93757c271fbd";
-import { orderTypeOf, orderTypeLabel, needsTable, formatDeliveryAddress } from "./order-types.js?v=s2p-93757c271fbd";
+} from "./common.js?v=s2p-4c08a71b43d1";
+import { orderTypeOf, orderTypeLabel, needsTable, formatDeliveryAddress } from "./order-types.js?v=s2p-4c08a71b43d1";
 
 installAppSafety({ pageName: "Kitchen Dashboard", stuckTimeoutMs: 15000 });
 

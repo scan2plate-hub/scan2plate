@@ -52,8 +52,8 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill, toPaise,
-  validatePatient, validateOrderTests, validateOrderDetails, settle, validatePaymentAmount,
-  canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS
+  validatePatient, validateOrderTests, validateRefund, summariseCollection, validateOrderDetails, settle, validatePaymentAmount,
+  canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS, MAX_TESTS_PER_ORDER
 } from "../public/js/lab-core.js";
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
 import { canVerify, canApprove, isLocked, validateReportSettings, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
@@ -63,7 +63,7 @@ import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
 // lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings"]);
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -346,7 +346,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const { db, businessId, role, business } = req.ctx;
     const body = req.body || {}, today = todayIST();
     const patientId = clean(body.patientId, 60);
-    const tests = validateOrderTests(body.testIds);
+    const tests = validateOrderTests(body.testIds, body.profileIds);
     if (!tests.ok) throw fail(400, tests.error);
     const details = validateOrderDetails(body);
     if (!details.ok) throw fail(400, details.error);
@@ -365,8 +365,15 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     await db.runTransaction(async tx => {
       // every read first
       const patientSnap = await tx.get(db.doc(`${col(businessId, "lab_patients")}/${patientId}`));
-      const testSnaps = [];
+      const testSnaps = [], profileSnaps = [];
       for (const id of tests.ids) testSnaps.push(await tx.get(db.doc(`${col(businessId, "lab_tests")}/${id}`)));
+      for (const id of tests.profileIds) profileSnaps.push(await tx.get(db.doc(`${col(businessId, "lab_profiles")}/${id}`)));
+      const packages = profileSnaps.map(snap => {
+        if (!snap.exists || snap.data().active === false) throw fail(400, "One of the chosen packages is not available. Refresh and try again.");
+        return { id: snap.id, ...snap.data() };
+      });
+      const memberSnaps = new Map();
+      for (const pkg of packages) for (const testId of pkg.testIds || []) if (!memberSnaps.has(testId)) memberSnaps.set(testId, await tx.get(db.doc(`${col(businessId, "lab_tests")}/${testId}`)));
       const billSeq = await tx.get(billCounter), sampleSeq = await tx.get(sampleCounter);
       if (!patientSnap.exists) throw fail(400, "Patient not found.");
       if (patientSnap.data().erased) throw fail(400, "This patient's details have been erased. Register them again to place an order.");
@@ -374,7 +381,20 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
         if (!snap.exists || snap.data().active === false) throw fail(400, "One of the chosen tests is not available. Refresh and try again.");
         return { id: snap.id, ...snap.data() };
       });
-      const computed = computeBill(chosen.map(t => ({ name: t.name, mrp: Number(t.price), qty: 1, gstPercent: Number(t.gstPercent) })), { billDiscountPercent: discountPercent });
+      // A test inside a chosen package is billed once, as part of the package price.
+      const packaged = new Map();
+      for (const pkg of packages) for (const testId of pkg.testIds || []) if (!packaged.has(testId)) packaged.set(testId, pkg.name);
+      for (const t of chosen) if (packaged.has(t.id)) throw fail(400, `${t.name} is already part of the package ${packaged.get(t.id)}. Remove it from the single tests.`);
+      const included = [];
+      for (const [testId, snap] of memberSnaps) {
+        if (!snap.exists || snap.data().active === false) throw fail(400, `A test in the package ${packaged.get(testId)} is no longer available. Ask a manager to fix the package.`);
+        included.push({ id: snap.id, ...snap.data(), packageId: packages.find(pkg => (pkg.testIds || []).includes(snap.id)).id });
+      }
+      if (chosen.length + included.length > MAX_TESTS_PER_ORDER) throw fail(400, `An order can have at most ${MAX_TESTS_PER_ORDER} tests including those in packages.`);
+      const computed = computeBill([
+        ...chosen.map(t => ({ name: t.name, mrp: Number(t.price), qty: 1, gstPercent: Number(t.gstPercent) })),
+        ...packages.map(pkg => ({ name: `${pkg.name} (package)`, mrp: Number(pkg.price), qty: 1, gstPercent: Number(pkg.gstPercent) || 0 }))
+      ], { billDiscountPercent: discountPercent });
       const total = computed.totals.total;
       if (!(total > 0)) throw fail(409, "These tests have no price set, so there is nothing to bill.");
       let amount = body.payment?.amount === undefined || body.payment?.amount === "" ? total : Number(body.payment.amount);
@@ -385,10 +405,11 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       const billNo = Number(billSeq.exists ? billSeq.data().next : 1) || 1, sampleNumber = Number(sampleSeq.exists ? sampleSeq.data().next : 1) || 1, now = FieldValue.serverTimestamp(), patient = patientSnap.data();
       tx.set(billCounter, { next: billNo + 1, updatedAt: now }, { merge: true });
       tx.set(sampleCounter, { next: sampleNumber + 1, date: today, updatedAt: now }, { merge: true });
-      const snapshot = chosen.map(t => ({ id: t.id, name: t.name, code: t.code || "", price: t.price, gstPercent: t.gstPercent, hsn: t.hsn || "", sampleType: t.sampleType, fasting: t.fasting === true, turnaroundHours: t.turnaroundHours }));
+      const snapshot = [...chosen, ...included].map(t => ({ ...(t.packageId ? { packageId: t.packageId } : {}), id: t.id, name: t.name, code: t.code || "", price: t.price, gstPercent: t.gstPercent, hsn: t.hsn || "", sampleType: t.sampleType, fasting: t.fasting === true, turnaroundHours: t.turnaroundHours }));
       const receiptNo = invoiceNumber(prefix, fy, billNo);
       bill = {
         receiptNo, date: today, status: "open", orderId: orderRef.id, patientId, labNo: patient.labNo, patientName: patient.name,
+        packages: packages.map(pkg => ({ id: pkg.id, name: pkg.name, price: pkg.price, gstPercent: pkg.gstPercent || 0, testIds: pkg.testIds })),
         lines: computed.lines.map(l => ({ name: l.name, mrp: l.mrp, gstPercent: l.gstPercent, net: l.net, taxable: l.taxable, cgst: l.cgst, sgst: l.sgst })), discountPercent, concessionReason: discountPercent > 0 ? clean(body.reason, 200) : "",
         totals: computed.totals, total, payments, paid: money.paid, balance: money.balance, paymentState: money.state,
         gstin: clean(business.gstNumber || business.gstin, 15), labName: business.restaurantName || business.name || "", createdBy: req.user.uid, createdByEmail: req.user.email || "", createdAt: now
@@ -396,13 +417,14 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       order = {
         labNo: patient.labNo, patientId, patientName: patient.name, date: today, sampleNo: sampleNo(today, sampleNumber), status: "registered",
         tests: snapshot, maxTurnaroundHours: Math.max(...snapshot.map(t => Number(t.turnaroundHours) || 0)), fasting: snapshot.some(t => t.fasting),
-        ...details.value, billId: billRef.id, receiptNo, total, paid: money.paid, balance: money.balance, paymentState: money.state,
+        packages: packages.map(pkg => ({ id: pkg.id, name: pkg.name })), ...details.value, billId: billRef.id, receiptNo, total, paid: money.paid, balance: money.balance, paymentState: money.state,
         createdBy: req.user.uid, createdAt: now, updatedAt: now
       };
       tx.set(billRef, bill);
       tx.set(orderRef, order);
+      if (amount > 0) tx.set(db.collection(col(businessId, "lab_ledger")).doc(), { date: today, kind: "payment", mode, amount, receiptNo, orderId: orderRef.id, by: req.user.uid, createdAt: now });
     });
-    await audit(db, businessId, "order_registered", req, role, { id: orderRef.id, receiptNo: bill.receiptNo, total: bill.total, paid: bill.paid, tests: order.tests.length, ...(discountPercent ? { discountPercent } : {}) });
+    await audit(db, businessId, "order_registered", req, role, { id: orderRef.id, receiptNo: bill.receiptNo, total: bill.total, paid: bill.paid, tests: order.tests.length, packages: (order.packages || []).length, ...(discountPercent ? { discountPercent } : {}) });
     try { await ensureSamples(db, businessId, orderRef.id, order); } catch (error) { console.warn("lab samples not created at registration (they are created when the bench is opened):", error.message); }
     res.status(201).json({ success: true, id: orderRef.id, sampleNo: order.sampleNo, bill: { ...bill, createdAt: undefined } });
   }));
@@ -447,6 +469,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       const money = settle(b.total, payments), now = FieldValue.serverTimestamp();
       tx.update(billRef, { payments, paid: money.paid, balance: money.balance, paymentState: money.state, updatedAt: now });
       tx.update(orderRef, { paid: money.paid, balance: money.balance, paymentState: money.state, updatedAt: now });
+      tx.set(db.collection(col(businessId, "lab_ledger")).doc(), { date: todayIST(), kind: "payment", mode, amount: checked.amount, receiptNo: b.receiptNo, orderId: orderRef.id, by: req.user.uid, createdAt: now });
       result = { receiptNo: b.receiptNo, amount: checked.amount, ...money };
     });
     await audit(db, businessId, "order_payment", req, role, { id: req.params.id, receiptNo: result.receiptNo, amount: result.amount, balance: result.balance });
@@ -466,13 +489,68 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       if (!canMove(o.status, "cancelled")) throw fail(409, `An order that is ${o.status} cannot be cancelled.`);
       const billRef = db.doc(`${col(businessId, "lab_bills")}/${o.billId}`), billSnap = await tx.get(billRef), now = FieldValue.serverTimestamp();
       refundDue = Number(billSnap.exists ? billSnap.data().paid : 0) || 0;
-      if (billSnap.exists && billSnap.data().status !== "void") tx.update(billRef, { status: "void", voidReason: reason, voidedBy: req.user.uid, voidedAt: now, refundDue });
-      tx.update(orderRef, { status: "cancelled", cancelReason: reason, refundDue, cancelledBy: req.user.uid, cancelledAt: now, updatedAt: now });
+      if (billSnap.exists && billSnap.data().status !== "void") tx.update(billRef, { status: "void", voidReason: reason, voidedBy: req.user.uid, voidedAt: now, refundDue, refunded: 0 });
+      tx.update(orderRef, { status: "cancelled", cancelReason: reason, refundDue, refunded: 0, refundPending: refundDue, cancelledBy: req.user.uid, cancelledAt: now, updatedAt: now });
     });
     await audit(db, businessId, "order_cancelled", req, role, { id: req.params.id, reason, refundDue });
     res.json({ success: true, refundDue });
   }));
 
+
+  /* ---------- refunds (records, not payments) ----------
+     The app never moves money. A refund here is the record that cash/UPI/card was handed back for a cancelled order. */
+  router.post("/orders/:id/refund", limiter, verifyUser, guard("lab.void"), run(async (req, res) => {
+    const { db, businessId, role, business } = req.ctx;
+    const orderRef = db.doc(`${col(businessId, "lab_orders")}/${clean(req.params.id, 60)}`), today = todayIST(), fy = financialYear(today);
+    const counter = db.doc(`${col(businessId, "counters")}/lab-refund-${fy}`), refundRef = db.collection(col(businessId, "lab_refunds")).doc();
+    const prefix = clean(business.labReceiptPrefix, 6).toUpperCase().replace(/[^A-Z0-9]/g, "") || "LAB";
+    let result;
+    await db.runTransaction(async tx => {
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists) throw fail(404, "Order not found.");
+      const o = orderSnap.data();
+      if (o.status !== "cancelled") throw fail(409, "Only a cancelled order can be refunded. Cancel the order first.");
+      const billRef = db.doc(`${col(businessId, "lab_bills")}/${o.billId}`), [billSnap, seq] = [await tx.get(billRef), await tx.get(counter)];
+      const b = billSnap.exists ? billSnap.data() : {}, due = Number(o.refundDue) || 0, already = Number(o.refunded) || 0;
+      const checked = validateRefund(req.body, Math.round((due - already) * 100) / 100);
+      if (!checked.ok) throw fail(400, checked.error);
+      const n = Number(seq.exists ? seq.data().next : 1) || 1, now = FieldValue.serverTimestamp(), refundNo = invoiceNumber(`${prefix}-R`, fy, n);
+      const refunded = Math.round((already + checked.value.amount) * 100) / 100, pending = Math.round((due - refunded) * 100) / 100;
+      tx.set(counter, { next: n + 1, updatedAt: now }, { merge: true });
+      tx.set(refundRef, { refundNo, orderId: orderRef.id, billId: o.billId, receiptNo: o.receiptNo, ...checked.value, date: today, by: req.user.uid, createdAt: now });
+      tx.set(db.collection(col(businessId, "lab_ledger")).doc(), { date: today, kind: "refund", mode: checked.value.mode, amount: checked.value.amount, receiptNo: o.receiptNo, refundNo, orderId: orderRef.id, by: req.user.uid, createdAt: now });
+      tx.update(orderRef, { refunded, refundPending: pending, updatedAt: now });
+      if (billSnap.exists) tx.update(billRef, { refunded, updatedAt: now });
+      result = { refundNo, amount: checked.value.amount, refunded, pending };
+    });
+    await audit(db, businessId, "order_refunded", req, role, { id: orderRef.id, refundNo: result.refundNo, amount: result.amount, pending: result.pending });
+    res.status(201).json({ success: true, ...result });
+  }));
+  router.get("/orders/:id/refunds", limiter, verifyUser, guard("lab.bill"), run(async (req, res) => {
+    const { db, businessId } = req.ctx;
+    const snap = await db.collection(col(businessId, "lab_refunds")).where("orderId", "==", clean(req.params.id, 60)).get();
+    res.json({ success: true, refunds: snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined })).sort((a, b) => String(a.refundNo).localeCompare(String(b.refundNo))) });
+  }));
+
+  /* ---------- collection report ---------- */
+  const COLLECTION_MAX_DAYS = 370, COLLECTION_LIMIT = 5000;
+  router.get("/collection", limiter, verifyUser, guard("lab.bill"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const valid = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+    const to = clean(req.query.to, 10) || todayIST(), from = clean(req.query.from, 10) || to;
+    if (!valid(from) || !valid(to)) throw fail(400, "Enter valid dates.");
+    if (from > to) throw fail(400, "The start date is after the end date.");
+    if ((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5 >= COLLECTION_MAX_DAYS) throw fail(400, "Choose a period of at most one year.");
+    const group = req.query.group === "month" ? "month" : "day";
+    const [ledger, bills] = await Promise.all([
+      db.collection(col(businessId, "lab_ledger")).where("date", ">=", from).where("date", "<=", to).limit(COLLECTION_LIMIT + 1).get(),
+      db.collection(col(businessId, "lab_bills")).where("date", ">=", from).where("date", "<=", to).limit(COLLECTION_LIMIT + 1).get()
+    ]);
+    const truncated = ledger.docs.length > COLLECTION_LIMIT || bills.docs.length > COLLECTION_LIMIT;
+    const report = summariseCollection(ledger.docs.slice(0, COLLECTION_LIMIT).map(d => d.data()), bills.docs.slice(0, COLLECTION_LIMIT).map(d => d.data()), group);
+    if (firstLookRecently(`${req.user.uid}|collection|${businessId}|${from}|${to}`)) await audit(db, businessId, "collection_viewed", req, role, { from, to, group });
+    res.json({ success: true, from, to, group, truncated, ...report });
+  }));
 
   /* ---------- samples ---------- */
   // One sample per sample type in an order. Created when the order is registered, or when the bench is first opened for an older

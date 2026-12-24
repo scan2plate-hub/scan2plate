@@ -86,8 +86,17 @@ Tests: `test/lab-results-core.test.mjs` (12), `test/lab-results-api.test.mjs` (1
 
 Tests: `test/lab-report-core.test.mjs` (8), `test/lab-reports-api.test.mjs` (12).
 
+## Billing additions (Phase 4 of `docs/LAB_LIS_PLAN.md`)
+**Packages.** A profile created in the Test catalogue is sold as a package. An order may hold single tests, packages, or both (up to 30 tests in total, 5 packages). A package is one bill line at the package price, with the package's own GST rate and the usual concession and rounding. Its tests are added to the order, so samples and results work as normal. A test that is inside a chosen package cannot also be added on its own, and an inactive package or one with a missing test is refused. The GST rate on each package is whatever the laboratory enters; confirm it with your accountant.
+
+**Refunds are records.** The app never moves money. When a cancelled order had money received, the order shows "refund due". After handing the money back, a manager or the owner presses **Record refund** with the amount, the mode (cash, UPI or card), a reference and a reason. Partial refunds are allowed up to what is still owed. Each gets a gap-free number per financial year. Only cancelled orders can be refunded.
+
+**Ledger and collection report.** Every payment and every refund is also written to a ledger of money movements (date, mode, amount, receipt number; no patient names). The **Collection** tab adds the ledger by day or month and by cash, UPI and card: received, refunded, net, plus billed totals and concessions. Cancelled bills are counted separately and not as billed. A period can be up to a year. The cash line is net of cash handed back. It reads only from the ledger and bills, so payments taken before this release are not in it.
+
+Tests: `test/lab-billing-api.test.mjs` (7) and additions to `test/lab-core.test.mjs`.
+
 ## Not built
-Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
+Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 
 ## Tests
 `test/lab-core.test.mjs` (8), `test/lab-api.test.mjs` (23, real backend, including consent, search, role limits, audit by id, export and erase), one rules test (patient data closed to every browser, owner included), browser smoke run for owner and technician (page reads only the test catalogue from Firestore).
