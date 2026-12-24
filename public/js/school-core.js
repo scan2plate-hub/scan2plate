@@ -11,8 +11,8 @@
    is the institution's decision with its accountant; this code does not
    assume either way.
 ========================================================= */
-import { toPaise, toRupees } from "./billing-core.js?v=s2p-9b1c216971cc";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, PAYMENT_MODES } from "./billing-core.js?v=s2p-9b1c216971cc";
+import { toPaise, toRupees } from "./billing-core.js?v=s2p-aea9290dfb7b";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, PAYMENT_MODES } from "./billing-core.js?v=s2p-aea9290dfb7b";
 
 export const ATTENDANCE_CODES = ["P", "A", "L"];            // present, absent, leave
 export const BACKDATE_LIMIT_DAYS = 7;                       // teachers may correct attendance this far back

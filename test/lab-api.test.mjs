@@ -216,7 +216,7 @@ test("receipt numbers stay gap-free: a failed order does not use one; a cancelle
   assert.deepEqual(numbers, ["00001", "00002", "00003"]);
 });
 
-test("no test results, reports or clinical notes are ever accepted or stored", async () => {
+test("orders, bills and patients never accept or store test results or clinical notes", async () => {
   reset();
   const x = await setup();
   const r = await order(x, { result: "Hb 9.1", findings: "anaemia", diagnosis: "x", report: "http://x/y.pdf", notes: "private", testIds: [x.cbc] });

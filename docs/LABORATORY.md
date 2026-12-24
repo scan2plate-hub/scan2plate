@@ -5,7 +5,7 @@ Page: `/lab.html`. API: `/api/lab/:businessId/*`. Business type `laboratory`. St
 ## What it is, and what it is not
 A **front office** for a diagnostic lab: patient registration, a test catalogue with prices, orders with bills and part-payments, a sample number per order, and the *status* of each order (registered → sample collected → processing → report ready → delivered).
 
-**It stores no test results, reports, reference ranges, interpretations or report files** (tested). It has **no result entry, no analyzer (machine) import, no report sharing and no patient portal.** A lab that needs those should keep using its own lab system alongside this. KhunTest Labs, for example, is a separate, full system on its own Firebase project; nothing here reads or changes it.
+**Order, bill and patient records never carry test results or clinical notes** (tested). Results are entered and stored separately (see "Samples and results" below) once the new backend is deployed. There is **no analyzer (machine) import, no report generation or sharing and no patient portal.** A lab that needs those should keep using its own lab system alongside this. KhunTest Labs, for example, is a separate, full system on its own Firebase project; nothing here reads or changes it.
 
 ## How it works
 | Step | Rule |
@@ -28,13 +28,13 @@ Same design as the hospital app (`docs/HOSPITAL.md`):
 - **Every read is audited by id only** (never a name, phone or search text): `patient_search`, `patient_viewed`, `orders_viewed`, `bills_viewed`, `dues_viewed` (one line per person per window, not per refresh), `patient_exported`, `patient_erased`.
 - Search needs 2+ characters, matches the start of a name, a phone number or a lab number, and returns at most 20 results.
 - **Consent**: a new patient needs the front-desk confirmation, recorded with who, when and wording version `v1`. The wording is yours to review with a lawyer.
-- **Export** (manager+): one patient's registration data, orders and bills as JSON. No test results exist to export.
+- **Export** (manager+): one patient's registration data, orders, bills and entered test results as JSON. Reports are not stored.
 - **Erase** (manager+, reason, irreversible): name, phone, date of birth, age, gender, guardian and address are removed, as are the home-collection address and referring doctor on their orders; orders and bills then show "Erased patient". Lab number, sample and bill numbers, tests and amounts stay (accounting records). Refused while an order is still open. An erased patient cannot be edited or ordered for.
 - Still yours: retention periods (nothing is deleted automatically), backups, data region and processor terms, and legal advice on the DPDP Act. Treat this as business records, not a medical record system.
 - Patients registered before this change stay at `restaurants/{id}/lab_*` and are **not visible** in the new screens. Nothing is deleted (see "Existing data" in `docs/RELEASE.md`).
 
 ## Test catalogue v2 (Phase 1 of `docs/LAB_LIS_PLAN.md`)
-Still **no results are entered or stored**. This phase only defines *what a result will look like*, so later phases can build on a correct model.
+This phase defines *what a result looks like*; results are entered in the next section.
 
 | Piece | What it does |
 |---|---|
@@ -54,8 +54,27 @@ Still **no results are entered or stored**. This phase only defines *what a resu
 
 Known limits: the rules give a business owner a broad grant over their own `restaurants/{id}/` path (true for every product), so an owner's browser can write that tenant's own catalogue and profile documents directly; the clinically important part (parameters and ranges) is under `labData/` and cannot be written from any browser. Tests: `test/lab-catalogue-core.test.mjs` (11), `test/lab-catalogue-api.test.mjs` (10), plus the rules test.
 
+## Samples and results (Phase 2 of `docs/LAB_LIS_PLAN.md`)
+Needs the new backend deployed (not the case on the live Render service yet), and the product stays `launched: false`. **Update the public home-page wording ("stores no test results") when the product is launched.**
+
+| Piece | Rule |
+|---|---|
+| Samples | One per sample type in an order (a test with sample type "none" needs none). Created when the order is registered, or when the bench is first opened for an older order, with a fixed id so there can never be duplicates. **Accession** = the order's sample number + `-1`, `-2`… (for example `260105-014-1`). A sample holds no name or phone, only the lab number |
+| Status | waiting → collected → received → processing → completed, forward only. **Reject** (needs a reason) from collected, received or processing, and not once results exist. **Recollect** makes a new sample with accession `…-R1`, once per rejected sample. This is the bench status; the front-desk order status is separate and unchanged |
+| Barcode | Code 39 label with the accession, checked against an independent reference implementation. Printed from the browser |
+| Result entry | Needs a *received* or *processing* sample and the new `lab.results` permission (owner, admin, manager, technician; **not** cashier or waiter). Numbers, text or a listed choice; blank means not entered |
+| Formulas | Set per parameter in the catalogue (admin). Arithmetic only (`+ - * /`, brackets, `ROUND`, `MIN`, `MAX`, `ABS`), parsed without `eval`. A missing input, a zero divisor or a non-finite result leaves the value **empty with a note, never 0**. Names ignore case; the circle, unknown-name and self-reference checks run when the test is saved |
+| Flags | Compared against the band for the patient's sex and age: normal, low, high, critical low/high; text and choice parameters compare with the expected value. No band means no flag |
+| Corrections | Changing or clearing a saved value needs a reason; every save is kept in the result's history (who, when, old value, new value, reason). Nothing is overwritten silently |
+| Definition snapshot | A saved result keeps the parameters, ranges and formulas it was entered against, so editing the catalogue later cannot silently re-judge it |
+| Completion | A sample can be completed only when every test on it that has parameters is fully entered |
+| Privacy | Results live in `labData/{id}/lab_results` and samples in `lab_samples`, closed to every browser. Reads are role-limited and logged by id (never values or names). Results appear in the patient **export**. **Erase** removes the identity, but result documents hold no name, phone or date of birth, only the patient id and lab number; whether to also delete results is a retention decision for the laboratory and its lawyer |
+
+**Not built yet (Phase 3):** technologist verification, pathologist approval, report numbers, printable reports, PDF and QR.
+Tests: `test/lab-results-core.test.mjs` (12), `test/lab-results-api.test.mjs` (15).
+
 ## Not built
-Result entry and reports; analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
+Verification, approval and printed reports; analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; refunds; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 
 ## Tests
 `test/lab-core.test.mjs` (8), `test/lab-api.test.mjs` (23, real backend, including consent, search, role limits, audit by id, export and erase), one rules test (patient data closed to every browser, owner included), browser smoke run for owner and technician (page reads only the test catalogue from Firestore).

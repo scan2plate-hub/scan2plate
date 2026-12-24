@@ -24,24 +24,24 @@
 
    Nothing here calls location.reload().
 ========================================================= */
-import { db, auth } from "./firebase.js?v=s2p-9b1c216971cc";
+import { db, auth } from "./firebase.js?v=s2p-aea9290dfb7b";
 import {
   collection, doc, getDoc, getDocs, onSnapshot, query, where, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   installAppSafety, registerCleanup, readValidatedLocal, getBusinessDate,
   resolveActiveRestaurantId, devError
-} from "./common.js?v=s2p-9b1c216971cc";
+} from "./common.js?v=s2p-aea9290dfb7b";
 import {
   ROOM_STATUS, RESERVATION_STATUS, BOOKING_SOURCES, normalizeReservationStatus,
   propertyToday, nightsOf, addDays, asStayDate, validateStayDates, quoteStay,
   hotelKpis, frontDeskSnapshot, availableRooms, validateRoomAssignment
-} from "./hotel-core.js?v=s2p-9b1c216971cc";
-import { createHotelStore, roomGrid, todayLists, calendarGrid } from "./hotel-store.js?v=s2p-9b1c216971cc";
-import { createReservationService, ReservationError } from "./hotel-reservations.js?v=s2p-9b1c216971cc";
+} from "./hotel-core.js?v=s2p-aea9290dfb7b";
+import { createHotelStore, roomGrid, todayLists, calendarGrid } from "./hotel-store.js?v=s2p-aea9290dfb7b";
+import { createReservationService, ReservationError } from "./hotel-reservations.js?v=s2p-aea9290dfb7b";
 import {
   createFolioService, checkoutSummary, PAYMENT_METHODS, FolioError
-} from "./hotel-folio.js?v=s2p-9b1c216971cc";
+} from "./hotel-folio.js?v=s2p-aea9290dfb7b";
 
 installAppSafety({ pageName: "Hotel Front Desk", stuckTimeoutMs: 16000 });
 

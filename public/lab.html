@@ -14,6 +14,7 @@
     <nav class="ph-tabs" id="phTabs" role="tablist">
       <button data-tab="orders" class="on">Orders</button>
       <button data-tab="new" data-need="bill">New order</button>
+      <button data-tab="bench" data-need="collect">Samples &amp; results</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="dues" data-need="bill">Billing &amp; dues</button>
       <button data-tab="tests" data-need="manage">Test catalogue</button>
@@ -21,7 +22,7 @@
     <a class="ph-link" href="./my-businesses.html">All businesses</a>
   </header>
   <div id="phNotice" class="ph-notice" role="status" hidden></div>
-  <p class="ph-muted" style="margin:8px 16px">Front office only: registration, tests ordered, bills, sample numbers and order status. <strong>Test results and reports are not stored here.</strong></p>
+  <p class="ph-muted" style="margin:8px 16px">Registration, tests, bills, samples and result entry. <strong>Verification, approval and printed reports are not available yet.</strong></p>
 
   <main>
     <section data-panel="orders">
@@ -68,6 +69,31 @@
         <p id="nSummary" class="ph-muted"></p>
         <div class="ph-actions"><button class="ph-btn" type="submit">Register order &amp; issue bill</button></div>
       </form>
+    </section>
+
+    <section data-panel="bench" hidden>
+      <div class="ph-card">
+        <h2>Samples</h2>
+        <div class="ph-inline lab-filters"><input id="sDate" type="date" aria-label="Date" /><select id="sStatus" aria-label="Status"><option value="open">Open (not completed)</option><option value="pending">Waiting to be collected</option><option value="collected">Collected</option><option value="received">Received</option><option value="processing">Processing</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="all">All</option></select><input id="sFilter" type="search" placeholder="Filter by accession or lab number" aria-label="Filter samples" /></div>
+        <p id="sCount" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Accession</th><th>Patient</th><th>Sample</th><th>Tests</th><th>Status</th><th></th></tr></thead><tbody id="sRows"></tbody></table></div>
+      </div>
+      <form id="sReasonForm" class="ph-card" hidden>
+        <h2 id="sReasonTitle">Reject sample</h2><input type="hidden" id="sReasonId" />
+        <label for="sReason">Reason *</label><input id="sReason" maxlength="200" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Confirm</button><button class="ph-btn ghost" type="button" id="sReasonCancel">Cancel</button></div>
+      </form>
+      <div id="rCard" class="ph-card" hidden>
+        <div class="ph-head"><h2 id="rTitle">Results</h2><button id="rClose" class="ph-btn ghost" type="button">Close</button></div>
+        <p id="rWho" class="ph-muted"></p>
+        <div id="rTests" class="ph-actions"></div>
+        <p id="rNotice" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table lab-sheet"><thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead><tbody id="rRows"></tbody></table></div>
+        <div id="rReasonBox" hidden><label for="rReason">Reason for changing a saved result *</label><input id="rReason" maxlength="200" /></div>
+        <div class="ph-actions"><button id="rSave" class="ph-btn" type="button">Save results</button></div>
+        <p class="ph-muted">Calculated values and flags are worked out from your catalogue's formulas and ranges. They are for your technologist to check; approval and the printed report come in a later release.</p>
+        <details><summary>History</summary><div id="rHistory" class="ph-muted"></div></details>
+      </div>
     </section>
 
     <section data-panel="patients" hidden>
@@ -161,6 +187,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-9b1c216971cc"></script>
+  <script type="module" src="./js/lab.js?v=s2p-aea9290dfb7b"></script>
 </body>
 </html>

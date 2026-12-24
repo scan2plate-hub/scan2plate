@@ -6,14 +6,14 @@
    billing and part-payments, sample numbers, and the STATUS of each order
    (registered -> sample collected -> processing -> report ready -> delivered).
 
-   It deliberately stores NO test results, reference ranges, interpretations
-   or report files. Result entry, reports, analyzer import and patient report
+   This file holds NO test results, reference ranges or formulas: those are in
+   lab-catalogue-core.js and lab-results-core.js. Reports, analyzer import and patient report
    sharing are NOT part of this module. Medical results need consent, retention
    and access-audit design this module does not claim to provide.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-9b1c216971cc";
-import { validatePatient } from "./hospital-core.js?v=s2p-9b1c216971cc";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-9b1c216971cc";
+import { GST_RATES } from "./billing-core.js?v=s2p-aea9290dfb7b";
+import { validatePatient } from "./hospital-core.js?v=s2p-aea9290dfb7b";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-aea9290dfb7b";
 export { validatePatient };
 
 export const ORDER_STATUSES = ["registered", "collected", "processing", "ready", "delivered", "cancelled"];

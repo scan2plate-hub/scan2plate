@@ -19,3 +19,8 @@
 @media(max-width:900px){.lab-param-head{grid-template-columns:1fr 1fr}.lab-range{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:520px){.lab-param-head,.lab-range{grid-template-columns:1fr 1fr}}
 .lab-check input{width:auto;flex:none}
+
+.lab-acts{white-space:nowrap}.lab-acts .ph-btn{padding:6px 10px;font-size:13px;margin:2px}
+.lab-sheet input,.lab-sheet select{width:100%;min-width:110px;max-width:200px}
+.lab-sheet td:nth-child(2){min-width:130px}
+@media(max-width:700px){.lab-acts{white-space:normal}}
