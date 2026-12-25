@@ -35,7 +35,7 @@
 import {
   folioTotals, chargeAmounts, canCheckOut, round2, isSettledPayment,
   asStayDate, FOLIO_CHARGE_KINDS, normalizeHotelRole
-} from "./hotel-core.js?v=s2p-91f10b48200f";
+} from "./hotel-core.js?v=s2p-3f869ace932d";
 
 export const FOLIOS = "hotel_folios";
 export const FOLIO_ITEMS = "hotel_folio_items";

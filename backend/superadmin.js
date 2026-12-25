@@ -11,6 +11,7 @@
                                             unlaunched product, to run its staging checks
      GET  /audit                            audit log for one business (or the platform)
      GET  /labs   GET /labs/:id             laboratories with their subscription state; usage as COUNTS only
+     POST /labs/demo                        make a fictional demo laboratory with five sign-ins (shown once)
      POST /labs/:id/trial                   give a laboratory a free trial (once)
 
    plus the PUBLIC  GET /api/platform/company  (see companyPublicHandler).
@@ -21,11 +22,13 @@
 ========================================================= */
 import express from "express";
 import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { clean, lower } from "./access.js";
 import { PRODUCTS } from "../public/js/products-catalog.js";
 import { validateCompany, companyChanges, COMPANY_FIELDS } from "../public/js/company-core.js";
 import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/js/lab-subscription-core.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
+import { createDemoLab, DEMO_DAYS } from "../scripts/lib/lab-seed-core.mjs";
 
 const PLATFORM = "__platform__";
 const SCAN_LIMIT = 2000;
@@ -63,7 +66,7 @@ export function companyPublicHandler({ getFirestore }) {
   };
 }
 
-export function createSuperAdminRouter({ getFirestore, FieldValue }) {
+export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
   const router = express.Router();
 
   async function audit(db, action, req, details = {}, businessId = PLATFORM) {
@@ -160,7 +163,7 @@ export function createSuperAdminRouter({ getFirestore, FieldValue }) {
   const isLab = b => normalizeBusinessType(b.businessType) === "laboratory";
   const labRow = (id, b) => {
     const sub = labSubscription(b);
-    return { id, name: b.restaurantName || b.name || id, city: b.city || "", status: b.status || "active", suspendedReason: b.suspendedReason || "", staging: b.staging === true, createdAt: iso(b.createdAt),
+    return { id, name: b.restaurantName || b.name || id, city: b.city || "", status: b.status || "active", suspendedReason: b.suspendedReason || "", staging: b.staging === true, demo: b.demo === true, createdAt: iso(b.createdAt),
       subscription: { state: sub.state, locked: sub.locked, readOnly: sub.readOnly, expiresOn: sub.expiresOn, daysLeft: sub.daysLeft, graceEndsOn: sub.graceEndsOn, trialEndsOn: sub.trialEndsOn, billingState: b.billingState || "", planName: b.subscriptionPlanName || "" } };
   };
   const countOf = async query => (await query.count().get()).data().count;
@@ -192,6 +195,21 @@ export function createSuperAdminRouter({ getFirestore, FieldValue }) {
     await audit(db, "lab_usage_viewed", req, {}, id);
     // Counts only. Nothing in this response comes from a patient, order, result or report document.
     res.json({ success: true, lab: labRow(id, snap.data()), usage: { patients, orders, ordersLast30Days: recentOrders, reportsIssued: reports, staff } });
+  }));
+
+  /* A demo laboratory for trying the product. Fictional name, sign-ins on the reserved example.com domain, a trial that ends
+     by itself after 14 days, and no patients until someone registers a made-up one. Passwords are generated here, returned
+     once in this response (never stored, never logged) and the response is not cacheable. */
+  const MAX_LIVE_DEMOS = 5;
+  router.post("/labs/demo", run(async (req, res) => {
+    const db = getFirestore(), today = new Date().toISOString().slice(0, 10);
+    const live = (await db.collection("restaurants").where("demo", "==", true).limit(50).get()).docs.filter(d => String(d.data().trialEndsOn || "") >= today);
+    if (live.length >= MAX_LIVE_DEMOS) throw fail(409, `There are already ${MAX_LIVE_DEMOS} demo laboratories running. Wait for one to end or suspend it first.`);
+    const makePassword = () => randomBytes(15).toString("base64url") + "9aA";
+    const done = await createDemoLab({ db, auth: getAuth(), makePassword, suffix: randomBytes(4).toString("hex") });
+    await audit(db, "lab_demo_created", req, { days: DEMO_DAYS, accounts: done.members.length }, done.lab.id);
+    res.set("Cache-Control", "no-store");
+    res.status(201).json({ success: true, lab: { id: done.lab.id, name: done.lab.name }, days: DEMO_DAYS, accounts: done.members.map(m => ({ role: m.staff.label, email: m.email, password: m.password })) });
   }));
 
   router.post("/labs/:id/trial", run(async (req, res) => {

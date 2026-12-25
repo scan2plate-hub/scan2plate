@@ -6,8 +6,8 @@
    midnight. An appointment occupies [start, end) for ONE stylist, so a
    booking that starts exactly when another ends is allowed.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-91f10b48200f";
-export * from "./billing-core.js?v=s2p-91f10b48200f";
+import { GST_RATES } from "./billing-core.js?v=s2p-3f869ace932d";
+export * from "./billing-core.js?v=s2p-3f869ace932d";
 
 export const DEFAULT_OPEN = "10:00";
 export const DEFAULT_CLOSE = "20:00";

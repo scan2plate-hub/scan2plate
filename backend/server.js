@@ -619,6 +619,7 @@ app.use("/api/superadmin/invoices", rateLimit({ name: "superadmin-invoices", max
 app.use("/api/invoices", createInvoiceRouter({ getFirestore: () => getFirestore(), FieldValue, verifyUser: verifyAdmin, limiter: rateLimit({ name: "invoices", max: 60 }) }));
 app.use("/api/superadmin", rateLimit({ name: "superadmin", max: 120 }), verifySuperAdmin, createSuperAdminRouter({
   getFirestore: () => getFirestore(),
+  getAuth: () => getAuth(),
   FieldValue
 }));
 

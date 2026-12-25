@@ -41,6 +41,8 @@
       <div class="ph-card">
         <h2>Laboratories</h2>
         <p class="ph-muted">Subscription state and usage <strong>counts</strong> for each laboratory. Patient records, orders, results and reports are never shown here, and no screen or route in this console can open them.</p>
+        <div class="ph-actions" style="margin:8px 0"><button class="ph-btn small" type="button" id="lbDemo">Create demo laboratory</button><span class="ph-muted">A fictional lab with five logins (owner, front desk, technician, pathologist, lab manager) and a 14-day trial. Passwords are shown once.</span></div>
+        <div id="lbCreds" class="ph-notice ok" hidden></div>
         <div id="lbSummary" class="ph-kpis"></div>
         <div class="ph-inline"><input id="lbQ" type="search" placeholder="Search name, id or city" /><select id="lbState" aria-label="State"><option value="">All states</option><option value="active">Active</option><option value="renewal_due">Renewal due</option><option value="trial">Trial</option><option value="grace">Grace period</option><option value="lapsed">Ended (read-only)</option><option value="awaiting_payment">Awaiting first payment</option><option value="suspended">Suspended</option></select></div>
         <p id="lbCount" class="ph-muted"></p>
@@ -104,6 +106,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-91f10b48200f"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-3f869ace932d"></script>
 </body>
 </html>

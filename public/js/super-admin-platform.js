@@ -1,8 +1,8 @@
-import { auth } from "./firebase.js?v=s2p-91f10b48200f";
+import { auth } from "./firebase.js?v=s2p-3f869ace932d";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-91f10b48200f";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-91f10b48200f";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-91f10b48200f";
+import { getBackendBaseUrl } from "./common.js?v=s2p-3f869ace932d";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-3f869ace932d";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-3f869ace932d";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -158,7 +158,7 @@ async function loadLabs() {
       const s = l.subscription, [label, tone] = LAB_STATE[s.state] || [s.state, ""];
       const detail = s.state === "trial" ? `trial ends ${day(s.trialEndsOn)}` : s.expiresOn ? `to ${day(s.expiresOn)}${s.daysLeft !== null ? ` (${s.daysLeft >= 0 ? `${s.daysLeft} days left` : `${-s.daysLeft} days ago`})` : ""}` : "no end date";
       const suspended = s.state === "suspended";
-      return `<tr><td><strong>${esc(l.name)}</strong>${l.staging ? ' <span class="ph-tag warn">staging</span>' : ""}<br><small>${esc(l.id)}${l.city ? " · " + esc(l.city) : ""}</small></td>
+      return `<tr><td><strong>${esc(l.name)}</strong>${l.staging ? ' <span class="ph-tag warn">staging</span>' : ""}${l.demo ? ' <span class="ph-tag ok">demo</span>' : ""}<br><small>${esc(l.id)}${l.city ? " · " + esc(l.city) : ""}</small></td>
         <td>${esc(s.planName || "—")}<br><small>${esc(detail)}</small></td><td><span class="ph-tag ${tone}">${esc(label)}</span>${suspended && l.suspendedReason ? `<br><small>${esc(l.suspendedReason)}</small>` : ""}</td>
         <td><div class="ph-actions" style="margin:0"><button class="ph-btn ghost small" type="button" data-lab-usage="${esc(l.id)}">Usage</button>${suspended ? `<button class="ph-btn small" type="button" data-lab-un="${esc(l.id)}">Reactivate</button>` : `<button class="ph-btn ghost small" type="button" data-lab-sus="${esc(l.id)}">Suspend</button>`}${!suspended && !l.trialGranted ? `<button class="ph-btn ghost small" type="button" data-lab-trial="${esc(l.id)}">Start trial</button>` : ""}</div></td></tr>`;
     }).join("") || '<tr><td colspan="4" class="ph-muted">No laboratories match.</td></tr>';
@@ -178,3 +178,15 @@ $("lbRows").addEventListener("click", event => {
   if (un && confirm("Reactivate this laboratory?")) guarded(un, async () => { await api(`/businesses/${encodeURIComponent(un.dataset.labUn)}/reactivate`, {}); notify("Laboratory reactivated.", true); await loadLabs(); });
   if (trial) { const days = Number(prompt("Free trial length in days (1 to 60). A laboratory gets one trial.", "14")); if (days) guarded(trial, async () => { const r = await api(`/labs/${encodeURIComponent(trial.dataset.labTrial)}/trial`, { days }); notify(`Trial started. It ends on ${r.trialEndsOn}.`, true); await loadLabs(); }); }
 });
+
+$("lbDemo").addEventListener("click", () => guarded($("lbDemo"), async () => {
+  if (!confirm("Create a fictional demo laboratory with five sign-ins? It runs a 14-day trial and holds no real data.")) return;
+  const r = await api("/labs/demo", {}), box = $("lbCreds");
+  box.hidden = false;
+  box.innerHTML = `<strong>${esc(r.lab.name)}</strong> (${esc(r.lab.id)}) is ready for ${esc(r.days)} days.<br><strong>Copy these now: the passwords are shown once and cannot be recovered.</strong> Sign in at the normal login page with these emails.
+    <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Role</th><th>Email</th><th>Password</th></tr></thead><tbody>${r.accounts.map(a => `<tr><td>${esc(a.role)}</td><td>${esc(a.email)}</td><td><code>${esc(a.password)}</code></td></tr>`).join("")}</tbody></table></div>
+    <button class="ph-btn small ghost" type="button" id="lbCopy">Copy all</button> <button class="ph-btn small ghost" type="button" id="lbHide">Hide</button>`;
+  $("lbCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(r.accounts.map(a => `${a.role}\t${a.email}\t${a.password}`).join("\n")); notify("Copied.", true); } catch { notify("Could not copy. Select the table and copy it."); } });
+  $("lbHide").addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
+  await loadLabs();
+}));

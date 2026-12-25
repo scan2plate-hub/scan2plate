@@ -2,7 +2,7 @@
    LEAD (DEMO ENQUIRY) RULES, no I/O. Shared by the home-page form and the backend,
    so both enforce the same limits. The backend is the one that matters.
 ========================================================= */
-import { PRODUCTS } from "./products-catalog.js?v=s2p-91f10b48200f";
+import { PRODUCTS } from "./products-catalog.js?v=s2p-3f869ace932d";
 
 export const LEAD_CATEGORIES = [...PRODUCTS.map(p => p.id), "other"];
 export const LEAD_SOFTWARE = [...PRODUCTS.map(p => p.id), "not-sure"];
