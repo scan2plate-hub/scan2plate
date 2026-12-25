@@ -9,6 +9,15 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
+  # While the repository's Pages source is still "Deploy from a branch", GitHub also runs its own
+  # "pages build and deployment" on every push, and that run publishes the raw repo root (no /products,
+  # /pricing, new CSS/JS). Whichever finishes last wins, so publish again right after it. Harmless once the
+  # Pages source is "GitHub Actions" (that run no longer exists). Do not rename or remove without checking.
+  workflow_run:
+    workflows: ["pages build and deployment"]
+    types: [completed]
+    branches: ["main"]
+
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read

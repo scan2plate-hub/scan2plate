@@ -24,4 +24,10 @@ test("the stale root-level copies of pages are not published", () => {
   assert.ok(!has("backend") && !has("node_modules") && !has("test"));
 });
 
+test("the workflow publishes again after GitHub's own Pages deploy, so ours is the one left live", () => {
+  const wf = readFileSync(new URL("../.github/workflows/jekyll-gh-pages.yml", import.meta.url), "utf8");
+  assert.match(wf, /workflow_run:\s*\n\s*workflows: \["pages build and deployment"\]/);
+  assert.match(wf, /node scripts\/assemble-site\.mjs/);
+});
+
 test.after(() => rmSync(out, { recursive: true, force: true }));

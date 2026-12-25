@@ -112,3 +112,9 @@ If a deploy goes red: Events, then Rollback on the last green deploy, then read 
 
 Check after each deploy: Super Admin login, one Restaurant order, and the demo form
 (`POST /api/leads` returns `{"success":true}`; delete the test document from the `leads` collection).
+
+### Publishing after a merge
+With the Pages source on "Deploy from a branch", GitHub also runs `pages build and deployment` on each push and it
+overwrites the site with the raw repo root. The workflow therefore also runs after that run finishes
+(`workflow_run`), so the assembled site is the last one published. The permanent fix is Settings, Pages, Source:
+"GitHub Actions". If the live site ever shows 404 for /products or /pricing, run the workflow manually.
