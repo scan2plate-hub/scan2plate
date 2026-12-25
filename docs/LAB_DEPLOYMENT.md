@@ -34,7 +34,7 @@ GOOGLE_APPLICATION_CREDENTIALS=/path/outside/the/repo/staging-service-account.js
 3. Deploy **Firestore rules** (adds closed `labData/` and `labVerify/` blocks).
 4. Indexes: the laboratory's queries are single-field or equality-only; confirm on staging that no query asks for an index (the console prints a link if one is missing).
 5. Publish the **website**. After each merge, GitHub Pages' legacy build may overwrite the assembled site: re-run the *jekyll-gh-pages* workflow and curl-check `/`, `/products`, `/pricing`, `/lab.html`, `/super-admin-platform.html` (open PR "Pages deploy last" or setting Pages to *GitHub Actions* removes this step).
-6. Only after section 5 passes: set the laboratory to launched in the product registry, change the home-page sentence that says the laboratory "stores no test results or reports yet" (and its assertion in `test/home-page.test.mjs`), rebuild with `npm run predeploy`, and deploy.
+6. Only after section 5 passes, merge the launch branch `claude/launch-laboratory` (it sets the laboratory to launched in the product registry, changes the home-page sentence that says the laboratory "stores no test results or reports yet" (and its assertion in `test/home-page.test.mjs`), rebuild with `npm run predeploy`, and deploy.
 
 ## 4. Rollback
 | Layer | How | Data impact |

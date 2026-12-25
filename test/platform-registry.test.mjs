@@ -14,7 +14,7 @@ test("every product costs ₹499 a month, and each business is its own subscript
 
 test("only products with a working application are launched, and they map to a real business type", () => {
   const launched = PRODUCTS.filter(p => p.launched).map(p => p.id).sort();
-  assert.deepEqual(launched, ["hotel", "restaurant"]);
+  assert.deepEqual(launched, ["hotel", "laboratory", "restaurant"]);
   for (const product of PRODUCTS) {
     assert.equal(isLaunched(product.id), product.launched, product.id);
     if (product.launched) assert.equal(normalizeBusinessType(product.businessType), product.businessType, `${product.id} maps to a registered type`);

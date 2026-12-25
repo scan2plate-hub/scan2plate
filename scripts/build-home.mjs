@@ -147,7 +147,7 @@ function industries() {
   return `<section class="h-section" id="industries" aria-labelledby="indTitle">
       <div class="container">
         <div class="h-head rv"><span class="h-kicker">Industries</span><h2 id="indTitle">One Platform. Multiple Industries.</h2><p>Purpose-built software to help different businesses manage their daily operations with confidence.</p></div>
-        <p class="h-note rv">Restaurant and Hotel are open for sign-up today. The other applications are marked Coming soon and cannot be bought yet.</p>
+        <p class="h-note rv">Restaurant, Hotel and Laboratory are open for sign-up today. The other applications are marked Coming soon and cannot be bought yet.</p>
         <div class="h-cards">
         ${cards}
         </div>
