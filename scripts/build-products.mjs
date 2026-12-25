@@ -160,7 +160,8 @@ ${SECTORS.map(s => `      <h2>${esc(s.name)}</h2>
 /* ---- /products/<id> ---- */
 const COMPARE = {
   restaurant: ["Restaurant Software for Multiple Outlets | Scan2Plate", `Run each outlet as its own business under one login: QR ordering, billing, kitchen display and stock. ${"₹499"} a month per restaurant, subscribed separately.`],
-  hotel: ["Hotel Management Software India – ₹499/mo | Scan2Plate", "Hotel software with rooms, reservations, check-in, guest folios, housekeeping and night audit. ₹499 a month per property, separate from any restaurant plan."]
+  hotel: ["Hotel Management Software India – ₹499/mo | Scan2Plate", "Hotel software with rooms, reservations, check-in, guest folios, housekeeping and night audit. ₹499 a month per property, separate from any restaurant plan."],
+  laboratory: ["Laboratory Software India – ₹499/mo | Scan2Plate", "Lab software for registration, your own test catalogue, samples, results, QR-checked reports and billing. ₹499 a month per laboratory, subscribed separately."]
 };
 
 for (const p of PRODUCTS) {

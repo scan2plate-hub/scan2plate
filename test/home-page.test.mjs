@@ -20,8 +20,8 @@ test("every catalogue product has exactly one card linking to its page, with the
   assert.equal((cards.match(/class="h-card rv"/g) || []).length, PRODUCTS.length);
 });
 
-test("only Restaurant and Hotel are offered for sign-up; the rest have no buy button", () => {
-  assert.deepEqual(PRODUCTS.filter(p => p.launched).map(p => p.id).sort(), ["hotel", "restaurant"]);
+test("only Restaurant, Hotel and Laboratory are offered for sign-up; the rest have no buy button", () => {
+  assert.deepEqual(PRODUCTS.filter(p => p.launched).map(p => p.id).sort(), ["hotel", "laboratory", "restaurant"]);
   const pricing = part('id="pricing"', 'id="demo"');
   assert.equal((pricing.match(/data-open-checkout/g) || []).length, 1);
 });
@@ -53,10 +53,11 @@ test("unbuilt hardware is never presented as available", () => {
   assert.match(hw, /Bridge<\/strong> is in development/);
 });
 
-test("hospital and laboratory are described as front-office tools", () => {
+test("hospital is described as a front-office tool and the laboratory states its limits", () => {
   const sol = part('id="solutions"', 'id="one-account"');
   assert.match(sol, /stores no medical records/);
-  assert.match(sol, /stores no test results/);
+  assert.match(sol, /no analyzer import or patient portal/);
+  assert.match(sol, /enter and approve your own reference ranges/);
 });
 
 test("the demo form posts to the backend, offers every category and keeps nothing in localStorage", () => {

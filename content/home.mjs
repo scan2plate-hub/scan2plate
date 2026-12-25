@@ -8,7 +8,7 @@ export const BULLETS = {
   restaurant: ["POS and GST billing", "QR menu and table ordering", "Kitchen display and KOT", "Inventory and sales reports"],
   hotel: ["Room booking and reservations", "Check-in and check-out", "Guest records and room billing", "Housekeeping board"],
   hospital: ["Patient registration", "Doctors and OPD token queue", "Consultation fee receipts", "Role-limited, logged patient access"],
-  laboratory: ["Patient registration", "Test catalogue and pricing", "Sample numbers and status tracking", "Billing with part payments and dues"],
+  laboratory: ["Patient registration", "Your own test catalogue", "Result entry, verification and approval", "Reports with a QR check, and billing"],
   pharmacy: ["Medicine catalogue with barcodes", "Barcode billing with GST invoices", "Batch and expiry tracking", "Stock receiving and alerts"],
   school: ["Student admissions", "Daily attendance", "Fee collection with receipts", "Fees-due list"],
   retail: ["POS and GST invoices", "Barcode billing", "Size and colour variants", "Stock, returns and credit notes"],
@@ -29,7 +29,7 @@ export const SOLUTIONS = {
   restaurant: ["Billing, QR ordering, KOT and kitchen operations", "Guests scan the table QR and order from their phone. The kitchen sees the order at once, the counter prints the bill, and the owner reads the day's sales. Delivery and takeaway ordering is available for restaurants that switch it on."],
   hotel: ["Rooms, bookings, check-in, check-out and guest billing", "Reception handles reservations, check-in and check-out, and bills the stay. Housekeeping has its own board so cleaned rooms go back on sale."],
   hospital: ["Patient registration, OPD queue and consultation receipts", "The front desk registers patients, issues a numbered token per doctor per day, and collects the consultation fee. It is a front-office tool: it stores no medical records, and patient details are available only through logged, role-limited access."],
-  laboratory: ["Patient registration, tests, samples and billing", "Register the patient, choose tests from your own catalogue, take part or full payment, and track each sample from collection to delivery. It stores no test results or reports yet."],
+  laboratory: ["Patient registration, tests, results, reports and billing", "Register the patient, choose tests from your own catalogue, collect samples, enter and approve results, and issue a signed report with a QR check. You enter and approve your own reference ranges; there is no analyzer import or patient portal."],
   pharmacy: ["Medicine stock, barcode billing and expiry control", "Receive stock in batches with expiry dates, scan the barcode to bill, and sell the earliest expiry first. Expired stock can never be sold, and low or expiring stock is flagged."],
   retail: ["Products with variants, barcodes, stock and billing", "Give each size and colour its own SKU and stock. Bill by scanning, take partial returns with credit notes, and watch low-stock items."],
   school: ["Admissions, attendance and fee collection", "Admit students into classes, mark attendance each day, raise fees per class with concessions, and collect them with numbered receipts. See who still owes."],
@@ -69,7 +69,7 @@ export const WHY = [
   ["Simple subscription", "₹499 per business application per month, inclusive of GST. You pay only for the applications you use."],
   ["Central business management", "One owner account, a separate subscription and separate data for each business."],
   ["Local business support", "A company registered in Bihar, India, reachable by phone and email."],
-  ["A growing ecosystem", "Restaurant and Hotel are open today. The other applications are being built and tested before they open."],
+  ["A growing ecosystem", "Restaurant, Hotel and Laboratory are open today. The other applications are being built and tested before they open."],
   ["Web and device roadmap", "Web apps and an Android and Windows billing app today, with printer and device support in development."]
 ];
 
@@ -79,7 +79,7 @@ export const FAQ = [
   ["Can one owner manage multiple businesses?", "Yes. You sign in once and see all of your businesses on the My Businesses page. Each business has its own staff roles and data."],
   ["Does each business need a separate subscription?", "Yes. Every business application has its own subscription at ₹499 per month. One subscription never covers several businesses."],
   ["What is the starting price?", "₹499 per month per business application, inclusive of GST. Three businesses on three applications come to ₹1,497 a month."],
-  ["Are the Restaurant and Hotel applications available?", "Yes. You can start the Restaurant or Hotel application today. The other applications are not open for sign-up yet."],
+  ["Are the Restaurant, Hotel and Laboratory applications available?", "Yes. You can start the Restaurant, Hotel or Laboratory application today. The other applications are not open for sign-up yet."],
   ["When will the other applications launch?", "We have not set dates. An application opens only after it has been tested on live infrastructure. Request a demo and tell us which one you need, and we will contact you when it is ready."],
   ["Can I use Scan2Plate on mobile?", "Yes. The web applications work in a phone or tablet browser. There is also an Android billing app for restaurants."],
   ["Does Scan2Plate support printers and barcode scanners?", "Billing screens accept scanned or typed barcodes, depending on how your scanner connects. Printing from a counter PC through SCAN2PLATE Bridge is in development and has not been tested on real printers. Support depends on the device model and how it connects."],
@@ -93,7 +93,7 @@ export const ROTATE = ["Manage Smarter.", "Operate Faster.", "Grow Bigger."];
 export const SHOWCASE = ["restaurant", "hotel", "hospital", "laboratory", "pharmacy", "retail"];
 
 export const HOW = [
-  ["Choose your business", "Pick the application built for your industry. Restaurant and Hotel are open today; the rest are on the way."],
+  ["Choose your business", "Pick the application built for your industry. Restaurant, Hotel and Laboratory are open today; the rest are on the way."],
   ["Manage your operations", "Handle billing, stock, customers and daily workflows in one place, with roles for your staff."],
   ["Grow with confidence", "Open your business from one owner account and keep an eye on how each one is doing."]
 ];

@@ -80,9 +80,26 @@ export const COPY = {
     features: ["Patient registration with a unique patient number", "Doctor list with consultation fees and daily token limits", "OPD token queue per doctor and day", "Consultation fee receipts with GST where applicable", "Concessions and voids by managers only, with a reason", "Patient details visible only through role-limited, logged access", "Consent recorded at registration; export and erase on request", "Front office only: no medical records, prescriptions, wards or inpatient care"]
   },
   laboratory: {
-    short: "Front office for diagnostic labs: patient registration, test catalogue, sample numbers, order status tracking and billing.",
+    short: "Run a diagnostic lab: patient registration, your own test catalogue, samples, result entry, verified reports with a QR check, and billing.",
     audience: "Pathology and diagnostic laboratories and collection centres",
-    features: ["Patient registration with a unique lab number", "Test catalogue with prices, sample type and turnaround time", "Orders with a daily running sample number", "Status tracking from sample collected to report delivered", "Billing with part payments, dues and GST where applicable", "Home-collection address and referring doctor on the order", "Patient details visible only through role-limited, logged access", "Front office only: no result entry, reports or analyzer integration"]
+    features: ["Patient registration with a unique lab number and recorded consent", "Your own test catalogue, imported from your file or typed in, with units and reference ranges that you enter and approve", "Test packages and profiles, ordered and billed as one item", "Orders with a daily running sample number, and sample collection and receiving", "Result entry with abnormal flags against your ranges, then verification and approval by authorised staff", "A4 reports with your lab name, logo and signatories, a report number, revision history and print or save as PDF", "A QR code on each report that shows only whether it is genuine and current, never patient details", "Billing with part payments, dues, refunds with a reason, and a daily collection report", "Lab roles (front desk, technician, pathologist, lab manager) so each person sees only what their work needs", "Patient records are private to your laboratory and are not visible to SCAN2PLATE administrators", "Not included: analyzer (machine) import, a patient portal, and clinical reference ranges (you supply and approve your own)"],
+    title: "Laboratory Software India – ₹499/mo | Scan2Plate",
+    description: "Lab software for registration, your own test catalogue, samples, results, QR-checked reports and billing. ₹499 a month per laboratory, subscribed separately.",
+    h1: "Laboratory software for diagnostic labs and collection centres",
+    lede: "The laboratory application covers the front desk, the bench and the report for one lab. Your tests, units and reference ranges are yours: you import or type them, and your own authorised staff approve every result.",
+    sections: [
+      ["From registration to a signed report", "Reception registers the patient with consent and creates an order from your catalogue or a package. Samples are collected and received against a daily running number, a technician enters results, a verifier and an approver sign them off, and the lab issues an A4 report with its own name, logo and signatories. Reprints and revisions keep a history, and an older report shows as superseded."],
+      ["A QR code that proves a report is genuine", "Each report carries a QR code. Scanning it shows only the laboratory name, report number, revision, issue date and whether the report is current. It never shows the patient's name or any result, so a printed report can be checked without exposing anything."],
+      ["Private to your laboratory", "Patient records are stored where no browser can read them, and only people added to your laboratory can reach them through the app. SCAN2PLATE administrators see whether your subscription is active and usage counts, not patients, orders or reports."],
+      ["Roles for a real lab floor", "Give each person a laboratory role: front desk, technician, pathologist or lab manager. Entering results, verifying and approving are separate permissions, and refunds and voids need a reason and are logged."],
+      ["Separate subscription", "A laboratory is its own business application at ₹499 a month, with a trial and annual options set up in your account. A seven-day grace period follows the end of a plan, and after that you can still open and export your records and reports."]
+    ],
+    faqs: [
+      ["Does it supply reference ranges or test rates?", "No. You enter and approve your own catalogue, units and ranges, or import them from your own file. The software flags values against the ranges you set and does not make clinical decisions."],
+      ["Can it connect to analyzers or lab machines?", "Not yet. Results are entered by your staff. Analyzer integration is not available and will be listed only once it works and has been tested."],
+      ["Can patients log in to see their reports?", "Not yet. There is no patient portal. You print or save the report as a PDF and hand it over, and anyone can check it is genuine by scanning its QR code."],
+      ["Who can see patient records?", "Only staff you add to your laboratory, according to their role. SCAN2PLATE administrators cannot open patients, orders, results or reports."]
+    ]
   },
   pharmacy: {
     short: "Medicine catalogue, batch and expiry tracking, barcode billing with GST invoices, and stock alerts for pharmacies.",

@@ -24,7 +24,7 @@ const PAGES = ["index", "products", "industries", "about", "contact", "demo", "f
   "security", "testimonials", "case-studies"];
 
 // Everything that targets a commercial keyword.
-const SOLUTIONS = ["products/restaurant", "products/hotel", "restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering",
+const SOLUTIONS = ["products/restaurant", "products/hotel", "products/laboratory", "restaurant-billing-software", "restaurant-pos", "restaurant-qr-ordering",
   "digital-menu", "table-ordering-system", "kitchen-display-system", "restaurant-inventory",
   "restaurant-analytics", "cafe-billing-software", "cloud-kitchen-software",
   "restaurant-management-software", "petpooja-alternative",
