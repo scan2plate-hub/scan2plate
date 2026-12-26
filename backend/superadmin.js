@@ -36,6 +36,7 @@ import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/j
 import { normalizeBusinessType } from "../public/js/business-types.js";
 import { mountMasterAdmin } from "./lab-master.js";
 import { mountFormulaAdmin } from "./lab-formulas.js";
+import { mountMasterDataAdmin } from "./lab-master-data.js";
 
 const PLATFORM = "__platform__";
 const SCAN_LIMIT = 2000;
@@ -188,6 +189,31 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
     res.json({ success: true, total: rows.length, summary, labs: rows.slice(0, limit) });
   }));
 
+
+  /* ---------- usage and billing across laboratories (counts only: nothing from a patient, order, result or report) ---------- */
+  const USAGE_CAP = 100;
+  router.get("/lab-usage", run(async (req, res) => {
+    const db = getFirestore(), q = lower(req.query.q), state = lower(req.query.state);
+    const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), since = addDays(today, -30);
+    let labs = (await db.collection("restaurants").limit(SCAN_LIMIT).get()).docs.filter(d => isLab(d.data())).map(d => labRow(d.id, d.data()));
+    const byState = {}; for (const l of labs) byState[l.subscription.state] = (byState[l.subscription.state] || 0) + 1;
+    const summary = { labs: labs.length, demo: labs.filter(l => l.demo).length, locked: labs.filter(l => l.subscription.locked).length, suspended: labs.filter(l => l.status === "suspended").length, byState };
+    if (state) labs = labs.filter(l => l.subscription.state === state);
+    if (q) labs = labs.filter(l => `${l.name} ${l.id} ${l.city}`.toLowerCase().includes(q));
+    labs.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const shown = labs.slice(0, USAGE_CAP);
+    const rows = await Promise.all(shown.map(async l => {
+      const base = `labData/${l.id}`;
+      const [orders30, reports, adopted] = await Promise.all([
+        countOf(db.collection(`${base}/lab_orders`).where("date", ">=", since)), countOf(db.collection(`${base}/lab_reports`)),
+        countOf(db.collection(`restaurants/${l.id}/lab_tests`))
+      ]);
+      return { id: l.id, name: l.name, city: l.city, demo: l.demo, status: l.status, state: l.subscription.state, expiresOn: l.subscription.expiresOn || l.subscription.trialEndsOn || "", locked: l.subscription.locked, plan: l.subscription.planName || "", ordersLast30Days: orders30, reportsIssued: reports, tests: adopted };
+    }));
+    await audit(db, "lab_usage_listed", req, { labs: rows.length });
+    res.json({ success: true, summary, total: labs.length, shown: rows.length, capped: labs.length > USAGE_CAP, labs: rows });
+  }));
+
   router.get("/labs/:id", run(async (req, res) => {
     const db = getFirestore(), id = clean(req.params.id, 100);
     const snap = !id || id.includes("/") ? null : await db.doc(`restaurants/${id}`).get();
@@ -203,6 +229,8 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
     // Counts only. Nothing in this response comes from a patient, order, result or report document.
     res.json({ success: true, lab: labRow(id, snap.data()), usage: { patients, orders, ordersLast30Days: recentOrders, reportsIssued: reports, staff } });
   }));
+
+  mountMasterDataAdmin({ router, getFirestore, FieldValue, run, audit, isLab });
 
   /* ---------- categories, add business, demo ---------- */
   // Existing food-service types (cafe, bakery, dhaba, ...) belong to the restaurant category; every other type is its own.

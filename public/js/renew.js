@@ -15,12 +15,12 @@
    as it was. Access returns only when Razorpay's webhook says
    the payment happened.
 ========================================================= */
-import { auth, db } from "./firebase.js?v=s2p-4e5e8e9d27b6";
+import { auth, db } from "./firebase.js?v=s2p-8eea3849a4f8";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { pricingFor, startSubscription, openRazorpayCheckout, watchSubscription, loadBusiness, validateCoupon, redeemCoupon } from "./subscription-client.js?v=s2p-4e5e8e9d27b6";
-import { formatMoney, isEntitled } from "./subscription-core.js?v=s2p-4e5e8e9d27b6";
-import { businessTypeLabel } from "./business-types.js?v=s2p-4e5e8e9d27b6";
+import { pricingFor, startSubscription, openRazorpayCheckout, watchSubscription, loadBusiness, validateCoupon, redeemCoupon } from "./subscription-client.js?v=s2p-8eea3849a4f8";
+import { formatMoney, isEntitled } from "./subscription-core.js?v=s2p-8eea3849a4f8";
+import { businessTypeLabel } from "./business-types.js?v=s2p-8eea3849a4f8";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "")

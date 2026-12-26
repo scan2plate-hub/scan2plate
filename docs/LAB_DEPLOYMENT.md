@@ -80,3 +80,6 @@ Runs the real backend code against the in-memory stub and checks the laboratory 
 
 ## Report layouts (Phase C)
 No rules or index change. Redeploy the backend (it stores the layout with each issued report and uses the report number prefix), then in a demo laboratory: Report design → choose a layout and paper → *Preview with sample data* → Save → issue a report for a test order → open it and print or save as PDF at the chosen paper size. Switch layout in the report bar to compare. Rollback: choose the *Scan2Plate standard* layout; nothing stored is affected.
+
+## Master data and usage (Phase E)
+No rules or index change. Redeploy the backend. Then, signed in as Super Admin: *Lab usage* lists your laboratories (check the numbers against what you know); in *Master catalogue* open *Parameter library* and tick *Mixed units only* to review inconsistent units; edit one test in a demo setup (change note required), then in a demo lab press *Update definitions from master* and confirm the change arrives. Rollback of a master edit: edit it back (a new version), or restore the earlier definition from `labMaster/{code}/revisions/{n}`.

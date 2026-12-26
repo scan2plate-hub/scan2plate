@@ -1,9 +1,9 @@
-import { auth } from "./firebase.js?v=s2p-4e5e8e9d27b6";
+import { auth } from "./firebase.js?v=s2p-8eea3849a4f8";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4e5e8e9d27b6";
-import { can } from "./rbac.js?v=s2p-4e5e8e9d27b6";
-import { isOnline } from "./bridge-core.js?v=s2p-4e5e8e9d27b6";
-import { $, esc, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-4e5e8e9d27b6";
+import { getBackendBaseUrl } from "./common.js?v=s2p-8eea3849a4f8";
+import { can } from "./rbac.js?v=s2p-8eea3849a4f8";
+import { isOnline } from "./bridge-core.js?v=s2p-8eea3849a4f8";
+import { $, esc, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-8eea3849a4f8";
 
 const state = { businessId: sessionBusinessId(), role: "", busy: false, timer: null };
 const STATUS = { queued: "Waiting", sent: "Sent to computer", done: "Printed", failed: "Failed", expired: "Expired (not collected)", unconfirmed: "Not confirmed: check the printer before reprinting" };
