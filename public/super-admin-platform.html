@@ -11,7 +11,8 @@
   <header class="ph-top">
     <div><strong>Platform console</strong><span id="phRole" class="ph-role">super admin</span></div>
     <nav class="ph-tabs" id="phTabs" role="tablist">
-      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="categories" class="on">Categories</button>
+      <button data-tab="overview">Overview</button>
       <button data-tab="businesses">Businesses</button>
       <button data-tab="labs">Laboratories</button>
       <button data-tab="company">Company details</button>
@@ -24,7 +25,28 @@
   <div id="phNotice" class="ph-notice" role="status" hidden></div>
 
   <main>
-    <section data-panel="overview">
+    <section data-panel="categories">
+      <div class="ph-card">
+        <h2>Business categories</h2>
+        <p class="ph-muted">Every kind of business SCAN2PLATE serves, in one place: add a business for an owner, see its plans and numbers, open its businesses, or make a <strong>demo account</strong> to try it. Nothing from the earlier consoles was removed: <a href="./super-admin-dashboard.html">Billing, plans, subscriptions and support</a> are one click away.</p>
+        <div id="catCreds" class="ph-notice ok" hidden></div>
+        <div id="catGrid" class="cat-grid"></div>
+      </div>
+      <dialog id="catAdd" class="cat-dialog">
+        <form id="catAddForm" method="dialog" class="ph-form">
+          <h2 id="catAddTitle">Add business</h2>
+          <p class="ph-muted">The owner must already have a SCAN2PLATE sign-in. This creates the business under their account and never sets anyone's password.</p>
+          <label>Business name<input id="caName" required minlength="2" maxlength="100" autocomplete="off" /></label>
+          <label>Owner's email<input id="caEmail" type="email" required autocomplete="off" /></label>
+          <label>Phone (10 digits)<input id="caPhone" inputmode="numeric" required pattern="[0-9 +]{10,14}" autocomplete="off" /></label>
+          <label>City<input id="caCity" maxlength="60" autocomplete="off" /></label>
+          <label>Free trial in days (optional, 1 to 60)<input id="caTrial" type="number" min="1" max="60" step="1" placeholder="Leave empty: owner pays first" /></label>
+          <div class="ph-actions"><button class="ph-btn" type="submit" id="caSave">Add business</button><button class="ph-btn ghost" type="button" id="caCancel">Cancel</button></div>
+        </form>
+      </dialog>
+    </section>
+
+    <section data-panel="overview" hidden>
       <div class="ph-card"><h2>Platform overview</h2><div id="ovKpis" class="ph-kpis"></div><p id="ovNote" class="ph-muted"></p><div id="ovTypes"></div></div>
     </section>
 
@@ -41,6 +63,8 @@
       <div class="ph-card">
         <h2>Laboratories</h2>
         <p class="ph-muted">Subscription state and usage <strong>counts</strong> for each laboratory. Patient records, orders, results and reports are never shown here, and no screen or route in this console can open them.</p>
+        <div class="ph-actions" style="margin:8px 0"><button class="ph-btn small" type="button" id="lbDemo">Create demo laboratory</button><span class="ph-muted">A fictional lab with five logins (owner, front desk, technician, pathologist, lab manager) and a 14-day trial. Passwords are shown once.</span></div>
+        <div id="lbCreds" class="ph-notice ok" hidden></div>
         <div id="lbSummary" class="ph-kpis"></div>
         <div class="ph-inline"><input id="lbQ" type="search" placeholder="Search name, id or city" /><select id="lbState" aria-label="State"><option value="">All states</option><option value="active">Active</option><option value="renewal_due">Renewal due</option><option value="trial">Trial</option><option value="grace">Grace period</option><option value="lapsed">Ended (read-only)</option><option value="awaiting_payment">Awaiting first payment</option><option value="suspended">Suspended</option></select></div>
         <p id="lbCount" class="ph-muted"></p>
@@ -104,6 +128,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-91f10b48200f"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-47414912eaec"></script>
 </body>
 </html>

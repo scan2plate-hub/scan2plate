@@ -24,6 +24,7 @@ import { can, normalizeRole, ASSIGNABLE_ROLES, LAB_ROLES, LAB_BASE_ROLE } from "
 import { resolveAccess, isSuperAdminUser, isStagingEnabled, INACTIVE_MEMBER, clean, lower, membershipId } from "./access.js";
 import { getProduct, isLaunched, productForBusinessType } from "../public/js/products-catalog.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
+import { createBusinessRecord } from "./business-create.js";
 
 const MAX_BUSINESSES_PER_OWNER = 25;
 const emailKey = email => lower(email).replaceAll("@", "_").replaceAll(".", "_");
@@ -35,21 +36,6 @@ function isoDate(value) {
     : typeof value._seconds === "number" ? new Date(value._seconds * 1000)
     : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-// Same type -> ordering/panel mapping add-restaurant.js uses for super-admin
-// created businesses, so a business made here behaves identically.
-const TOKEN_TYPES = new Set(["cafe", "street_vendor", "food_court", "bakery", "sweet_shop", "dhaba", "fast_food", "juice_shop", "tea_stall", "salon"]);
-const PANEL_TYPES = { cafe: "CafeToken", street_vendor: "VendorMobile", hotel: "HotelRoom", cloud_kitchen: "CloudKitchen", food_court: "FoodCourtToken", bakery: "CafeToken", sweet_shop: "CafeToken", dhaba: "CafeToken", fast_food: "CafeToken", juice_shop: "CafeToken", tea_stall: "CafeToken" };
-function orderingFor(businessType) {
-  const orderMode = TOKEN_TYPES.has(businessType) ? "token" : ["hotel", "hostel"].includes(businessType) ? "room" : businessType === "cloud_kitchen" ? "delivery" : "table";
-  return {
-    orderMode,
-    qrMode: orderMode === "table" ? "table" : orderMode === "room" ? "room" : "single",
-    panelType: PANEL_TYPES[businessType] || "RestaurantAdmin",
-    tokenEnabled: ["token", "room"].includes(orderMode),
-    roomServiceEnabled: orderMode === "room"
-  };
 }
 
 export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verifyUser, verifySuperAdmin, limiter }) {
@@ -146,50 +132,9 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
       const owned = await db.collection("restaurants").where("adminUid", "==", req.user.uid).get();
       if (owned.docs.length >= MAX_BUSINESSES_PER_OWNER) return res.status(409).json({ success: false, error: "You have reached the limit of businesses for one account. Contact support." });
 
-      const businessType = product.businessType;
-      const slug = businessName.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 16) || "BUSINESS";
-      let businessId = "";
-      for (let attempt = 0; attempt < 5 && !businessId; attempt++) {
-        const candidate = `RST_${slug}_${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-        if (!(await db.doc(`restaurants/${candidate}`).get()).exists) businessId = candidate;
-      }
-      if (!businessId) return res.status(500).json({ success: false, error: "Could not allocate a business id. Please try again." });
-
-      const ordering = orderingFor(businessType);
-      const now = FieldValue.serverTimestamp();
       const email = lower(req.user.email);
-      // Public document: world-readable by the ordering site, so no contact details.
-      await db.doc(`restaurants/${businessId}`).set({
-        name: businessName, restaurantName: businessName, restaurantId: businessId,
-        slug: businessName.toLowerCase().replace(/\s+/g, "-"),
-        businessType, productId: product.id, ...ordering,
-        city: clean(city, 60), address: clean(address, 200),
-        adminUid: req.user.uid, ownerUid: req.user.uid,
-        status: "active",
-        // Reads as "expired" to every existing gate (login.js, admin.js,
-        // subscription-core.js), which routes the owner to renew.html to buy
-        // this business's subscription. Access opens when payment is verified.
-        ...(staging
-          // A super admin's staging business: usable for 30 days without payment, clearly marked.
-          ? { subscriptionStatus: "active", billingState: "staging", staging: true, planExpiryDate: new Date(Date.now() + 30 * 86_400_000) }
-          : { subscriptionStatus: "expired", billingState: "awaiting_first_payment" }),
-        createdVia: "owner-portal", createdAt: now, updatedAt: now
-      });
-      await db.doc(`restaurants/${businessId}/private/profile`).set({ adminEmail: email, ownerName: clean(req.user.name || "", 100), phone: cleanPhone, updatedAt: now }, { merge: true });
-      await db.doc(`restaurants/${businessId}/settings/general`).set({ restaurantName: businessName, businessType, phone: cleanPhone, address: clean(address, 200), ...ordering }, { merge: true });
-      await db.doc(`restaurants/${businessId}/branches/main`).set({ name: "Main", main: true, status: "active", createdAt: now });
-      if (email) {
-        await db.doc(`restaurants/${businessId}/users/${emailKey(email)}`).set({ uid: req.user.uid, name: "Owner", email, role: "admin", restaurantId: businessId, status: "active", createdAt: now, updatedAt: now }, { merge: true });
-      }
-      await db.doc(`memberships/${membershipId(req.user.uid, businessId)}`).set({
-        uid: req.user.uid, email, businessId, role: "owner", branchIds: [], status: "active", source: "owner-portal", createdAt: now, updatedAt: now
-      });
-      if (ordering.orderMode === "table") {
-        for (let index = 1; index <= 10; index++) {
-          const tableNo = String(index).padStart(2, "0");
-          await db.doc(`restaurants/${businessId}/tables/${tableNo}`).set({ tableNo, active: true, updatedAt: now }, { merge: true });
-        }
-      }
+      const created = await createBusinessRecord({ db, FieldValue, product, businessName, city, address: address, phone: cleanPhone, owner: { uid: req.user.uid, email, name: req.user.name }, mode: staging ? "staging" : "unpaid" });
+      const { businessId, businessType } = created;
       await audit(db, businessId, "business_created", req, "owner", { productId: product.id });
       res.status(201).json({ success: true, business: { id: businessId, name: businessName, productId: product.id, businessType, subscriptionStatus: staging ? "active" : "expired", billingState: staging ? "staging" : "awaiting_first_payment" } });
     } catch (error) {

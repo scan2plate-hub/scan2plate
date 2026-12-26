@@ -45,3 +45,13 @@ available yet".
 4. Edit a company detail; reload a public page and confirm it changes within five minutes; run `npm run sync:company` and confirm `content/company.json` updates.
 5. Enable staging for pharmacy, create a staging business, run the pharmacy staging checklist in `docs/PHARMACY.md`.
 6. Confirm an ordinary owner account cannot call any `/api/superadmin` route.
+
+
+## Business categories hub (platform console, first tab)
+One screen for every business category (restaurant, hotel, laboratory, hospital, pharmacy, school, retail, photography, salon, gym). Each card shows whether the category is on sale, how many businesses it has (total, active, suspended, demo), the plans that apply to it (from Billing & plans; the list price is shown when none exists) and four actions:
+- **Add business**: creates a business for an owner who already has a SCAN2PLATE sign-in (`POST /api/superadmin/businesses/add`). It never creates a login for a real person or sets a password. The owner pays first, or you give a free trial of 1 to 60 days. A category that is not on sale can be added only while staging is on for it (Products & staging tab). Uses the same creation code as the owner portal (`backend/business-create.js`).
+- **Demo account** (`POST /api/superadmin/demo`): a fictional business with one sign-in per role (restaurant: owner, manager, cashier, kitchen, waiter; hotel: owner, hotel manager, front desk cashier, housekeeping; laboratory: owner, front desk, technician, pathologist, lab manager; every other category: owner, manager, cashier, staff). Sign-ins use the reserved `example.com` domain, so they cannot receive mail. Passwords are generated on the server, shown once in the console and are never stored or logged; the response is not cacheable. The trial ends after 14 days, at most ten demos can be live at once, and each creation is in the audit log without credentials. These are real sign-ins in the project the backend uses: use them on staging, and suspend a demo when you are finished.
+- **View**: opens the Businesses tab filtered to that category.
+- **Plans**: opens Billing & plans (the existing plans, subscriptions, offers, reports and support console, unchanged).
+
+All earlier tabs (Overview, Businesses, Laboratories, Company details, Products & staging, Invoices, Audit log) and the whole Billing & plans console are unchanged. The old "Add Restaurant" page now links to the category hub.

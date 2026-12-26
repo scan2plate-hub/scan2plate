@@ -1,8 +1,8 @@
-import { auth } from "./firebase.js?v=s2p-91f10b48200f";
+import { auth } from "./firebase.js?v=s2p-47414912eaec";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-91f10b48200f";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-91f10b48200f";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-91f10b48200f";
+import { getBackendBaseUrl } from "./common.js?v=s2p-47414912eaec";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-47414912eaec";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-47414912eaec";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -28,7 +28,7 @@ onAuthStateChanged(auth, async user => {
   if (!user) return location.replace("./super-admin-login.html");
   try { await api("/overview").then(renderOverview); }
   catch (error) { document.body.innerHTML = `<p style="padding:24px;font-family:sans-serif">${esc(error.message)} <a href="./super-admin-login.html">Back to login</a></p>`; return; }
-  loadBusinesses(); loadCompany(); loadProducts();
+  loadBusinesses(); loadCompany(); loadProducts(); showTab((location.hash || "").slice(1) && document.querySelector(`[data-panel="${location.hash.slice(1)}"]`) ? location.hash.slice(1) : "categories");
 });
 
 function showTab(name) {
@@ -36,6 +36,7 @@ function showTab(name) {
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
   if (name === "audit") loadAudit();
   if (name === "labs") loadLabs();
+  if (name === "categories") loadCategories();
   if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
@@ -158,7 +159,7 @@ async function loadLabs() {
       const s = l.subscription, [label, tone] = LAB_STATE[s.state] || [s.state, ""];
       const detail = s.state === "trial" ? `trial ends ${day(s.trialEndsOn)}` : s.expiresOn ? `to ${day(s.expiresOn)}${s.daysLeft !== null ? ` (${s.daysLeft >= 0 ? `${s.daysLeft} days left` : `${-s.daysLeft} days ago`})` : ""}` : "no end date";
       const suspended = s.state === "suspended";
-      return `<tr><td><strong>${esc(l.name)}</strong>${l.staging ? ' <span class="ph-tag warn">staging</span>' : ""}<br><small>${esc(l.id)}${l.city ? " · " + esc(l.city) : ""}</small></td>
+      return `<tr><td><strong>${esc(l.name)}</strong>${l.staging ? ' <span class="ph-tag warn">staging</span>' : ""}${l.demo ? ' <span class="ph-tag ok">demo</span>' : ""}<br><small>${esc(l.id)}${l.city ? " · " + esc(l.city) : ""}</small></td>
         <td>${esc(s.planName || "—")}<br><small>${esc(detail)}</small></td><td><span class="ph-tag ${tone}">${esc(label)}</span>${suspended && l.suspendedReason ? `<br><small>${esc(l.suspendedReason)}</small>` : ""}</td>
         <td><div class="ph-actions" style="margin:0"><button class="ph-btn ghost small" type="button" data-lab-usage="${esc(l.id)}">Usage</button>${suspended ? `<button class="ph-btn small" type="button" data-lab-un="${esc(l.id)}">Reactivate</button>` : `<button class="ph-btn ghost small" type="button" data-lab-sus="${esc(l.id)}">Suspend</button>`}${!suspended && !l.trialGranted ? `<button class="ph-btn ghost small" type="button" data-lab-trial="${esc(l.id)}">Start trial</button>` : ""}</div></td></tr>`;
     }).join("") || '<tr><td colspan="4" class="ph-muted">No laboratories match.</td></tr>';
@@ -177,4 +178,62 @@ $("lbRows").addEventListener("click", event => {
   if (sus) { const reason = prompt("Why is this laboratory being suspended? Its staff are locked out of every screen until you reactivate it. Nothing is deleted, and reports already issued can still be checked by QR code."); if (reason) guarded(sus, async () => { await api(`/businesses/${encodeURIComponent(sus.dataset.labSus)}/suspend`, { reason }); notify("Laboratory suspended.", true); await loadLabs(); }); }
   if (un && confirm("Reactivate this laboratory?")) guarded(un, async () => { await api(`/businesses/${encodeURIComponent(un.dataset.labUn)}/reactivate`, {}); notify("Laboratory reactivated.", true); await loadLabs(); });
   if (trial) { const days = Number(prompt("Free trial length in days (1 to 60). A laboratory gets one trial.", "14")); if (days) guarded(trial, async () => { const r = await api(`/labs/${encodeURIComponent(trial.dataset.labTrial)}/trial`, { days }); notify(`Trial started. It ends on ${r.trialEndsOn}.`, true); await loadLabs(); }); }
+});
+
+/* ================= demo credentials (shared) ================= */
+function showCreds(box, r) {
+  box.hidden = false;
+  box.innerHTML = `<strong>${esc(r.business.name)}</strong> (${esc(r.business.id)}) is ready for ${esc(r.days)} days.<br><strong>Copy these now: the passwords are shown once and cannot be recovered.</strong> Sign in at the normal login page with these emails. They are fictional addresses and cannot receive mail.
+    <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Role</th><th>Email</th><th>Password</th></tr></thead><tbody>${r.accounts.map(a => `<tr><td>${esc(a.role)}</td><td>${esc(a.email)}</td><td><code>${esc(a.password)}</code></td></tr>`).join("")}</tbody></table></div>
+    <button class="ph-btn small ghost" type="button" data-creds="copy">Copy all</button> <button class="ph-btn small ghost" type="button" data-creds="hide">Hide</button>`;
+  box.querySelector('[data-creds="copy"]').addEventListener("click", async () => { try { await navigator.clipboard.writeText(r.accounts.map(a => `${a.role}\t${a.email}\t${a.password}`).join("\n")); notify("Copied.", true); } catch { notify("Could not copy. Select the table and copy it."); } });
+  box.querySelector('[data-creds="hide"]').addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+async function makeDemo(productId, name, button, box, after) {
+  await guarded(button, async () => {
+    if (!confirm(`Create a fictional demo ${name} with a sign-in for each role? It runs a 14-day trial and holds no real data.`)) return;
+    showCreds(box, await api("/demo", { productId }));
+    if (after) await after();
+  });
+}
+$("lbDemo").addEventListener("click", () => makeDemo("laboratory", "laboratory", $("lbDemo"), $("lbCreds"), loadLabs));
+
+/* ================= categories hub ================= */
+const rupees = value => `₹${Number(value).toLocaleString("en-IN")}`;
+let categories = [];
+async function loadCategories() {
+  try {
+    categories = (await api("/categories")).categories;
+    $("catGrid").innerHTML = categories.map(c => {
+      const plan = c.plans.length ? c.plans.map(p => `${esc(p.name)}${p.monthly ? ` · ${rupees(p.monthly)}/mo` : ""}${p.yearly ? ` · ${rupees(p.yearly)}/yr` : ""}${p.trialDays ? ` · ${p.trialDays}-day trial` : ""}`).join("<br>") : `List price ${rupees(c.monthlyPricePaise / 100)}/month. No plan created yet.`;
+      const state = c.launched ? '<span class="ph-tag ok">On sale</span>' : c.stagingEnabled ? '<span class="ph-tag warn">Not on sale · staging on</span>' : '<span class="ph-tag bad">Not on sale</span>';
+      const canUse = c.launched || c.stagingEnabled;
+      return `<article class="cat-card"><header><b>${esc(c.name)}</b>${state}</header>
+        <p class="cat-nums"><b>${esc(c.counts.total)}</b> businesses · ${esc(c.counts.active)} active · ${esc(c.counts.suspended)} suspended${c.counts.demo ? ` · ${esc(c.counts.demo)} demo` : ""}</p>
+        <p class="ph-muted cat-plan">${plan}</p>
+        <div class="ph-actions" style="margin:8px 0 0">
+          <button class="ph-btn small" type="button" data-cat-add="${esc(c.id)}" ${canUse ? "" : "disabled title=\"Turn staging on for this category in Products & staging first\""}>Add business</button>
+          <button class="ph-btn small ghost" type="button" data-cat-demo="${esc(c.id)}" ${canUse ? "" : "disabled"}>Demo account</button>
+          <button class="ph-btn small ghost" type="button" data-cat-view="${esc(c.id)}">View</button>
+          <a class="ph-btn small ghost" href="./super-admin-dashboard.html">Plans</a>
+        </div></article>`;
+    }).join("");
+  } catch (error) { notify(error.message); }
+}
+let addFor = null;
+$("catGrid").addEventListener("click", event => {
+  const add = event.target.closest("[data-cat-add]"), demo = event.target.closest("[data-cat-demo]"), view = event.target.closest("[data-cat-view]");
+  if (add) { addFor = categories.find(c => c.id === add.dataset.catAdd); $("catAddTitle").textContent = `Add ${addFor.name}`; $("catAddForm").reset(); $("catAdd").showModal(); }
+  if (demo) { const c = categories.find(x => x.id === demo.dataset.catDemo); makeDemo(c.id, c.name, demo, $("catCreds"), loadCategories); }
+  if (view) { const c = categories.find(x => x.id === view.dataset.catView); showTab("businesses"); const sel = $("bType"); if ([...sel.options].some(o => o.value === c.businessType)) sel.value = c.businessType; loadBusinesses(); }
+});
+$("caCancel").addEventListener("click", () => $("catAdd").close());
+$("catAddForm").addEventListener("submit", event => {
+  event.preventDefault();
+  guarded($("caSave"), async () => {
+    const r = await api("/businesses/add", { productId: addFor.id, name: $("caName").value, ownerEmail: $("caEmail").value, phone: $("caPhone").value, city: $("caCity").value, trialDays: $("caTrial").value });
+    $("catAdd").close(); notify(`${r.business.name} added (${r.business.state === "trial" ? "trial until " + r.business.trialEndsOn : "owner pays first"}). The owner sees it under My businesses.`, true);
+    await loadCategories(); loadBusinesses();
+  });
 });

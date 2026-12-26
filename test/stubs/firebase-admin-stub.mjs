@@ -127,7 +127,7 @@ export function getAuth() {
       return claims;
     },
     getUserByEmail: async email => { if (knownAuthEmails.has(email)) return { uid: knownAuthEmails.get(email), email }; const e = new Error("not found"); e.code = "auth/user-not-found"; throw e; },
-    createUser: async attrs => ({ uid: `uid-${attrs.email}`, ...attrs }),
+    createUser: async attrs => { const uid = `uid-${attrs.email}`; knownAuthEmails.set(attrs.email, uid); return { uid, ...attrs }; },
     updateUser: async () => ({}),
     deleteUser: async () => ({})
   };

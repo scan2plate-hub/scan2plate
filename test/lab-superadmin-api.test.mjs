@@ -151,3 +151,27 @@ test("renewal notice: shown from 7 days before the end; other kinds of business 
   assert.equal((await get("/subscription", WAITER)).status, 200, "any member may see the state"); assert.equal((await get("/subscription", RIVAL)).status, 404, "an outsider may not");
   assert.equal((await get("/subscription", "nobody")).status, 401);
 });
+
+test("Super Admin can create a fictional demo laboratory: five sign-ins, passwords shown once and stored nowhere, 14-day trial, capped", async () => {
+  begin(); admin.knownAuthEmails.clear();
+  const raw = await fetch(`${BASE}/api/superadmin/labs/demo`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${SUPER}` }, body: "{}" });
+  assert.equal(raw.status, 201); assert.match(raw.headers.get("cache-control"), /no-store/);
+  const r = await raw.json();
+  assert.equal(r.accounts.length, 5); assert.deepEqual(r.accounts.map(a => a.role), ["Owner", "Front desk", "Technician", "Pathologist", "Lab manager"]);
+  assert.equal(new Set(r.accounts.map(a => a.password)).size, 5); assert.ok(r.accounts.every(a => a.password.length >= 20 && a.email.endsWith("@example.com")));
+  const stored = JSON.stringify([...admin.store.entries()]);
+  for (const a of r.accounts) assert.ok(!stored.includes(a.password), "no password is stored or logged");
+  const biz = store(`restaurants/${r.lab.id}`); assert.deepEqual([biz.demo, biz.staging, biz.businessType, biz.billingState], [true, true, "laboratory", "trial"]);
+  const list = (await sa("GET", "/labs")).body.labs.find(l => l.id === r.lab.id); assert.equal(list.demo, true); assert.equal(list.subscription.state, "trial");
+  // the owner login works against the laboratory; the front desk cannot approve results
+  const tok = email => { const uid = `uid-${email}`; admin.authUsers.set(`tok-${uid}`, { uid, email }); return `tok-${uid}`; };
+  const owner = r.accounts[0], desk = r.accounts[1];
+  assert.equal((await call("GET", `/api/lab/${r.lab.id}/subscription`, undefined, tok(owner.email))).body.subscription.state, "trial");
+  assert.equal((await call("GET", `/api/lab/${r.lab.id}/dashboard`, undefined, tok(desk.email))).status, 200);
+  assert.equal((await call("POST", `/api/lab/${r.lab.id}/orders/x/results/y/approve`, {}, tok(desk.email))).status, 403);
+  assert.equal((await call("GET", `/api/lab/${B}/patients?q=abc`, undefined, tok(owner.email))).status, 404, "a demo lab cannot see another lab");
+  const log = admin.readAll("auditLogs").map(l => l.data).find(l => l.action === "demo_business_created"); assert.equal(log.restaurantId, r.lab.id); assert.ok(!JSON.stringify(log).includes(owner.email));
+  assert.equal((await call("POST", ADMIN_API + "/labs/demo", {}, OWNER)).status, 403, "only Super Admin");
+  for (let i = 0; i < 9; i++) assert.equal((await sa("POST", "/labs/demo", {})).status, 201);
+  assert.equal((await sa("POST", "/labs/demo", {})).status, 409, "at most ten live demos at a time");
+});

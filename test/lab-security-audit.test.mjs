@@ -47,7 +47,7 @@ test("Super Admin code never reads a laboratory's patient records, only counts",
   assert.ok(labPart.length > 500);
   for (const forbidden of ["lab_patients\").get", "lab_orders\").get", "lab_results", "lab_reports\").get", "lab_bills", "lab_samples", "lab_settings"]) assert.ok(!labPart.includes(forbidden), `superadmin lab section references ${forbidden}`);
   assert.ok(/count\(\)\.get\(\)/.test(labPart), "usage is read with aggregate counts");
-  assert.ok(!/\.docs\b/.test(labPart.slice(labPart.indexOf('router.get("/labs/:id"'), labPart.indexOf('router.post("/labs/:id/trial"'))), "the usage route must not iterate documents");
+  assert.ok(!/\.docs\b/.test(labPart.slice(labPart.indexOf('router.get("/labs/:id"'), labPart.indexOf("categories, add business, demo"))), "the usage route must not iterate documents");
 });
 
 test("rules keep laboratory records and the report-check index closed to every browser", () => {

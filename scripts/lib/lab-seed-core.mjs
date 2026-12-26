@@ -32,33 +32,49 @@ export function assertSafeTarget({ project, confirm }) {
   if (!confirm) throw new Error("Add --confirm-staging to confirm this is a staging project you may write fictional data to.");
 }
 
-/* Creates what is missing and never touches what exists: an existing business, user or membership is reported and skipped. */
+/* Writes one laboratory and its five staff. Creates what is missing and never touches what exists: an existing business,
+   sign-in or membership is reported and skipped. Returns null when the business already exists. */
+async function writeLab({ db, auth, lab, now, makePassword, skipped }) {
+  const businessRef = db.doc(`restaurants/${lab.id}`);
+  if ((await businessRef.get()).exists) { skipped.push(`${lab.id}: business already exists, left untouched`); return null; }
+  const members = [];
+  for (const staff of STAFF) {
+    const email = emailFor(lab, staff);
+    let user = null;
+    try { user = await auth.getUserByEmail(email); } catch (error) { if (error.code !== "auth/user-not-found") throw error; }
+    if (user) { skipped.push(`${email}: sign-in already exists, password unchanged`); members.push({ staff, email, uid: user.uid, password: "" }); continue; }
+    const password = makePassword();
+    user = await auth.createUser({ email, password, displayName: `${staff.label} (${lab.slug})`, emailVerified: true });
+    members.push({ staff, email, uid: user.uid, password });
+  }
+  const owner = members.find(m => m.staff.key === "owner");
+  await businessRef.set({ name: lab.name, restaurantName: lab.name, restaurantId: lab.id, slug: lab.id.toLowerCase(), businessType: "laboratory", productId: "laboratory",
+    city: lab.city, adminUid: owner.uid, ownerUid: owner.uid, status: "active", staging: true, createdVia: lab.createdVia || "staging-seed", createdAt: now, updatedAt: now, ...lab.fields });
+  await db.doc(`restaurants/${lab.id}/branches/main`).set({ name: "Main", main: true, status: "active", createdAt: now });
+  await db.doc(`restaurants/${lab.id}/private/profile`).set({ adminEmail: owner.email, ownerName: "Demo owner", updatedAt: now }, { merge: true });
+  for (const m of members) {
+    const platformRole = m.staff.labRole ? LAB_BASE_ROLE[m.staff.labRole] : "owner";
+    await db.doc(`memberships/${m.uid}_${lab.id}`).set({ uid: m.uid, email: m.email, businessId: lab.id, role: platformRole, ...(m.staff.labRole ? { labRole: m.staff.labRole } : {}), branchIds: [], status: "active", source: lab.createdVia || "staging-seed", createdAt: now, updatedAt: now });
+    await db.doc(`restaurants/${lab.id}/users/${emailKey(m.email)}`).set({ uid: m.uid, name: m.staff.label, email: m.email, role: platformRole === "owner" ? "admin" : platformRole, restaurantId: lab.id, status: "active", createdAt: now, updatedAt: now }, { merge: true });
+  }
+  return { lab, members };
+}
+
 export async function runSeed({ db, auth, now = new Date(), makePassword }) {
   const created = [], skipped = [];
-  for (const lab of labPlans(now)) {
-    const businessRef = db.doc(`restaurants/${lab.id}`);
-    if ((await businessRef.get()).exists) { skipped.push(`${lab.id}: business already exists, left untouched`); continue; }
-    const members = [];
-    for (const staff of STAFF) {
-      const email = emailFor(lab, staff);
-      let user = null;
-      try { user = await auth.getUserByEmail(email); } catch (error) { if (error.code !== "auth/user-not-found") throw error; }
-      if (user) { skipped.push(`${email}: sign-in already exists, password unchanged`); members.push({ staff, email, uid: user.uid, password: "" }); continue; }
-      const password = makePassword();
-      user = await auth.createUser({ email, password, displayName: `${staff.label} (${lab.slug})`, emailVerified: true });
-      members.push({ staff, email, uid: user.uid, password });
-    }
-    const owner = members.find(m => m.staff.key === "owner");
-    await businessRef.set({ name: lab.name, restaurantName: lab.name, restaurantId: lab.id, slug: lab.id.toLowerCase(), businessType: "laboratory", productId: "laboratory",
-      city: lab.city, adminUid: owner.uid, ownerUid: owner.uid, status: "active", staging: true, createdVia: "staging-seed", createdAt: now, updatedAt: now, ...lab.fields });
-    await db.doc(`restaurants/${lab.id}/branches/main`).set({ name: "Main", main: true, status: "active", createdAt: now });
-    await db.doc(`restaurants/${lab.id}/private/profile`).set({ adminEmail: owner.email, ownerName: "Staging owner", updatedAt: now }, { merge: true });
-    for (const m of members) {
-      const platformRole = m.staff.labRole ? LAB_BASE_ROLE[m.staff.labRole] : "owner";
-      await db.doc(`memberships/${m.uid}_${lab.id}`).set({ uid: m.uid, email: m.email, businessId: lab.id, role: platformRole, ...(m.staff.labRole ? { labRole: m.staff.labRole } : {}), branchIds: [], status: "active", source: "staging-seed", createdAt: now, updatedAt: now });
-      await db.doc(`restaurants/${lab.id}/users/${emailKey(m.email)}`).set({ uid: m.uid, name: m.staff.label, email: m.email, role: platformRole === "owner" ? "admin" : platformRole, restaurantId: lab.id, status: "active", createdAt: now, updatedAt: now }, { merge: true });
-    }
-    created.push({ lab, members });
-  }
+  for (const lab of labPlans(now)) { const done = await writeLab({ db, auth, lab, now, makePassword, skipped }); if (done) created.push(done); }
   return { created, skipped };
+}
+
+/* One demo laboratory made from Super Admin. It is flagged demo, runs a trial that ends by itself, holds no patient data
+   until someone registers a fictional one, and its sign-ins use the reserved example.com domain (they cannot receive mail). */
+export const DEMO_DAYS = 14;
+export async function createDemoLab({ db, auth, now = new Date(), makePassword, suffix }) {
+  if (!/^[a-z0-9]{6,12}$/.test(suffix)) throw new Error("bad suffix");
+  const end = day(now, DEMO_DAYS);
+  const lab = { id: `DEMO_LAB_${suffix.toUpperCase()}`, slug: `demo${suffix}`, name: `Demo Laboratory ${suffix.toUpperCase()} (fictional)`, city: "Demo city", createdVia: "super-admin-demo",
+    fields: { demo: true, subscriptionStatus: "active", billingState: "trial", planExpiryDate: end, expiryDate: end, trialEndsOn: end.toISOString().slice(0, 10), trialGrantedAt: now } };
+  const skipped = [], done = await writeLab({ db, auth, lab, now, makePassword, skipped });
+  if (!done) throw new Error("A demo laboratory with this id already exists.");
+  return done;
 }
