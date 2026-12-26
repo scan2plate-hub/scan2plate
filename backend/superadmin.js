@@ -34,7 +34,7 @@ import { createDemoBusiness, DEMO_DAYS } from "./demo.js";
 import { validateCompany, companyChanges, COMPANY_FIELDS } from "../public/js/company-core.js";
 import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/js/lab-subscription-core.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
-import { mountMasterAdmin } from "./lab-master.js";
+import { mountMasterAdmin, invalidateMasterCache } from "./lab-master.js";
 import { mountFormulaAdmin } from "./lab-formulas.js";
 import { mountMasterDataAdmin } from "./lab-master-data.js";
 
@@ -230,6 +230,8 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
     res.json({ success: true, lab: labRow(id, snap.data()), usage: { patients, orders, ordersLast30Days: recentOrders, reportsIssued: reports, staff } });
   }));
 
+  // any write to the master or the formula registry drops the shared read-only copy of the master when it finishes
+  router.use(["/lab-master", "/lab-formulas"], (req, res, next) => { if (req.method !== "GET") { invalidateMasterCache(); res.on("finish", invalidateMasterCache); } next(); });
   mountMasterDataAdmin({ router, getFirestore, FieldValue, run, audit, isLab });
 
   /* ---------- categories, add business, demo ---------- */

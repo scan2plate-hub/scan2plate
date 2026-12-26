@@ -199,6 +199,19 @@ Master test, category and parameter screens read the whole master (up to 3000 te
 
 Every list is limited to one year at a time and says when a period is too large to show fully. These collections are private to the laboratory (`labData/{id}/lab_doctors`, `lab_expenses`), closed to every browser by the rules, and every view and change is audited by id and amount (no patient details).
 
+## Performance notes (Phase G)
+What was checked and what changed. Timings below are of this application's own code against an in-memory stand-in for Firestore (so they show the code is cheap, not the network latency of the real database).
+
+| Area | Finding | Action |
+|---|---|---|
+| Reads per request | Every list route is already bounded (`limit`) or keyed by one patient or one order (a handful of documents). One unbounded read existed (reading a laboratory's whole catalogue during an import). | Bounded at 5000. |
+| Master catalogue screens | The Super Admin master list, summary, parameter library and a laboratory's Price list status each re-read the whole master (about 700 documents) on every open or keystroke. | They share one **short-lived read-only copy** (30 s; `LAB_MASTER_CACHE_MS=0` turns it off). Anything that plans a write (import, price change, formula apply, adopt) always reads fresh, and every write to the master or formula registry drops the copy at its start and end. |
+| Order and report pages | The test picker shows at most 40 matches; the catalogue and price list are paged; a printed report reads one stored document and renders in the browser. | No change needed. |
+| Live catalogue listener | The laboratory page listens to the laboratory's test list (about 700 small documents, read once per page open). | Left as it is: the cost is small and it keeps the order screen instant. Revisit if a laboratory grows past a few thousand tests. |
+| Indexes | The new queries use single-field ranges (`date >= from and date <= to`), which need no composite index. | None added. |
+
+With a 700-test master (2100 parameters) on the stand-in: import 54 ms, master list page 26 ms, summary 23 ms, parameter library 18 ms. The test asserts only generous limits (so it is not flaky) and prints the numbers.
+
 ## Not built
 Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 

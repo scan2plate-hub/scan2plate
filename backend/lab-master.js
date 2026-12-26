@@ -20,6 +20,19 @@ const stable = v => Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typ
 const DEFINITION = ["name", "category", "subcategory", "description", "collectionNote", "preparation", "method", "sampleType", "fasting", "turnaroundHours", "hsn", "parameters"];
 export const definitionOf = value => Object.fromEntries(DEFINITION.map(k => [k, value[k] ?? (k === "parameters" ? [] : "")]));
 export const hashOf = value => createHash("sha256").update(stable(definitionOf(value))).digest("hex").slice(0, 24);
+/* Read-only listing screens (the Super Admin master list and summary, the parameter library, a laboratory's Price list status) read the
+   whole master. They share one short-lived copy so that opening a screen or typing in a search box does not re-read hundreds of
+   documents each time. Anything that PLANS a write (import, price change, apply, adopt) always reads fresh, and every write to the
+   master or the formula registry drops the copy when it finishes. LAB_MASTER_CACHE_MS=0 turns it off. */
+let masterCopy = { at: 0, docs: null };
+export const invalidateMasterCache = () => { masterCopy = { at: 0, docs: null }; };
+export async function loadMasterCached(db) {
+  const ttl = Number(process.env.LAB_MASTER_CACHE_MS ?? 30_000);
+  if (ttl > 0 && masterCopy.docs && Date.now() - masterCopy.at < ttl) return masterCopy.docs;
+  const docs = (await db.collection(MASTER).limit(SCAN).get()).docs;
+  if (ttl > 0) masterCopy = { at: Date.now(), docs };
+  return docs;
+}
 const formulaCount = parameters => (parameters || []).filter(p => p.formula).length;
 const chunks = (list, size) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
 
@@ -30,7 +43,7 @@ export function mountMasterAdmin({ router, getFirestore, FieldValue, run, audit 
   const loadAll = async db => (await db.collection(MASTER).limit(SCAN).get()).docs;
 
   router.get("/lab-master", run(async (req, res) => {
-    const db = getFirestore(), docs = await loadAll(db);
+    const db = getFirestore(), docs = await loadMasterCached(db);
     const cats = new Map(); let parameters = 0, formulas = 0, priced = 0, inactive = 0;
     for (const d of docs) { const x = d.data(); cats.set(x.category || "(none)", (cats.get(x.category || "(none)") || 0) + 1); parameters += x.paramCount || 0; formulas += x.formulaCount || 0; if (x.masterPrice > 0) priced++; if (x.active === false) inactive++; }
     const reports = (await db.collection(REPORTS).limit(200).get()).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))).slice(0, 10);
@@ -39,7 +52,7 @@ export function mountMasterAdmin({ router, getFirestore, FieldValue, run, audit 
 
   router.get("/lab-master/tests", run(async (req, res) => {
     const db = getFirestore(), q = clean(req.query.q, 60).toLowerCase(), category = clean(req.query.category, 60), page = Math.max(0, parseInt(req.query.page, 10) || 0);
-    let rows = (await loadAll(db)).map(d => masterRow(d.id, d.data()));
+    let rows = (await loadMasterCached(db)).map(d => masterRow(d.id, d.data()));
     if (category) rows = rows.filter(r => r.category === category);
     if (q) rows = rows.filter(r => `${r.code} ${r.name} ${r.sourceId}`.toLowerCase().includes(q));
     rows.sort((a, b) => a.code.localeCompare(b.code));
@@ -252,12 +265,12 @@ export function mountLabPrices({ router, limiter, verifyUser, guard, run, audit,
   }));
 
   /* ----- adopt the master catalogue ----- */
-  const labView = async (db, businessId) => {
-    const [masters, mine] = await Promise.all([db.collection(MASTER).limit(SCAN).get(), mineOf(db, businessId)]);
-    return { masters: masters.docs.filter(d => d.data().active !== false), mine };
+  const labView = async (db, businessId, fresh = true) => {
+    const [masters, mine] = await Promise.all([fresh ? db.collection(MASTER).limit(SCAN).get().then(r => r.docs) : loadMasterCached(db), mineOf(db, businessId)]);
+    return { masters: masters.filter(d => d.data().active !== false), mine };
   };
   router.get("/master/status", limiter, verifyUser, guard("lab.manage", { keepReadable: true }), run(async (req, res) => {
-    const { db, businessId } = req.ctx, { masters, mine } = await labView(db, businessId);
+    const { db, businessId } = req.ctx, { masters, mine } = await labView(db, businessId, false);
     const byMaster = new Map(mine.filter(d => d.data().masterCode).map(d => [d.data().masterCode, d.data()]));
     const own = new Set(mine.filter(d => d.data().code && !d.data().masterCode).map(d => d.data().code));
     let missing = 0, conflicts = 0, outdated = 0, detached = 0;

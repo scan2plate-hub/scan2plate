@@ -6,6 +6,7 @@ import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 
 process.env.RATE_LIMIT_SCALE = "50";
+process.env.LAB_MASTER_CACHE_MS = "0";
 process.env.PORT = testPort(11900, 100);
 process.env.RAZORPAY_KEY_ID = "rzp_test_stub";
 process.env.RAZORPAY_KEY_SECRET = "secret_stub";

@@ -6,7 +6,7 @@
    Prices are not edited here (see master prices). Nothing is deleted.
 ========================================================= */
 import { validateTestDefinition } from "../public/js/lab-catalogue-core.js";
-import { definitionOf, hashOf } from "./lab-master.js";
+import { definitionOf, hashOf, loadMasterCached } from "./lab-master.js";
 
 const MASTER = "labMaster", SCAN = 3000, LABS_CAP = 200;
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -69,7 +69,7 @@ export function mountMasterDataAdmin({ router, getFirestore, FieldValue, run, au
   router.get("/lab-master/parameters", run(async (req, res) => {
     const db = getFirestore(), q = clean(req.query.q, 60).toLowerCase(), onlyMixed = req.query.mixedUnits === "1";
     const map = new Map();
-    for (const d of (await db.collection(MASTER).limit(SCAN).get()).docs) {
+    for (const d of await loadMasterCached(db)) {
       for (const p of d.data().parameters || []) {
         const key = String(p.name || "").trim().toLowerCase(); if (!key) continue;
         const row = map.get(key) || { name: p.name, tests: 0, units: {}, kinds: new Set(), withRanges: 0, withFormula: 0, examples: [] };
