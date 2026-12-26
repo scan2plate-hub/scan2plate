@@ -7,6 +7,7 @@
   <title>Laboratory · Scan2Plate</title>
   <link rel="stylesheet" href="./css/counter-app.css" />
   <link rel="stylesheet" href="./css/lab.css" />
+  <link rel="stylesheet" href="./css/lab-report.css" />
 </head>
 <body>
   <header class="ph-top">
@@ -246,6 +247,22 @@
         <label for="dLogo">Logo (PNG or JPEG, under about 100 KB)</label>
         <div class="ph-inline"><input id="dLogo" type="file" accept="image/png,image/jpeg" /><button id="dLogoClear" class="ph-btn ghost" type="button">Remove logo</button></div>
         <div id="dLogoPreview" class="lab-logo-preview"></div>
+        <h3 class="lab-h">Layout and paper</h3>
+        <p class="ph-muted">Only how the report looks. The results, ranges and flags are the same in every layout, and a report already issued keeps the layout it was issued with (you can still switch layout or paper when viewing it).</p>
+        <div class="ph-grid three">
+          <div><label for="dTpl">Layout</label><select id="dTpl"></select></div>
+          <div><label for="dPaper">Paper size</label><select id="dPaper"></select></div>
+          <div><label for="dFs">Text size</label><select id="dFs"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></div>
+          <div><label for="dAccent">Accent colour</label><input id="dAccent" type="color" value="#f39a2b" /></div>
+          <div><label for="dPrefix">Report number prefix</label><input id="dPrefix" maxlength="8" placeholder="RPT" /></div>
+          <div><label for="dSpace">Blank space at the top (mm), when printing on your own letterhead</label><input id="dSpace" type="number" min="0" max="80" value="40" /></div>
+        </div>
+        <p id="dTplNote" class="ph-muted"></p>
+        <label class="lab-check"><input id="dQr" type="checkbox" checked /> Print the QR code that lets anyone check the report is genuine</label>
+        <label class="lab-check"><input id="dHead" type="checkbox" checked /> Print the laboratory name, address and logo (untick if you print on pre-printed letterhead, and set the blank space above)</label>
+        <p class="ph-muted">The report number prefix applies to the next new report; a report that already has a number keeps it.</p>
+        <div class="ph-actions"><button id="dPreviewBtn" class="ph-btn ghost" type="button">Preview with sample data</button></div>
+        <div id="dPreview" class="no-print"></div>
         <h3 class="lab-h">Authorised signatories (up to 5)</h3>
         <div id="dSigs"></div>
         <div class="ph-actions"><button id="dAddSig" class="ph-btn ghost" type="button">+ Add signatory</button></div>
@@ -315,6 +332,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-5a967d4b9680"></script>
+  <script type="module" src="./js/lab.js?v=s2p-4e5e8e9d27b6"></script>
 </body>
 </html>

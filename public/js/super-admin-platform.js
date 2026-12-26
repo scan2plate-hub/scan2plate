@@ -1,9 +1,9 @@
-import { auth } from "./firebase.js?v=s2p-5a967d4b9680";
+import { auth } from "./firebase.js?v=s2p-4e5e8e9d27b6";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-5a967d4b9680";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-5a967d4b9680";
-import { parseCsv } from "./lab-catalogue-core.js?v=s2p-5a967d4b9680";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-5a967d4b9680";
+import { getBackendBaseUrl } from "./common.js?v=s2p-4e5e8e9d27b6";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-4e5e8e9d27b6";
+import { parseCsv } from "./lab-catalogue-core.js?v=s2p-4e5e8e9d27b6";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-4e5e8e9d27b6";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };

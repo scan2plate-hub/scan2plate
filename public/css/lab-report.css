@@ -5,8 +5,8 @@
 .rp-bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0}
 .rp-bar a{color:var(--od);font-weight:700;text-decoration:none}.rp-bar button{margin-left:auto;background:var(--o);border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}.rp-bar button:hover,.rp-bar button:focus-visible{background:var(--od);color:#fff}
 .rp-msg{margin:16px;color:#555}
-.rp-page{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:14mm 14mm 12mm;box-shadow:0 2px 14px rgba(0,0,0,.12);display:flex;flex-direction:column}
-.rp-top{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--o);padding-bottom:8px}.rp-logo{max-height:22mm;max-width:40mm;object-fit:contain}
+.rp-page{--rp-accent:#f39a2b;--rp-w:210mm;--rp-h:297mm;--rp-fs:14px;--rp-space:0mm;--rp-pad:14mm;width:var(--rp-w);min-height:var(--rp-h);font-size:var(--rp-fs);margin:16px auto;background:#fff;padding:var(--rp-pad) var(--rp-pad) 12mm;box-shadow:0 2px 14px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.rp-top{display:flex;gap:14px;align-items:center;border-bottom:3px solid var(--rp-accent);padding-bottom:8px}.rp-logo{max-height:22mm;max-width:40mm;object-fit:contain}
 .rp-lab h1{margin:0;font-size:22px;letter-spacing:.2px}.rp-lab p{margin:2px 0 0;color:#444;font-size:12px}.rp-acc{font-weight:600}
 .rp-superseded{margin:8px 0 0;padding:6px 10px;background:#fff3e0;border:1px solid #f3c27a;border-radius:6px;font-weight:700;color:#8a4b00}
 .rp-patient{margin:10px 0;border:1px solid #d9d9d9;border-radius:6px}.rp-patient dl{display:grid;grid-template-columns:repeat(2,1fr);margin:0}
@@ -23,11 +23,28 @@
 .vf-body{display:grid;place-items:center;min-height:100vh;padding:16px}.vf-card{background:#fff;max-width:460px;width:100%;border-radius:16px;padding:24px;box-shadow:0 2px 14px rgba(0,0,0,.12);border-top:6px solid var(--o)}
 .vf-brand{margin:0 0 12px;color:var(--od);font-weight:800;font-size:13px}.vf-card h1{margin:0 0 10px;font-size:22px}.vf-card dl{margin:0 0 10px}.vf-card dl div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #eee}.vf-card dt{min-width:90px;color:#555}.vf-card dd{margin:0;font-weight:700}
 .vf-ok h1{color:#1f7a33}.vf-warn h1{color:#b45f06}.vf-bad h1{color:#b42318}.vf-note{margin:14px 0 0;font-size:12px;color:#666}
+.rp-space{height:var(--rp-space);flex:none}.rp-top[hidden]{display:none}
+.rp-page .rp-lab p,.rp-page .rp-test table{font-size:.9em}.rp-page .rp-patient{font-size:.95em}
+.rp-bar select{padding:6px;border:1px solid #ccc;border-radius:8px}
+/* ----- layouts: same content, different presentation ----- */
+.rp-t-minimal-clinical .rp-top{border-bottom:1px solid #999;padding-bottom:6px}.rp-t-minimal-clinical .rp-lab h1{font-weight:500;letter-spacing:1px;font-size:1.4em}
+.rp-t-minimal-clinical .rp-patient{border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;border-radius:0}.rp-t-minimal-clinical .rp-patient dl div{border:0}
+.rp-t-minimal-clinical .rp-test h3{border-bottom:1px solid #ccc;font-weight:500;letter-spacing:1px;color:#333}.rp-t-minimal-clinical .rp-test td{border-bottom:0}.rp-t-minimal-clinical .rp-test th{border-bottom:1px solid #ccc;font-weight:500}
+.rp-t-modern-diagnostic .rp-top{background:var(--rp-accent);color:#111;border:0;padding:10px 14px;margin:calc(-1 * var(--rp-pad)) calc(-1 * var(--rp-pad)) 10px;padding-left:var(--rp-pad)}.rp-t-modern-diagnostic .rp-lab p{color:#111}
+.rp-t-modern-diagnostic .rp-patient{background:#faf7f2;border-color:transparent}.rp-t-modern-diagnostic .rp-test h3{background:#111;color:#fff;padding:3px 8px;border:0;border-radius:3px}
+.rp-t-modern-diagnostic .rp-test tbody tr:nth-child(even){background:#faf7f2}.rp-t-modern-diagnostic .rp-flag .rp-val,.rp-t-modern-diagnostic .rp-flag .rp-f,.rp-t-modern-diagnostic .rp-crit .rp-val,.rp-t-modern-diagnostic .rp-crit .rp-f{font-weight:900;font-size:1.08em}
+.rp-t-traditional-pathology{border:2px solid #111}.rp-t-traditional-pathology .rp-top{justify-content:center;text-align:center;border-bottom:2px double #111}.rp-t-traditional-pathology .rp-lab h1{text-transform:uppercase;font-family:Georgia,serif}
+.rp-t-traditional-pathology .rp-patient{border:1px solid #111;border-radius:0}.rp-t-traditional-pathology .rp-test table{border:1px solid #111}.rp-t-traditional-pathology .rp-test th,.rp-t-traditional-pathology .rp-test td{border:1px solid #bbb}.rp-t-traditional-pathology .rp-test h3{text-align:center;border-bottom:0;font-family:Georgia,serif}
+.rp-t-hospital-style .rp-top{border-bottom:2px solid #111;padding-bottom:4px}.rp-t-hospital-style .rp-lab h1{font-size:1.3em}.rp-t-hospital-style .rp-patient dl{grid-template-columns:repeat(4,1fr)}.rp-t-hospital-style .rp-patient dl div{flex-direction:column;gap:0;padding:3px 8px}.rp-t-hospital-style .rp-patient dt{min-width:0;font-size:.8em}
+.rp-t-hospital-style .rp-test{margin-top:8px}.rp-t-hospital-style .rp-test td,.rp-t-hospital-style .rp-test th{padding:1px 5px}.rp-t-hospital-style .rp-test h3{background:var(--rp-accent);padding:2px 6px;border:0;font-size:.95em}
+.rp-t-classic-letterhead .rp-top{background:var(--rp-accent);padding:10px 14px;border:0;margin:calc(-1 * var(--rp-pad)) calc(-1 * var(--rp-pad)) 10px;padding-left:var(--rp-pad);color:#111}.rp-t-classic-letterhead .rp-lab p{color:#111}
+.rp-t-classic-letterhead .rp-patient{border:2px solid var(--rp-accent)}.rp-t-classic-letterhead .rp-test h3{color:#111;border-bottom:2px solid var(--rp-accent)}
+.rp-t-classic-letterhead .rp-foot{border-top:3px solid var(--rp-accent);margin-top:auto}.rp-t-classic-letterhead .rp-sign{border:1px solid #ccc;padding:6px 10px;border-radius:6px}
+.rp-page[data-paper="A5"]{--rp-pad:8mm}.rp-page[data-paper="A5"] .rp-patient dl{grid-template-columns:1fr}
 @media(max-width:820px){.rp-page{width:100%;min-height:0;margin:8px 0;padding:14px}.rp-patient dl{grid-template-columns:1fr}}
 @media print{
-  @page{size:A4;margin:10mm}
   .no-print{display:none!important}
-  .rp-body{background:#fff}.rp-page{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}
+  .rp-body{background:#fff}.rp-page{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}.rp-t-traditional-pathology{padding:3mm}
   .rp-test{break-inside:avoid}.rp-foot{break-inside:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

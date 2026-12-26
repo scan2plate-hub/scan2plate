@@ -1,7 +1,7 @@
 /* Laboratory bench: the day's samples (collect, receive, process, complete, reject, recollect), barcode labels, and result entry.
    The rules (sample states, formulas, ranges, flags, barcode) live in lab-results-core.js, shared with the server, which
    recomputes and enforces everything: what this screen shows while typing is only a preview of the server's numbers. */
-import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-5a967d4b9680";
+import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-4e5e8e9d27b6";
 
 const STEP = { pending: "Collected", collected: "Received", received: "Start processing", processing: "Complete" };
 const TO = { pending: "collected", collected: "received", received: "processing", processing: "completed" };

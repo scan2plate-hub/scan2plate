@@ -17,6 +17,48 @@ export const canApprove = r => !!r && r.status === "verified";
 /** A change to a saved value is a normal save (verification is withdrawn) until approved; after approval only an amendment is allowed. */
 export const isLocked = r => !!r && r.status === "approved";
 
+
+/* ---------- report layout (presentation only: it never changes a result) ---------- */
+export const REPORT_TEMPLATES = [
+  { id: "standard", name: "Scan2Plate standard", description: "The original layout: logo and name over an accent rule, patient box, one table per test." },
+  { id: "minimal-clinical", name: "Minimal clinical", description: "Clean typography, thin rules and plenty of white space." },
+  { id: "modern-diagnostic", name: "Modern diagnostic", description: "Coloured header band, shaded rows and bold abnormal flags." },
+  { id: "traditional-pathology", name: "Traditional pathology", description: "Bordered letterhead and ruled tables, in the style many pathology labs print." },
+  { id: "hospital-style", name: "Hospital style", description: "Compact two-column header and tight rows, built for long reports." },
+  { id: "classic-letterhead", name: "Classic letterhead", description: "Coloured band, patient block with the QR code beside it, signature panel and a footer strip." }
+];
+export const TEMPLATE_IDS = REPORT_TEMPLATES.map(t => t.id);
+export const PAPER_SIZES = { A4: { w: 210, h: 297, label: "A4 (210 × 297 mm)" }, A5: { w: 148, h: 210, label: "A5 (148 × 210 mm)" }, Letter: { w: 216, h: 279, label: "Letter (8.5 × 11 in)" } };
+export const FONT_SIZES = { small: 12, normal: 14, large: 16 };
+export const DEFAULT_DESIGN = { template: "standard", paper: "A4", accent: "#f39a2b", fontSize: "normal", showQr: true, showLetterhead: true, letterheadSpace: 40, reportPrefix: "RPT" };
+const HEX = /^#[0-9a-fA-F]{6}$/;
+/** The layout choices. Anything missing or unknown falls back to the default, so an old report or a bad value still prints. */
+export function normaliseDesign(input = {}) {
+  const d = DEFAULT_DESIGN, mm = Number(input.letterheadSpace);
+  const prefix = String(input.reportPrefix ?? d.reportPrefix).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  return {
+    template: TEMPLATE_IDS.includes(input.template) ? input.template : d.template,
+    paper: PAPER_SIZES[input.paper] ? input.paper : d.paper,
+    accent: HEX.test(String(input.accent || "")) ? String(input.accent).toLowerCase() : d.accent,
+    fontSize: FONT_SIZES[input.fontSize] ? input.fontSize : d.fontSize,
+    showQr: input.showQr !== false,
+    showLetterhead: input.showLetterhead !== false,
+    letterheadSpace: Number.isFinite(mm) ? Math.min(80, Math.max(0, Math.round(mm))) : d.letterheadSpace,
+    reportPrefix: prefix || d.reportPrefix
+  };
+}
+/** Errors for design values that are present but not usable (so a typo is told, not silently replaced). */
+export function designErrors(input = {}) {
+  const errors = [];
+  if (input.template !== undefined && !TEMPLATE_IDS.includes(input.template)) errors.push("Choose one of the listed report layouts.");
+  if (input.paper !== undefined && !PAPER_SIZES[input.paper]) errors.push("Choose A4, A5 or Letter paper.");
+  if (input.accent !== undefined && input.accent !== "" && !HEX.test(String(input.accent))) errors.push("The accent colour must look like #f39a2b.");
+  if (input.fontSize !== undefined && !FONT_SIZES[input.fontSize]) errors.push("Choose a small, normal or large text size.");
+  if (input.reportPrefix !== undefined && input.reportPrefix !== "" && !/^[A-Za-z0-9]{1,8}$/.test(String(input.reportPrefix))) errors.push("The report number prefix can use 1 to 8 letters or digits.");
+  if (input.letterheadSpace !== undefined && input.letterheadSpace !== "" && !(Number(input.letterheadSpace) >= 0 && Number(input.letterheadSpace) <= 80)) errors.push("Letterhead space must be between 0 and 80 mm.");
+  return errors;
+}
+
 /* ---------- design settings ---------- */
 const text = (value, max) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 export const MAX_SIGNATORIES = 5;
@@ -32,6 +74,7 @@ export function validateReportSettings(input = {}) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("Enter a valid email address, or leave it blank.");
   const logo = String(input.logo ?? "").trim();
   if (logo && (logo.length > MAX_LOGO_CHARS || !LOGO.test(logo))) errors.push("The logo must be a PNG or JPEG image under about 100 KB.");
+  errors.push(...designErrors(input));
   const raw = Array.isArray(input.signatories) ? input.signatories : [];
   if (raw.length > MAX_SIGNATORIES) errors.push(`At most ${MAX_SIGNATORIES} signatories.`);
   const signatories = [], seen = new Set();
@@ -45,13 +88,13 @@ export function validateReportSettings(input = {}) {
   });
   return {
     ok: !errors.length, errors,
-    value: { labName, address: text(input.address, 200), phone: text(input.phone, 30), email, website: text(input.website, 100), accreditation: text(input.accreditation, 120), footerNote: text(input.footerNote, 300), logo, signatories }
+    value: { labName, address: text(input.address, 200), phone: text(input.phone, 30), email, website: text(input.website, 100), accreditation: text(input.accreditation, 120), footerNote: text(input.footerNote, 300), logo, signatories, ...normaliseDesign(input) }
   };
 }
 
 /* ---------- numbers ---------- */
 /** A report number: the same for every revision of an order's report. */
-export const reportNo = (financialYear, sequence) => `RPT/${financialYear}/${String(sequence).padStart(6, "0")}`;
+export const reportNo = (financialYear, sequence, prefix = "RPT") => `${normaliseDesign({ reportPrefix: prefix }).reportPrefix}/${financialYear}/${String(sequence).padStart(6, "0")}`;
 export const revisionLabel = (no, revision) => (revision > 1 ? `${no}-R${revision - 1}` : no);
 export const isToken = value => /^[a-f0-9]{32}$/.test(String(value));
 export const verifyUrl = (origin, token) => `${String(origin).replace(/\/+$/, "")}/verify.html?t=${token}`;
@@ -101,15 +144,15 @@ const LOGO_SAFE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /** The A4 report body as HTML. Every value is escaped. `meta` = { reportNo, revision, issuedOn, qrSvg, current }. */
 export function renderReportHtml(content, meta) {
-  const c = content, no = revisionLabel(meta.reportNo, meta.revision);
+  const c = content, no = revisionLabel(meta.reportNo, meta.revision), d = normaliseDesign(meta.design), paper = PAPER_SIZES[d.paper];
   const logo = c.lab.logo && LOGO_SAFE.test(c.lab.logo) ? `<img class="rp-logo" src="${c.lab.logo}" alt="">` : "";
   const contact = [c.lab.phone, c.lab.email, c.lab.website].filter(Boolean).map(esc).join(" · ");
   const tests = c.tests.map(t => `<section class="rp-test"><h3>${esc(t.name)}</h3>
     <table><thead><tr><th>Test</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th></tr></thead><tbody>${t.rows.map(r => `${r.heading ? `<tr class="rp-head"><td colspan="5">${esc(r.heading)}</td></tr>` : ""}<tr class="${r.critical ? "rp-crit" : r.flagged ? "rp-flag" : ""}"><td>${esc(r.name)}</td><td class="rp-val">${esc(r.value)}</td><td class="rp-f">${esc(r.flag)}</td><td>${esc(r.unit)}</td><td>${esc(r.range)}</td></tr>`).join("")}</tbody></table>
     ${t.remarks ? `<p class="rp-remarks"><strong>Remarks:</strong> ${esc(t.remarks)}</p>` : ""}</section>`).join("");
   const sig = c.signatory;
-  return `<article class="rp-page">
-    <header class="rp-top">${logo}<div class="rp-lab"><h1>${esc(c.lab.name)}</h1>${c.lab.address ? `<p>${esc(c.lab.address)}</p>` : ""}${contact ? `<p>${contact}</p>` : ""}${c.lab.accreditation ? `<p class="rp-acc">${esc(c.lab.accreditation)}</p>` : ""}</div></header>
+  return `<article class="rp-page rp-t-${d.template}" data-paper="${d.paper}" style="--rp-accent:${d.accent};--rp-w:${paper.w}mm;--rp-h:${paper.h}mm;--rp-fs:${FONT_SIZES[d.fontSize]}px;--rp-space:${d.showLetterhead ? 0 : d.letterheadSpace}mm">
+    ${d.showLetterhead ? "" : '<div class="rp-space" aria-hidden="true"></div>'}<header class="rp-top"${d.showLetterhead ? "" : " hidden"}>${logo}<div class="rp-lab"><h1>${esc(c.lab.name)}</h1>${c.lab.address ? `<p>${esc(c.lab.address)}</p>` : ""}${contact ? `<p>${contact}</p>` : ""}${c.lab.accreditation ? `<p class="rp-acc">${esc(c.lab.accreditation)}</p>` : ""}</div></header>
     ${meta.current === false ? '<p class="rp-superseded">This revision has been replaced by a newer report.</p>' : ""}
     <section class="rp-patient"><dl>
       <div><dt>Patient</dt><dd>${esc(c.patient.name)}</dd></div><div><dt>Lab no.</dt><dd>${esc(c.patient.labNo)}</dd></div>
@@ -119,7 +162,7 @@ export function renderReportHtml(content, meta) {
     ${tests}
     ${c.pending.length ? `<p class="rp-pending">Results awaiting approval: ${c.pending.map(esc).join(", ")}.</p>` : ""}
     <footer class="rp-foot"><div class="rp-sign"><div class="rp-line"></div><strong>${esc(sig.name)}</strong>${sig.qualification ? `<br>${esc(sig.qualification)}` : ""}${sig.designation ? `<br>${esc(sig.designation)}` : ""}${sig.regNo ? `<br>Reg. no. ${esc(sig.regNo)}` : ""}</div>
-      <div class="rp-qr">${meta.qrSvg || ""}<small>Scan to check this report is genuine</small></div></footer>
+      ${d.showQr ? `<div class="rp-qr">${meta.qrSvg || ""}<small>Scan to check this report is genuine</small></div>` : ""}</footer>
     <p class="rp-end">— End of report —${c.lab.footerNote ? `<br>${esc(c.lab.footerNote)}` : ""}</p>
   </article>`;
 }
