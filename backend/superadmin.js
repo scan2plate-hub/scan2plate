@@ -11,7 +11,9 @@
                                             unlaunched product, to run its staging checks
      GET  /audit                            audit log for one business (or the platform)
      GET  /labs   GET /labs/:id             laboratories with their subscription state; usage as COUNTS only
-     POST /labs/demo                        make a fictional demo laboratory with five sign-ins (shown once)
+     GET  /categories                       every business category: launch state, counts, plans
+     POST /businesses/add                   add a business for an existing owner account
+     POST /demo                             a fictional demo business in any category, with a sign-in per role (shown once)
      POST /labs/:id/trial                   give a laboratory a free trial (once)
 
    plus the PUBLIC  GET /api/platform/company  (see companyPublicHandler).
@@ -24,11 +26,14 @@ import express from "express";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { clean, lower } from "./access.js";
-import { PRODUCTS } from "../public/js/products-catalog.js";
+import { PRODUCTS, getProduct, isLaunched } from "../public/js/products-catalog.js";
+import { planAppliesTo, planPrice } from "../public/js/subscription-core.js";
+import { isStagingEnabled } from "./access.js";
+import { createBusinessRecord } from "./business-create.js";
+import { createDemoBusiness, DEMO_DAYS } from "./demo.js";
 import { validateCompany, companyChanges, COMPANY_FIELDS } from "../public/js/company-core.js";
 import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/js/lab-subscription-core.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
-import { createDemoLab, DEMO_DAYS } from "../scripts/lib/lab-seed-core.mjs";
 
 const PLATFORM = "__platform__";
 const SCAN_LIMIT = 2000;
@@ -86,7 +91,7 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
   const summarise = (id, b) => ({
     id, name: b.restaurantName || b.name || id, businessType: b.businessType || "", productId: b.productId || "", city: b.city || "",
     status: b.status || "active", subscriptionStatus: b.subscriptionStatus || "", billingState: b.billingState || "", planExpiryDate: iso(b.planExpiryDate || b.expiryDate),
-    ownerUid: b.adminUid || b.ownerUid || "", staging: b.staging === true, suspendedReason: b.suspendedReason || "", createdAt: iso(b.createdAt)
+    ownerUid: b.adminUid || b.ownerUid || "", staging: b.staging === true, demo: b.demo === true, suspendedReason: b.suspendedReason || "", createdAt: iso(b.createdAt)
   });
   const scan = async db => (await db.collection("restaurants").limit(SCAN_LIMIT).get()).docs.map(d => summarise(d.id, d.data()));
 
@@ -197,20 +202,65 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
     res.json({ success: true, lab: labRow(id, snap.data()), usage: { patients, orders, ordersLast30Days: recentOrders, reportsIssued: reports, staff } });
   }));
 
-  /* A demo laboratory for trying the product. Fictional name, sign-ins on the reserved example.com domain, a trial that ends
-     by itself after 14 days, and no patients until someone registers a made-up one. Passwords are generated here, returned
-     once in this response (never stored, never logged) and the response is not cacheable. */
-  const MAX_LIVE_DEMOS = 5;
-  router.post("/labs/demo", run(async (req, res) => {
-    const db = getFirestore(), today = new Date().toISOString().slice(0, 10);
-    const live = (await db.collection("restaurants").where("demo", "==", true).limit(50).get()).docs.filter(d => String(d.data().trialEndsOn || "") >= today);
-    if (live.length >= MAX_LIVE_DEMOS) throw fail(409, `There are already ${MAX_LIVE_DEMOS} demo laboratories running. Wait for one to end or suspend it first.`);
-    const makePassword = () => randomBytes(15).toString("base64url") + "9aA";
-    const done = await createDemoLab({ db, auth: getAuth(), makePassword, suffix: randomBytes(4).toString("hex") });
-    await audit(db, "lab_demo_created", req, { days: DEMO_DAYS, accounts: done.members.length }, done.lab.id);
-    res.set("Cache-Control", "no-store");
-    res.status(201).json({ success: true, lab: { id: done.lab.id, name: done.lab.name }, days: DEMO_DAYS, accounts: done.members.map(m => ({ role: m.staff.label, email: m.email, password: m.password })) });
+  /* ---------- categories, add business, demo ---------- */
+  // Existing food-service types (cafe, bakery, dhaba, ...) belong to the restaurant category; every other type is its own.
+  const categoryOf = r => { const type = normalizeBusinessType(r.businessType), hit = PRODUCTS.find(p => p.businessType === type); return hit ? hit.id : "restaurant"; };
+  router.get("/categories", run(async (_req, res) => {
+    const db = getFirestore();
+    const [rows, plansSnap, settingsSnap] = await Promise.all([scan(db), db.collection("subscriptionPlans").limit(200).get(), db.doc("platformSettings/products").get()]);
+    const staging = (settingsSnap.exists && settingsSnap.data()?.staging) || {};
+    const plans = plansSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const now = Date.now(), expiry = r => (r.planExpiryDate ? new Date(r.planExpiryDate).getTime() : null);
+    const categories = PRODUCTS.map(product => {
+      const mine = rows.filter(r => categoryOf(r) === product.id);
+      const applicable = plans.filter(plan => planAppliesTo(plan, product.businessType)).map(plan => ({ id: plan.id, name: plan.name || plan.id, monthly: planPrice(plan, "monthly") || null, yearly: planPrice(plan, "yearly") || null, trialDays: Number(plan.trialDays || 0) }));
+      return { id: product.id, name: product.name, businessType: product.businessType, icon: product.icon, launched: isLaunched(product.id), stagingEnabled: staging[product.id] === true, monthlyPricePaise: product.monthlyPricePaise,
+        counts: { total: mine.length, active: mine.filter(r => lower(r.status) !== "suspended" && lower(r.subscriptionStatus) !== "expired" && (expiry(r) === null || expiry(r) >= now - 86_400_000)).length, suspended: mine.filter(r => lower(r.status) === "suspended").length, demo: mine.filter(r => r.demo).length },
+        plans: applicable };
+    });
+    res.json({ success: true, categories, plansCollectionRead: plans.length });
   }));
+
+  /* Add a business for an existing account. The owner must already have a SCAN2PLATE sign-in: this never creates a login for
+     a real person or sets anyone's password. A category that is not launched can be added only while staging is on for it. */
+  router.post("/businesses/add", run(async (req, res) => {
+    const db = getFirestore(), body = req.body || {};
+    const product = getProduct(clean(body.productId, 40));
+    if (!product) throw fail(400, "Choose a business category.");
+    if (!isLaunched(product.id) && !(await isStagingEnabled(db, product.id))) throw fail(409, `${product.name} is not launched. Switch staging on for it in the Products tab first.`);
+    const name = clean(body.name, 100), email = lower(body.ownerEmail), phone = String(body.phone || "").replace(/\D/g, "").slice(-10);
+    if (name.length < 2) throw fail(400, "Enter the business name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw fail(400, "Enter the owner's email.");
+    if (phone.length !== 10) throw fail(400, "Enter a valid 10-digit phone number.");
+    let owner;
+    try { owner = await getAuth().getUserByEmail(email); } catch (error) { if (error.code === "auth/user-not-found") throw fail(404, "No account exists for that email. Ask the owner to sign up first, then add the business."); throw error; }
+    if ((await db.collection("restaurants").where("adminUid", "==", owner.uid).limit(26).get()).size >= 25) throw fail(409, "That owner has reached the limit of businesses for one account.");
+    const days = body.trialDays === undefined || body.trialDays === "" ? 0 : Number(body.trialDays);
+    if (!Number.isInteger(days) || days < 0 || days > TRIAL_MAX_DAYS) throw fail(400, `A trial is 1 to ${TRIAL_MAX_DAYS} days, or leave it empty.`);
+    const trialEndsOn = days ? addDays(new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), days) : "";
+    const made = await createBusinessRecord({ db, FieldValue, product, businessName: name, city: body.city, address: body.address, phone, owner: { uid: owner.uid, email, name: owner.displayName || "" }, mode: days ? "trial" : "unpaid", trialEndsOn, source: "super-admin" });
+    await audit(db, "business_added", req, { productId: product.id, trialDays: days, ownerUid: owner.uid }, made.businessId);
+    res.status(201).json({ success: true, business: { id: made.businessId, name, productId: product.id, businessType: made.businessType, trialEndsOn, state: days ? "trial" : "awaiting_first_payment" } });
+  }));
+
+  /* A demo business for trying a category: fictional name, sign-ins on the reserved example.com domain (they cannot receive
+     mail), a trial that ends by itself, and no real data. Passwords are generated here, returned once in this response (never
+     stored, never logged) and the response is not cacheable. */
+  const MAX_LIVE_DEMOS = 10;
+  async function makeDemo(req, res, productId) {
+    const db = getFirestore(), product = getProduct(productId), today = new Date().toISOString().slice(0, 10);
+    if (!product) throw fail(400, "Choose a business category.");
+    if (!isLaunched(product.id) && !(await isStagingEnabled(db, product.id))) throw fail(409, `${product.name} is not launched. Switch staging on for it in the Products tab first.`);
+    const live = (await db.collection("restaurants").where("demo", "==", true).limit(50).get()).docs.filter(d => String(d.data().trialEndsOn || "") >= today);
+    if (live.length >= MAX_LIVE_DEMOS) throw fail(409, `There are already ${MAX_LIVE_DEMOS} demo businesses running. Wait for one to end or suspend it first.`);
+    const makePassword = () => randomBytes(15).toString("base64url") + "9aA";
+    const done = await createDemoBusiness({ db, auth: getAuth(), FieldValue, product, makePassword, suffix: randomBytes(4).toString("hex") });
+    await audit(db, "demo_business_created", req, { productId: product.id, days: DEMO_DAYS, accounts: done.accounts.length }, done.id);
+    res.set("Cache-Control", "no-store");
+    res.status(201).json({ success: true, lab: { id: done.id, name: done.name }, business: { id: done.id, name: done.name, productId: product.id }, days: DEMO_DAYS, accounts: done.accounts });
+  }
+  router.post("/demo", run((req, res) => makeDemo(req, res, clean(req.body?.productId, 40))));
+  router.post("/labs/demo", run((req, res) => makeDemo(req, res, "laboratory")));
 
   router.post("/labs/:id/trial", run(async (req, res) => {
     const db = getFirestore(), id = clean(req.params.id, 100), ref = db.doc(`restaurants/${id}`);

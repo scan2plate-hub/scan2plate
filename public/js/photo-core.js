@@ -9,8 +9,8 @@
    * Money is in integer paise. The package price is GST-inclusive; payments
      (advance, instalments, final) can never exceed the balance.
 ========================================================= */
-import { toPaise, toRupees, GST_RATES } from "./billing-core.js?v=s2p-3f869ace932d";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES, CASHIER_MAX_DISCOUNT_PERCENT } from "./billing-core.js?v=s2p-3f869ace932d";
+import { toPaise, toRupees, GST_RATES } from "./billing-core.js?v=s2p-47414912eaec";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES, CASHIER_MAX_DISCOUNT_PERCENT } from "./billing-core.js?v=s2p-47414912eaec";
 
 export const EVENT_TYPES = ["wedding", "pre-wedding", "engagement", "birthday", "baby-shoot", "corporate", "portrait", "product", "other"];
 export const STATUSES = ["enquiry", "confirmed", "shot", "delivered", "cancelled"];

@@ -1,12 +1,12 @@
-import { auth } from "./firebase.js?v=s2p-3f869ace932d";
+import { auth } from "./firebase.js?v=s2p-47414912eaec";
 import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-3f869ace932d";
-import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-3f869ace932d";
-import { getBackendBaseUrl } from "./common.js?v=s2p-3f869ace932d";
-import { labSubscription } from "./lab-subscription-core.js?v=s2p-3f869ace932d";
+import { PRODUCTS, getProduct, isLaunched, MONTHLY_PRICE_PAISE } from "./products-catalog.js?v=s2p-47414912eaec";
+import { dashboardRouteFor } from "./dashboard-routes.js?v=s2p-47414912eaec";
+import { getBackendBaseUrl } from "./common.js?v=s2p-47414912eaec";
+import { labSubscription } from "./lab-subscription-core.js?v=s2p-47414912eaec";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));

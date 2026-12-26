@@ -56,3 +56,11 @@ input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-rad
 .ph-result{margin-top:14px;padding:18px;border-radius:14px;font-size:16px}
 .ph-result.ok{background:#e6f7ea;color:#14532d}.ph-result.warn{background:#fff3e0;color:#7c2d12}.ph-result.bad{background:#fde8e8;color:#7f1d1d}
 .ph-result b{display:block;font-size:22px;margin-bottom:4px}
+
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:12px}
+.cat-card{border:1px solid #eadfce;border-radius:14px;padding:14px;background:#fffaf3}
+.cat-card header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:6px}
+.cat-nums{margin:4px 0}.cat-plan{margin:4px 0;font-size:.9rem}
+.cat-dialog{border:0;border-radius:14px;padding:20px;max-width:440px;width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.cat-dialog label{display:block;margin:10px 0;font-weight:600}.cat-dialog input{display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #d9cdb9;border-radius:8px;font:inherit}
+.ph-tag.bad{background:#fde8e8;color:#b42318}

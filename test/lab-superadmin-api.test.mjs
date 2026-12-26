@@ -170,8 +170,8 @@ test("Super Admin can create a fictional demo laboratory: five sign-ins, passwor
   assert.equal((await call("GET", `/api/lab/${r.lab.id}/dashboard`, undefined, tok(desk.email))).status, 200);
   assert.equal((await call("POST", `/api/lab/${r.lab.id}/orders/x/results/y/approve`, {}, tok(desk.email))).status, 403);
   assert.equal((await call("GET", `/api/lab/${B}/patients?q=abc`, undefined, tok(owner.email))).status, 404, "a demo lab cannot see another lab");
-  const log = admin.readAll("auditLogs").map(l => l.data).find(l => l.action === "lab_demo_created"); assert.equal(log.restaurantId, r.lab.id); assert.ok(!JSON.stringify(log).includes(owner.email));
+  const log = admin.readAll("auditLogs").map(l => l.data).find(l => l.action === "demo_business_created"); assert.equal(log.restaurantId, r.lab.id); assert.ok(!JSON.stringify(log).includes(owner.email));
   assert.equal((await call("POST", ADMIN_API + "/labs/demo", {}, OWNER)).status, 403, "only Super Admin");
-  for (let i = 0; i < 4; i++) assert.equal((await sa("POST", "/labs/demo", {})).status, 201);
-  assert.equal((await sa("POST", "/labs/demo", {})).status, 409, "at most five live demos at a time");
+  for (let i = 0; i < 9; i++) assert.equal((await sa("POST", "/labs/demo", {})).status, 201);
+  assert.equal((await sa("POST", "/labs/demo", {})).status, 409, "at most ten live demos at a time");
 });
