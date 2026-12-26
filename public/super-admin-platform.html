@@ -15,6 +15,7 @@
       <button data-tab="overview">Overview</button>
       <button data-tab="businesses">Businesses</button>
       <button data-tab="labs">Laboratories</button>
+      <button data-tab="master">Master catalogue</button>
       <button data-tab="company">Company details</button>
       <button data-tab="products">Products &amp; staging</button>
       <button data-tab="invoices">Invoices</button>
@@ -73,6 +74,43 @@
       <div class="ph-card" id="lbDetail" hidden></div>
     </section>
 
+    <section data-panel="master" hidden>
+      <div class="ph-card">
+        <h2>Laboratory master catalogue</h2>
+        <p class="ph-muted">One catalogue for every laboratory: tests, parameters, units, reference ranges, formulas and list prices. A laboratory adds it to its own account, then owns its own prices. Importing is repeatable: the same code updates in place, nothing is deleted, and each run leaves a report. Clinical content comes only from the file you import and must be checked by a qualified person.</p>
+        <div id="mtTotals" class="ph-kpis"></div>
+      </div>
+      <div class="ph-card">
+        <h2>Import</h2>
+        <p class="ph-muted">JSON list or CSV with a header row (<code>name, code, price, category, subcategory, description, collectionNote, preparation, method, sampleType, turnaroundHours, gstPercent, fasting, sourceId</code> and, in JSON, <code>parameters</code>). Up to 1000 tests per file; <strong>Check file</strong> changes nothing.</p>
+        <input id="mtFile" type="file" accept=".csv,.json,text/csv,application/json" aria-label="Master catalogue file" />
+        <label class="ph-check"><input id="mtPrices" type="checkbox"> Also update master prices of tests that already exist</label>
+        <p id="mtOut" class="ph-muted" role="status"></p>
+        <div class="ph-actions"><button id="mtGo" class="ph-btn" type="button" disabled>Import</button><button id="mtExport" class="ph-btn ghost" type="button">Download master catalogue (JSON)</button></div>
+      </div>
+      <div class="ph-card">
+        <h2>Master prices</h2>
+        <div class="ph-grid three">
+          <div><label for="mpScope">Which tests</label><select id="mpScope"><option value="">Choose…</option><option value="__all">All tests</option></select></div>
+          <div><label for="mpMode">Change by</label><select id="mpMode"><option value="percent">Percent</option><option value="add">Add rupees</option><option value="set">Set price</option></select></div>
+          <div><label for="mpValue">Value</label><input id="mpValue" type="number" step="0.01" /></div>
+          <div><label for="mpRound">Round to</label><select id="mpRound"><option value="paise">Paise</option><option value="rupee">Nearest rupee</option><option value="ten">Nearest 10</option></select></div>
+          <div><label for="mpReason">Reason *</label><input id="mpReason" maxlength="200" /></div>
+        </div>
+        <p id="mpOut" class="ph-muted" role="status"></p>
+        <div class="ph-actions"><button id="mpPreview" class="ph-btn ghost" type="button">Preview</button><button id="mpApply" class="ph-btn" type="button" disabled>Apply</button></div>
+        <p class="ph-muted">This changes the list price only. A laboratory keeps the price it has set.</p>
+      </div>
+      <div class="ph-card">
+        <h2>Tests</h2>
+        <div class="ph-inline"><input id="mtQ" type="search" placeholder="Search code, name or source id" aria-label="Search master tests" /><select id="mtCat" aria-label="Category"><option value="">All categories</option></select></div>
+        <p id="mtCount" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Code</th><th>Test</th><th>Category</th><th class="r">Price</th><th class="r">Parameters</th><th class="r">Formulas</th><th>Ver.</th><th></th></tr></thead><tbody id="mtRows"></tbody></table></div>
+        <div class="ph-actions"><button id="mtPrev" class="ph-btn ghost" type="button">Previous</button><button id="mtNext" class="ph-btn ghost" type="button">Next</button></div>
+      </div>
+      <div class="ph-card"><h2>Recent imports</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>When</th><th>Source</th><th class="r">Rows</th><th class="r">Created</th><th class="r">Updated</th><th class="r">Unchanged</th><th class="r">Duplicates</th><th class="r">Failed</th></tr></thead><tbody id="mtImports"></tbody></table></div></div>
+    </section>
+
     <section data-panel="company" hidden>
       <form id="coForm" class="ph-card">
         <h2>Company details</h2>
@@ -128,6 +166,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-22387efa9836"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-4b0a07e3c507"></script>
 </body>
 </html>

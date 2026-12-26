@@ -726,7 +726,7 @@ test("invoices: the queue, the issued invoices and the counters are closed to ev
 /* ================= phase 4: laboratory front office ================= */
 
 test("laboratory: staff can read the test catalogue only; patients, orders and bills (labData/) are closed to every browser, owner included", async () => {
-  const closed = ["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds"];
+  const closed = ["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds", "lab_pricehistory"];
   await env.withSecurityRulesDisabled(async ctx => {
     await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_tests", "x1"), { name: "seed" });
     await setDoc(doc(ctx.firestore(), "restaurants", RID, "lab_profiles", "x1"), { name: "seed" });
@@ -751,6 +751,18 @@ test("laboratory: staff can read the test catalogue only; patients, orders and b
     await assertFails(setDoc(doc(who, "labData", RID, n, "new"), { name: "forged" }));
     await assertFails(updateDoc(doc(who, "labData", RID, n, "x1"), { total: 99 }));
     await assertFails(deleteDoc(doc(who, "labData", RID, n, "x1")));
+  }
+});
+
+test("laboratory master catalogue and import reports are closed to every browser, Super Admin included (API only)", async () => {
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "labMaster", "T1"), { name: "seed" }); await setDoc(doc(ctx.firestore(), "labMaster", "T1", "priceHistory", "h1"), { to: 1 }); await setDoc(doc(ctx.firestore(), "labMasterImports", "r1"), { total: 1 }); });
+  for (const who of [staff, owner, other, anon, sup]) {
+    for (const path of [["labMaster", "T1"], ["labMaster", "T1", "priceHistory", "h1"], ["labMasterImports", "r1"]]) {
+      await assertFails(getDoc(doc(who, ...path)));
+      await assertFails(setDoc(doc(who, ...path), { name: "forged" }));
+      await assertFails(deleteDoc(doc(who, ...path)));
+    }
+    await assertFails(getDocs(collection(who, "labMaster")));
   }
 });
 

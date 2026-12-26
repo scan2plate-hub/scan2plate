@@ -13,9 +13,9 @@
    1 year = 365 days when entered in those units: an approximation the lab
    chooses its bands around).
 ========================================================= */
-import { validateTest } from "./lab-core.js?v=s2p-22387efa9836";
-import { GST_RATES } from "./billing-core.js?v=s2p-22387efa9836";
-import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-22387efa9836";
+import { validateTest } from "./lab-core.js?v=s2p-4b0a07e3c507";
+import { GST_RATES } from "./billing-core.js?v=s2p-4b0a07e3c507";
+import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-4b0a07e3c507";
 
 export const PARAM_KINDS = ["number", "text", "choice"];
 export const SEXES = ["any", "male", "female"];
@@ -149,7 +149,7 @@ export function validateTestDefinition(input = {}) {
   if (!errors.length) { const formulaError = checkFormulas(parameters); if (formulaError) errors.push(formulaError); }
   return {
     ok: !errors.length, errors,
-    value: { ...base.value, category: text(input.category, 60), preparation: text(input.preparation, 400), method: text(input.method, 80), parameters }
+    value: { ...base.value, category: text(input.category, 60), subcategory: text(input.subcategory, 60), description: text(input.description, 400), collectionNote: text(input.collectionNote, 300), preparation: text(input.preparation, 400), method: text(input.method, 80), parameters }
   };
 }
 
@@ -212,7 +212,7 @@ export function prepareImport(rows) {
       source[HEADER_ALIASES[k] || k] = value;
     }
     const input = {
-      name: source.name, code: source.code, price: source.price, category: source.category, preparation: source.preparation, method: source.method,
+      name: source.name, code: source.code, price: source.price, category: source.category, subcategory: source.subcategory, description: source.description, collectionNote: source.collectionnote || source.collection, preparation: source.preparation, method: source.method,
       sampleType: String(source.sampletype || "blood").toLowerCase(), turnaroundHours: blank(source.turnaroundhours) ? undefined : Number(source.turnaroundhours),
       gstPercent: blank(source.gstpercent) ? undefined : Number(source.gstpercent), fasting: /^(1|y|yes|true)$/i.test(String(source.fasting ?? "")), parameters: source.parameters
     };

@@ -63,3 +63,10 @@ npm i -g playwright && npx playwright install chromium   # once
 NODE_PATH=$(npm root -g) npm run test:e2e:lab
 ```
 Runs the real backend code against the in-memory stub and checks the laboratory screen in all five plan states at 390 px. It never contacts Firebase, Render or a payment provider.
+
+## Master catalogue (Phase A)
+1. Deploy the Firestore rules first (`labMaster/*` and `labMasterImports/*` must be closed before any data is written there). Use the *Deploy Firestore rules* workflow.
+2. Redeploy the backend (new routes under `/api/superadmin/lab-master` and `/api/lab/:id/prices` and `/master`).
+3. Super Admin → Master catalogue → choose the file → **Check file** → read the counts → Import. Keep the file and the saved report.
+4. In a demo laboratory: Price list → *Add tests from master*, change one price, place an order, check the bill, check the price history.
+5. Rollback: the master import never deletes. To undo a bad import, import the previous export (it restores definitions; earlier versions are in `labMaster/{code}/revisions`). A laboratory's own prices are never changed by the master.

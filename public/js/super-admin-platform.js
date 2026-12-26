@@ -1,8 +1,9 @@
-import { auth } from "./firebase.js?v=s2p-22387efa9836";
+import { auth } from "./firebase.js?v=s2p-4b0a07e3c507";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-22387efa9836";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-22387efa9836";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-22387efa9836";
+import { getBackendBaseUrl } from "./common.js?v=s2p-4b0a07e3c507";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-4b0a07e3c507";
+import { parseCsv } from "./lab-catalogue-core.js?v=s2p-4b0a07e3c507";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-4b0a07e3c507";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -36,6 +37,7 @@ function showTab(name) {
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
   if (name === "audit") loadAudit();
   if (name === "labs") loadLabs();
+  if (name === "master") loadMaster().catch(e => notify(e.message));
   if (name === "categories") loadCategories();
   if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
 }
@@ -237,3 +239,62 @@ $("catAddForm").addEventListener("submit", event => {
     await loadCategories(); loadBusinesses();
   });
 });
+
+
+/* ================= laboratory master catalogue ================= */
+const master = { page: 0, rows: null, cats: false };
+async function loadMaster() {
+  const r = await api("/lab-master"), t = r.totals;
+  $("mtTotals").innerHTML = [["Tests", t.tests], ["Categories", t.categories], ["Parameters", t.parameters], ["Formulas", t.formulas], ["With a price", t.priced], ["No price", t.unpriced]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  if (!master.cats || $("mtCat").options.length !== r.categories.length + 1) {
+    const opts = r.categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${esc(c.count)})</option>`).join("");
+    $("mtCat").innerHTML = `<option value="">All categories</option>${opts}`; $("mpScope").innerHTML = `<option value="">Choose…</option><option value="__all">All tests</option>${opts}`; master.cats = true;
+  }
+  $("mtImports").innerHTML = r.imports.map(i => `<tr><td>${esc(when(i.at))}</td><td>${esc(i.source || "")}${i.dryRun ? " (check)" : ""}</td><td class="r">${esc(i.total)}</td><td class="r">${esc(i.created)}</td><td class="r">${esc(i.updated)}</td><td class="r">${esc(i.unchanged)}</td><td class="r">${esc(i.duplicates)}</td><td class="r">${esc(i.failed)}</td></tr>`).join("") || '<tr><td colspan="8" class="ph-muted">No imports yet.</td></tr>';
+  await loadMasterTests();
+}
+async function loadMasterTests() {
+  const qs = new URLSearchParams({ q: $("mtQ").value.trim(), category: $("mtCat").value, page: String(master.page) });
+  const r = await api(`/lab-master/tests?${qs}`);
+  $("mtCount").textContent = `${r.total} test${r.total === 1 ? "" : "s"} · page ${r.page + 1} of ${Math.max(1, Math.ceil(r.total / 50))}`;
+  $("mtRows").innerHTML = r.tests.map(t => `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}${t.active ? "" : ' <span class="ph-tag">off</span>'}</td><td>${esc(t.category)}</td><td class="r">${esc(t.masterPrice)}</td><td class="r">${esc(t.paramCount)}</td><td class="r">${esc(t.formulaCount)}</td><td>${esc(t.version)}</td><td><button class="ph-btn ghost small" data-mt-active="${esc(t.code)}" data-on="${t.active ? "0" : "1"}" type="button">${t.active ? "Turn off" : "Turn on"}</button></td></tr>`).join("") || '<tr><td colspan="8" class="ph-muted">No tests.</td></tr>';
+  $("mtPrev").disabled = r.page === 0; $("mtNext").disabled = (r.page + 1) * 50 >= r.total;
+}
+for (const id of ["mtQ", "mtCat"]) $(id).addEventListener("input", () => { master.page = 0; loadMasterTests().catch(e => notify(e.message)); });
+$("mtPrev").addEventListener("click", () => { master.page--; loadMasterTests().catch(e => notify(e.message)); });
+$("mtNext").addEventListener("click", () => { master.page++; loadMasterTests().catch(e => notify(e.message)); });
+$("mtRows").addEventListener("click", event => { const b = event.target.closest("[data-mt-active]"); if (b) guarded(b, async () => { await api(`/lab-master/tests/${encodeURIComponent(b.dataset.mtActive)}/active`, { active: b.dataset.on === "1" }); await loadMasterTests(); }); });
+const importBody = (dryRun, extra = {}) => ({ rows: master.rows, dryRun, source: master.filename || "import", filename: master.filename, updatePrices: $("mtPrices").checked, ...extra });
+const reconcile = r => `${r.total} rows: ${r.created} new, ${r.updated} changed, ${r.unchanged} unchanged, ${r.duplicates} duplicate codes, ${r.failed} failed.${r.problems?.length ? ` First problem: row ${r.problems[0].row}: ${r.problems[0].errors[0]}` : ""}`;
+$("mtFile").addEventListener("change", () => {
+  const file = $("mtFile").files[0]; master.rows = null; $("mtGo").disabled = true; $("mtOut").textContent = "";
+  if (!file) return;
+  guarded(null, async () => {
+    const text = await file.text();
+    const rows = /\.json$/i.test(file.name) ? JSON.parse(text) : parseCsv(text.replace(/^\ufeff/, ""));
+    if (!Array.isArray(rows)) throw new Error("The file must be a list of tests.");
+    master.rows = rows; master.filename = file.name;
+    const r = await api("/lab-master/import", importBody(true));
+    $("mtOut").textContent = `Check: ${reconcile(r)}`; $("mtGo").disabled = !(r.created || r.updated || r.priceChanged);
+  });
+});
+$("mtGo").addEventListener("click", event => guarded(event.target, async () => {
+  if (!confirm("Import this file into the master catalogue? Existing tests with the same code are updated and their earlier version is kept.")) return;
+  const r = await api("/lab-master/import", importBody(false, { skipInvalid: true }));
+  $("mtOut").textContent = `Imported: ${reconcile(r)} Report saved.`; $("mtGo").disabled = true; master.rows = null; $("mtFile").value = "";
+  await loadMaster();
+}));
+$("mtExport").addEventListener("click", event => guarded(event.target, async () => {
+  const r = await api("/lab-master/export");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(r.rows, null, 1)], { type: "application/json" })); a.download = `lab-master-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}));
+const priceBody = dryRun => ({ mode: $("mpMode").value, value: Number($("mpValue").value), round: $("mpRound").value, reason: $("mpReason").value.trim(), dryRun, ...($("mpScope").value === "__all" ? { all: true } : { category: $("mpScope").value }) });
+$("mpPreview").addEventListener("click", event => guarded(event.target, async () => {
+  if (!$("mpScope").value) throw new Error("Choose which tests first.");
+  const r = await api("/lab-master/prices", priceBody(true));
+  $("mpOut").textContent = r.changed ? `${r.changed} master price${r.changed === 1 ? "" : "s"} would change. For example ${r.sample.slice(0, 3).map(c => `${c.code} ${c.from} → ${c.to}`).join("; ")}.` : "No price would change."; $("mpApply").disabled = !r.changed;
+}));
+$("mpApply").addEventListener("click", event => guarded(event.target, async () => {
+  if (!confirm("Change these master prices? Laboratories keep the prices they have set.")) return;
+  const r = await api("/lab-master/prices", priceBody(false)); notify(`${r.changed} master prices changed.`, true); $("mpApply").disabled = true; $("mpOut").textContent = ""; await loadMaster();
+}));
