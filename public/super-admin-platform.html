@@ -17,6 +17,7 @@
       <button data-tab="labs">Laboratories</button>
       <button data-tab="master">Master catalogue</button>
       <button data-tab="labusage">Lab usage</button>
+      <button data-tab="culture">Culture lists</button>
       <button data-tab="formulas">Formulas</button>
       <button data-tab="company">Company details</button>
       <button data-tab="products">Products &amp; staging</button>
@@ -155,6 +156,18 @@
       </div>
     </section>
 
+    <section data-panel="culture" hidden>
+      <div class="ph-card">
+        <h2>Culture &amp; sensitivity lists</h2>
+        <p class="ph-muted">The platform lists every laboratory chooses from when it reports a culture: specimens, organisms and antibiotics. These are names and classifications only. <strong>No breakpoint number, panel or interpretation is stored here</strong>: each laboratory enters its own breakpoints from its own standard.</p>
+        <div id="csTotals" class="ph-kpis"></div>
+        <div class="ph-inline"><select id="csKind" aria-label="List"><option value="specimens">Specimens</option><option value="organisms">Organisms</option><option value="antibiotics">Antibiotics</option></select><button class="ph-btn ghost" id="csStarter" type="button">Add the starter list (adds only what is missing)</button></div>
+        <form id="csForm" class="ph-inline" autocomplete="off"><input id="csName" placeholder="Name" maxlength="80" required aria-label="Name" /><input id="csA" placeholder="Gram reaction / abbreviation" maxlength="40" aria-label="Detail one" /><input id="csB" placeholder="Morphology / class" maxlength="60" aria-label="Detail two" /><button class="ph-btn" type="submit">Add or update</button></form>
+        <p id="csMsg" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Name</th><th>Details</th><th>State</th><th></th></tr></thead><tbody id="csRows"></tbody></table></div>
+      </div>
+    </section>
+
     <section data-panel="formulas" hidden>
       <div class="ph-card">
         <h2>Calculation formulas</h2>
@@ -263,6 +276,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-2a21474955f9"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-47b788e24152"></script>
 </body>
 </html>

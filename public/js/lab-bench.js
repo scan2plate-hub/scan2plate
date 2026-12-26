@@ -1,14 +1,14 @@
 /* Laboratory bench: the day's samples (collect, receive, process, complete, reject, recollect), barcode labels, and result entry.
    The rules (sample states, formulas, ranges, flags, barcode) live in lab-results-core.js, shared with the server, which
    recomputes and enforces everything: what this screen shows while typing is only a preview of the server's numbers. */
-import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-2a21474955f9";
+import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-47b788e24152";
 
 const STEP = { pending: "Collected", collected: "Received", received: "Start processing", processing: "Complete" };
 const TO = { pending: "collected", collected: "received", received: "processing", processing: "completed" };
 const TAG = { pending: "warn", collected: "", received: "", processing: "", completed: "ok", rejected: "bad" };
 const LABEL = { pending: "Waiting", collected: "Collected", received: "Received", processing: "Processing", completed: "Completed", rejected: "Rejected" };
 
-export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, canVerify, canApprove }) {
+export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, canVerify, canApprove, culture }) {
   const ui = { samples: [], orders: new Map(), timer: null, rc: null, seq: 0, signatories: null };
   const STATE_TAG = { entered: "", verified: "ok", approved: "ok" };
 
@@ -96,6 +96,15 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, ca
   async function loadSheet(testId) {
     const rc = ui.rc; rc.testId = testId; $("rRows").innerHTML = '<tr><td colspan="5" class="ph-muted" role="status">Loading…</td></tr>'; $("rNotice").textContent = "";
     try {
+      if (await culture.isCulture(testId)) {
+        const d = await culture.show(rc, testId); if (ui.rc !== rc || rc.testId !== testId) return;
+        Object.assign(rc, { isCulture: true, data: { parameters: [], entered: {}, remarks: "", history: d.history, status: d.status, complete: d.complete, canEnter: d.canEnter, verifiedAt: d.verifiedAt, approvedAt: d.approvedAt }, saved: {}, amending: false });
+        $("rRows").closest(".ph-scroll").hidden = true; $("rRemarkBox").hidden = true; $("rReason").value = "";
+        $("rNotice").textContent = d.canEnter ? "" : d.status ? "" : "Receive the sample before entering results.";
+        $("rHistory").innerHTML = d.history.length ? d.history.map(h => `<div>${esc(new Date(h.at).toLocaleString("en-IN"))} · ${esc(h.action || "")}${h.reason ? ` · ${esc(h.reason)}` : ""}</div>`).join("") : "No changes yet.";
+        $("rReasonBox").hidden = !(d.complete && d.canEnter); updateControls(); return;
+      }
+      culture.hide(); rc.isCulture = false; $("rRows").closest(".ph-scroll").hidden = false; $("rRemarkBox").hidden = false;
       const data = await api(`/orders/${encodeURIComponent(rc.orderId)}/results/${encodeURIComponent(testId)}`);
       if (ui.rc !== rc || rc.testId !== testId) return;
       Object.assign(rc, { data, saved: { ...data.entered }, amending: false });
@@ -126,6 +135,12 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, ca
   $("rRows").addEventListener("change", () => { if (ui.rc) draw(true); });
   $("rSave").addEventListener("click", event => {
     const rc = ui.rc; if (!rc) return;
+    if (rc.isCulture) return guarded(event.target, async () => {
+      const r = await api(`/orders/${encodeURIComponent(rc.orderId)}/culture/${encodeURIComponent(rc.testId)}${rc.amending ? "/amend" : ""}`, { culture: culture.entry(), reason: $("rReason").value });
+      $("rReason").value = ""; notify(r.unchanged ? "Nothing changed." : r.complete ? "Culture result saved." : `Saved. Not complete yet: ${r.problem || "check the result"}`, true);
+      if (r.overrides?.length) notify(`${r.overrides.length} result(s) differ from your breakpoint and are marked "changed".`);
+      rc.resultsByTest.set(rc.testId, { testId: rc.testId, complete: r.complete === true, status: "entered" }); renderTestButtons(rc.testId); await loadSheet(rc.testId);
+    });
     const entered = current(), values = {};
     for (const p of rc.data.parameters) if (!p.formula) values[p.code] = entered[p.code] ?? "";
     guarded(event.target, async () => {
@@ -142,7 +157,7 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, ca
     const rc = ui.rc, d = rc.data, status = d.status || "";
     $("rStatus").innerHTML = status ? `Status: <span class="ph-tag ${STATE_TAG[status] || ""}">${esc(status)}</span>${d.verifiedAt && status !== "entered" ? ` · verified ${esc(new Date(d.verifiedAt).toLocaleString("en-IN"))}` : ""}${d.approvedAt ? ` · approved ${esc(new Date(d.approvedAt).toLocaleString("en-IN"))}` : ""}${d.revision ? ` · revision ${esc(d.revision)}` : ""}` : "Nothing saved yet.";
     $("rRemarks").disabled = !(d.canEnter || rc.amending);
-    $("rSave").hidden = !(d.canEnter || rc.amending); $("rSave").disabled = !d.parameters.length;
+    $("rSave").hidden = !(d.canEnter || rc.amending); $("rSave").disabled = !d.parameters.length && !rc.isCulture; culture.setEditable(!!(d.canEnter || rc.amending));
     $("rSave").textContent = rc.amending ? "Save amendment" : "Save results";
     $("rVerify").hidden = !(canVerify() && status === "entered" && d.complete);
     $("rApprove").hidden = !(canApprove() && status === "verified");
@@ -166,7 +181,7 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, ca
   });
   $("rVerify").addEventListener("click", event => review(event.target, "verify", "Result verified."));
   $("rApprove").addEventListener("click", event => review(event.target, "approve", "Result approved. It is now locked."));
-  $("rAmend").addEventListener("click", () => { ui.rc.amending = true; draw(); updateControls(); $("rReason").focus(); });
+  $("rAmend").addEventListener("click", () => { ui.rc.amending = true; if (!ui.rc.isCulture) draw(); else $("rReasonBox").hidden = false; updateControls(); $("rReason").focus(); });
   $("rIssueBtn").addEventListener("click", event => {
     const rc = ui.rc; if (!rc) return;
     guarded(event.target, async () => {

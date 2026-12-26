@@ -199,6 +199,16 @@ Master test, category and parameter screens read the whole master (up to 3000 te
 
 Every list is limited to one year at a time and says when a period is too large to show fully. These collections are private to the laboratory (`labData/{id}/lab_doctors`, `lab_expenses`), closed to every browser by the rules, and every view and change is audited by id and amount (no patient details).
 
+## Culture & sensitivity (Phase D)
+Ported from the owner's KhunTest module (its pure logic is `public/js/lab-culture-core.js`; server `backend/lab-culture.js`; screens `public/js/lab-culture.js`). **No clinical numbers ship in code.**
+- **Platform lists** (Super Admin → *Culture lists*; collection `labCultureRef`, closed to browsers): specimens, organisms, antibiotics. Names and classifications only. *Add the starter list* adds only what is missing (25 specimens, 20 organisms, 32 antibiotics, from KhunTest's starter lists) and never edits an existing item.
+- **Per laboratory** (under the closed `labData/{id}`): its **breakpoints** (typed from the standard it follows, with the edition or year; MIC limits and/or zone limits; changes are versioned with history), its **antibiotic panels** (a list of drugs for a specimen / organism / Gram reaction; only lists, never decides), and which of its tests are **culture tests** (Culture tab, manager). Nothing is pre-filled.
+- **Entering a result** (Samples & results, for a culture test): specimen, culture result, colony count, microscopy, organisms (up to 6), antibiotics (up to 40 each) with method, MIC, zone, S/I/R, grade and comment, resistance markers, comments. The server cleans the input, and **fills S/I/R only where the laboratory has a breakpoint for that exact organism + antibiotic + method**. A result the technician chose that differs from the breakpoint is kept, marked *changed* and written to the history. Open-ended MICs (`>8`, `<=8`) are interpreted only when the bound alone decides.
+- **Release rules:** a specimen and a culture result are required; a growth result needs at least one named organism; no organism or antibiotic twice; every MIC valid; a result still *Pending* cannot be verified. A saved complete result needs a reason to change; an approved one is locked and an approver amends it with a reason (the approved version is kept).
+- It uses the ordinary flow: sample received, then verify, approve, report. The report prints the specimen, organisms, a table of antibiotics with S/I/R marks and the legend, markers and comments; the interpretation source (standard and edition) is recorded with each automatic result. All text is escaped. A culture test is not counted complete until its sample has a result.
+- Not built: importing culture reference data beyond the starter lists (none was supplied; patient culture results are never migrated), per-organism intrinsic-resistance rules, and any automatic expert rules. Wording and reporting practice need review by the laboratory's qualified microbiologist.
+Tests: `test/lab-culture-core.test.mjs` (8), `test/lab-culture-api.test.mjs` (4).
+
 ## Performance notes (Phase G)
 What was checked and what changed. Timings below are of this application's own code against an in-memory stand-in for Firestore (so they show the code is cheap, not the network latency of the real database).
 

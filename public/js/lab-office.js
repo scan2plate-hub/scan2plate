@@ -1,6 +1,6 @@
 /* Office screens: expenses, referring doctors (and the orders-by-doctor count), the day book under Collection, and the doctor picker on a new order.
    All figures come from the server; the browser only shows them. Referral commission is deliberately not calculated. */
-import { EXPENSE_CATEGORIES } from "./lab-office-core.js?v=s2p-2a21474955f9";
+import { EXPENSE_CATEGORIES } from "./lab-office-core.js?v=s2p-47b788e24152";
 
 export function initOffice({ $, esc, notify, api, guarded, todayIST, inr, lcan }) {
   const monthStart = () => `${todayIST().slice(0, 8)}01`;

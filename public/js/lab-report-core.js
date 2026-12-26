@@ -106,6 +106,8 @@ export function stableStringify(value) {
   return JSON.stringify(value);
 }
 
+import { renderCultureHtml } from "./lab-culture-core.js?v=s2p-47b788e24152";
+
 /* ---------- content ---------- */
 export function rangeText(range) {
   if (!range) return "";
@@ -130,7 +132,7 @@ export function buildReportContent({ settings, signatory, order, patient, sample
     patient: { name: patient.name || "", labNo: patient.labNo || "", gender: patient.gender || "", age: patient.age || "", referredBy: order.referredBy || "" },
     order: { sampleNo: order.sampleNo || "", date: order.date || "", samples: (samples || []).map(s => ({ accession: s.accession, type: s.sampleType })) },
     tests: tests.map(t => ({
-      name: t.name, remarks: t.remarks || "", approvedOn: t.approvedOn || "",
+      name: t.name, remarks: t.remarks || "", approvedOn: t.approvedOn || "", ...(t.culture ? { culture: t.culture } : {}),
       rows: t.rows.filter(r => r.value !== null && r.value !== undefined).map(r => ({ name: r.name, value: shown(r), unit: r.unit || "", range: rangeText(r.range), flag: FLAG_SHORT[r.flag] || "", flagged: !!r.flag && r.flag !== "normal", critical: !!r.flag && r.flag.startsWith("critical"), heading: r.heading || "" }))
     })),
     pending: pending || [],
@@ -147,7 +149,7 @@ export function renderReportHtml(content, meta) {
   const c = content, no = revisionLabel(meta.reportNo, meta.revision), d = normaliseDesign(meta.design), paper = PAPER_SIZES[d.paper];
   const logo = c.lab.logo && LOGO_SAFE.test(c.lab.logo) ? `<img class="rp-logo" src="${c.lab.logo}" alt="">` : "";
   const contact = [c.lab.phone, c.lab.email, c.lab.website].filter(Boolean).map(esc).join(" · ");
-  const tests = c.tests.map(t => `<section class="rp-test"><h3>${esc(t.name)}</h3>
+  const tests = c.tests.map(t => t.culture ? `<section class="rp-test"><h3>${esc(t.name)}</h3>${renderCultureHtml(t.culture)}</section>` : `<section class="rp-test"><h3>${esc(t.name)}</h3>
     <table><thead><tr><th>Test</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th></tr></thead><tbody>${t.rows.map(r => `${r.heading ? `<tr class="rp-head"><td colspan="5">${esc(r.heading)}</td></tr>` : ""}<tr class="${r.critical ? "rp-crit" : r.flagged ? "rp-flag" : ""}"><td>${esc(r.name)}</td><td class="rp-val">${esc(r.value)}</td><td class="rp-f">${esc(r.flag)}</td><td>${esc(r.unit)}</td><td>${esc(r.range)}</td></tr>`).join("")}</tbody></table>
     ${t.remarks ? `<p class="rp-remarks"><strong>Remarks:</strong> ${esc(t.remarks)}</p>` : ""}</section>`).join("");
   const sig = c.signatory;

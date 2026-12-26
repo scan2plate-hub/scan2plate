@@ -1,9 +1,9 @@
-import { auth } from "./firebase.js?v=s2p-2a21474955f9";
+import { auth } from "./firebase.js?v=s2p-47b788e24152";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-2a21474955f9";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-2a21474955f9";
-import { parseCsv } from "./lab-catalogue-core.js?v=s2p-2a21474955f9";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-2a21474955f9";
+import { getBackendBaseUrl } from "./common.js?v=s2p-47b788e24152";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-47b788e24152";
+import { parseCsv } from "./lab-catalogue-core.js?v=s2p-47b788e24152";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-47b788e24152";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -38,6 +38,7 @@ function showTab(name) {
   if (name === "audit") loadAudit();
   if (name === "labs") loadLabs();
   if (name === "master") loadMaster().catch(e => notify(e.message));
+  if (name === "culture") loadCulture().catch(e => notify(e.message));
   if (name === "labusage") loadUsage().catch(e => notify(e.message));
   if (name === "formulas") loadFormulas().catch(e => notify(e.message));
   if (name === "categories") loadCategories();
@@ -444,3 +445,22 @@ $("luCsv").addEventListener("click", () => {
   const lines = [head, ...usageRows.map(l => [l.name, l.id, l.city, l.state, l.expiresOn, l.locked ? "yes" : "no", l.ordersLast30Days, l.reportsIssued, l.tests, l.demo ? "yes" : "no"])].map(r => r.map(csvCell).join(",")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "text/csv" })); a.download = `lab-usage-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
 });
+
+/* ================= culture and sensitivity lists ================= */
+let cultureData = { specimens: [], organisms: [], antibiotics: [] };
+const csDetails = (kind, x) => kind === "organisms" ? [x.gramReaction, x.morphology, x.aerobicity].filter(Boolean).join(" · ") : kind === "antibiotics" ? [x.abbreviation, x.antibioticClass].filter(Boolean).join(" · ") : "";
+async function loadCulture() {
+  cultureData = await api("/lab-culture");
+  $("csTotals").innerHTML = [["Specimens", cultureData.specimens.length], ["Organisms", cultureData.organisms.length], ["Antibiotics", cultureData.antibiotics.length]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  const kind = $("csKind").value;
+  $("csA").placeholder = kind === "organisms" ? "Gram reaction (e.g. Gram Negative)" : kind === "antibiotics" ? "Abbreviation" : "(not used)"; $("csB").placeholder = kind === "organisms" ? "Morphology (e.g. Bacilli)" : kind === "antibiotics" ? "Class" : "(not used)";
+  $("csRows").innerHTML = cultureData[kind].map(x => `<tr><td>${esc(x.name)}</td><td>${esc(csDetails(kind, x))}</td><td>${x.active === false ? '<span class="ph-tag">off</span>' : "on"}</td><td><button class="ph-btn ghost small" type="button" data-cs-toggle="${esc(x.id)}" data-on="${x.active === false ? "1" : "0"}">${x.active === false ? "Turn on" : "Turn off"}</button></td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">Nothing here yet. Use the starter list or add one.</td></tr>';
+}
+$("csKind").addEventListener("change", () => loadCulture().catch(e => notify(e.message)));
+$("csStarter").addEventListener("click", async () => { try { const r = await api(`/lab-culture/${$("csKind").value}/starter`, {}); $("csMsg").textContent = `${r.added} added.`; await loadCulture(); } catch (e) { notify(e.message); } });
+$("csForm").addEventListener("submit", async event => {
+  event.preventDefault(); const kind = $("csKind").value, a = $("csA").value.trim(), b = $("csB").value.trim();
+  const body = { name: $("csName").value, ...(kind === "organisms" ? { gramReaction: a, morphology: b } : kind === "antibiotics" ? { abbreviation: a, antibioticClass: b } : {}) };
+  try { await api(`/lab-culture/${kind}`, body); $("csForm").reset(); $("csMsg").textContent = "Saved."; await loadCulture(); } catch (e) { notify(e.message); }
+});
+$("csRows").addEventListener("click", async event => { const b = event.target.closest("[data-cs-toggle]"); if (!b) return; try { await api(`/lab-culture/${$("csKind").value}/${encodeURIComponent(b.dataset.csToggle)}/active`, { active: b.dataset.on === "1" }); await loadCulture(); } catch (e) { notify(e.message); } });
