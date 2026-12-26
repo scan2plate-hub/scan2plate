@@ -58,6 +58,7 @@ import {
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
 import { canVerify, canApprove, isLocked, validateReportSettings, normaliseDesign, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
 import { mountLabPrices } from "./lab-master.js";
+import { mountLabOffice } from "./lab-office.js";
 import { sellPrice } from "../public/js/lab-price-core.js";
 import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE_REASON_MIN, buildSheet, validateValue } from "../public/js/lab-results-core.js";
 
@@ -65,7 +66,7 @@ import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
 // lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds", "lab_pricehistory"]);
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds", "lab_pricehistory", "lab_doctors", "lab_expenses"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -207,6 +208,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
   }));
 
   mountLabPrices({ router, limiter, verifyUser, guard, run, audit, col, todayIST, FieldValue, testRefs });
+  mountLabOffice({ router, limiter, verifyUser, guard, run, audit, col, todayIST, FieldValue });
 
   /* ---------- profiles and packages ---------- */
   router.post("/profiles", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
@@ -353,7 +355,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
   router.post("/orders", limiter, verifyUser, guard("lab.bill"), run(async (req, res) => {
     const { db, businessId, role, business } = req.ctx;
     const body = req.body || {}, today = todayIST();
-    const patientId = clean(body.patientId, 60);
+    const patientId = clean(body.patientId, 60), doctorId = clean(body.doctorId, 60);
     const tests = validateOrderTests(body.testIds, body.profileIds);
     if (!tests.ok) throw fail(400, tests.error);
     const details = validateOrderDetails(body);
@@ -373,6 +375,8 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     await db.runTransaction(async tx => {
       // every read first
       const patientSnap = await tx.get(db.doc(`${col(businessId, "lab_patients")}/${patientId}`));
+      const doctorSnap = doctorId ? await tx.get(db.doc(`${col(businessId, "lab_doctors")}/${doctorId}`)) : null;
+      if (doctorId && (!doctorSnap.exists || doctorSnap.data().active === false)) throw fail(400, "Choose a referring doctor from the list, or type the name.");
       const testSnaps = [], profileSnaps = [];
       for (const id of tests.ids) testSnaps.push(await tx.get(db.doc(`${col(businessId, "lab_tests")}/${id}`)));
       for (const id of tests.profileIds) profileSnaps.push(await tx.get(db.doc(`${col(businessId, "lab_profiles")}/${id}`)));
@@ -425,7 +429,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       order = {
         labNo: patient.labNo, patientId, patientName: patient.name, date: today, sampleNo: sampleNo(today, sampleNumber), status: "registered",
         tests: snapshot, maxTurnaroundHours: Math.max(...snapshot.map(t => Number(t.turnaroundHours) || 0)), fasting: snapshot.some(t => t.fasting),
-        packages: packages.map(pkg => ({ id: pkg.id, name: pkg.name })), ...details.value, billId: billRef.id, receiptNo, total, paid: money.paid, balance: money.balance, paymentState: money.state,
+        packages: packages.map(pkg => ({ id: pkg.id, name: pkg.name })), ...details.value, ...(doctorSnap ? { referredById: doctorId, referredBy: doctorSnap.data().name } : {}), billId: billRef.id, receiptNo, total, paid: money.paid, balance: money.balance, paymentState: money.state,
         createdBy: req.user.uid, createdAt: now, updatedAt: now
       };
       tx.set(billRef, bill);

@@ -1,19 +1,20 @@
-import { auth, db } from "./firebase.js?v=s2p-8eea3849a4f8";
+import { auth, db } from "./firebase.js?v=s2p-2a21474955f9";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-8eea3849a4f8";
-import { can, labCan, labRoleName } from "./rbac.js?v=s2p-8eea3849a4f8";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-8eea3849a4f8";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-8eea3849a4f8";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-8eea3849a4f8";
-import { initPrices } from "./lab-prices.js?v=s2p-8eea3849a4f8";
-import { sellPrice } from "./lab-price-core.js?v=s2p-8eea3849a4f8";
-import { initBench } from "./lab-bench.js?v=s2p-8eea3849a4f8";
-import { initDesign } from "./lab-design.js?v=s2p-8eea3849a4f8";
-import { initCollection } from "./lab-collection.js?v=s2p-8eea3849a4f8";
-import { initDashboard } from "./lab-dashboard.js?v=s2p-8eea3849a4f8";
-import { initTeam } from "./lab-team.js?v=s2p-8eea3849a4f8";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-8eea3849a4f8";
+import { getBackendBaseUrl } from "./common.js?v=s2p-2a21474955f9";
+import { can, labCan, labRoleName } from "./rbac.js?v=s2p-2a21474955f9";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-2a21474955f9";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-2a21474955f9";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-2a21474955f9";
+import { initPrices } from "./lab-prices.js?v=s2p-2a21474955f9";
+import { sellPrice } from "./lab-price-core.js?v=s2p-2a21474955f9";
+import { initBench } from "./lab-bench.js?v=s2p-2a21474955f9";
+import { initDesign } from "./lab-design.js?v=s2p-2a21474955f9";
+import { initCollection } from "./lab-collection.js?v=s2p-2a21474955f9";
+import { initOffice } from "./lab-office.js?v=s2p-2a21474955f9";
+import { initDashboard } from "./lab-dashboard.js?v=s2p-2a21474955f9";
+import { initTeam } from "./lab-team.js?v=s2p-2a21474955f9";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-2a21474955f9";
 
 const state = { closed: false, readOnly: false, sub: null, labRole: "", businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 const lcan = permission => labCan(state.role, state.labRole, permission);
@@ -50,7 +51,7 @@ async function loadSubscription() {
       location.assign("./renew.html");
     });
     if (state.closed) { document.querySelectorAll("#phTabs button").forEach(b => { b.hidden = true; }); document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = true; }); }
-    if (state.readOnly) for (const tab of ["dashboard", "new", "bench", "dues", "collection", "tests", "prices", "design"]) document.querySelector(`[data-tab="${tab}"]`).hidden = true;
+    if (state.readOnly) for (const tab of ["dashboard", "new", "bench", "dues", "collection", "expenses", "doctors", "tests", "prices", "design"]) document.querySelector(`[data-tab="${tab}"]`).hidden = true;
   } catch { /* the banner is a convenience: every route enforces the plan itself */ }
 }
 
@@ -129,7 +130,10 @@ function showTab(name) {
   if (name === "team" && state.businessId) team.load();
   if (name === "design" && state.businessId) design.load();
   if (name === "prices" && state.businessId) prices.load();
-  if (name === "collection" && state.businessId) collection_.open();
+  if (name === "collection" && state.businessId) { collection_.open(); office.openCollection(); }
+  if (name === "new" && state.businessId) office.loadPicker();
+  if (name === "expenses" && state.businessId) office.openExpenses();
+  if (name === "doctors" && state.businessId) office.openDoctors();
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
 
@@ -227,7 +231,7 @@ for (const id of ["nDisc", "nAmount"]) $(id).addEventListener("input", updateSum
 $("nForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
   const { bill } = currentBill();
   const amount = $("nAmount").value === "" ? bill.totals.total : Number($("nAmount").value);
-  const r = await api("/orders", { patientId: $("nPatient").value, testIds: [...state.picked], profileIds: [...state.pickedPackages], referredBy: $("nRef").value, emergency: $("nUrgent").value === "1", homeCollection: $("nHome").value === "1", collectionAddress: $("nAddr").value, discountPercent: Number($("nDisc").value) || 0, reason: $("nWhy").value, payment: { amount, mode: $("nMode").value, reference: $("nPayRef").value } });
+  const r = await api("/orders", { patientId: $("nPatient").value, testIds: [...state.picked], profileIds: [...state.pickedPackages], referredBy: $("nRef").value, doctorId: $("nDoctor").value, emergency: $("nUrgent").value === "1", homeCollection: $("nHome").value === "1", collectionAddress: $("nAddr").value, discountPercent: Number($("nDisc").value) || 0, reason: $("nWhy").value, payment: { amount, mode: $("nMode").value, reference: $("nPayRef").value } });
   state.picked.clear(); state.pickedPackages.clear(); renderPackagePicker(); $("nForm").reset(); $("nPatient").value = ""; $("nPatientChosen").textContent = ""; $("nAddrBox").hidden = true; renderTestPicker();
   notify(`Order registered. Sample number ${r.sampleNo}. Bill ${r.bill.receiptNo}.`, true); showBill({ id: r.bill.id, ...r.bill });
 }); });
@@ -298,3 +302,4 @@ const design = initDesign({ $, esc, notify, api, guarded });
 const dashboard = initDashboard({ $, esc, api, inr, lcan, showTab, notify });
 const team = initTeam({ $, esc, notify, api: (path, body, method) => platformApi(path, body, method), guarded, getBusiness: () => state.business, labRoleName });
 const collection_ = initCollection({ $, esc, notify, api, guarded, todayIST, inr });
+const office = initOffice({ $, esc, notify, api, guarded, todayIST, inr, lcan });

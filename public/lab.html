@@ -20,6 +20,8 @@
       <button data-tab="patients" data-need="register">Patients</button>
       <button data-tab="dues" data-need="bill">Billing &amp; dues</button>
       <button data-tab="collection" data-need="bill">Collection</button>
+      <button data-tab="expenses" data-need="bill">Expenses</button>
+      <button data-tab="doctors" data-need="register">Doctors</button>
       <button data-tab="tests" data-need="manage">Test catalogue</button>
       <button data-tab="prices" data-need="manage">Price list</button>
       <button data-tab="design" data-need="manage">Report design</button>
@@ -84,7 +86,8 @@
         <div id="nTests" class="ph-results"></div>
         <div id="nChosen" class="ph-muted"></div>
         <div class="ph-grid three">
-          <div><label for="nRef">Referred by</label><input id="nRef" maxlength="80" /></div>
+          <div><label for="nDoctor">Referring doctor</label><select id="nDoctor"><option value="">Not in the list (type below)</option></select></div>
+          <div><label for="nRef">Referred by (if not in the list)</label><input id="nRef" maxlength="80" /></div>
           <div><label for="nHome">Sample collection</label><select id="nHome"><option value="0">At the lab</option><option value="1">Home collection</option></select></div>
           <div><label for="nUrgent">Urgent (emergency rates)</label><select id="nUrgent"><option value="0">No</option><option value="1">Yes</option></select></div>
           <div id="nAddrBox" hidden><label for="nAddr">Collection address *</label><input id="nAddr" maxlength="200" /></div>
@@ -176,6 +179,7 @@
         <div class="ph-actions"><button class="ph-btn" type="submit">Show</button><button class="ph-btn ghost" type="button" id="cToday">Today</button><button class="ph-btn ghost" type="button" id="cMonth">This month</button><button class="ph-btn ghost" type="button" id="cCsv">Download CSV</button><button class="ph-btn ghost" type="button" id="cPrint">Print</button></div>
       </form>
       <div class="ph-card" id="cOut"><p class="ph-muted">Choose a period and press Show.</p></div>
+      <div class="ph-card" id="cBook" data-need="bill" hidden></div>
     </section>
 
     <section data-panel="team" hidden>
@@ -271,6 +275,50 @@
       </form>
     </section>
 
+    <section data-panel="expenses" hidden>
+      <form id="xForm" class="ph-card">
+        <h2>Record an expense</h2>
+        <p class="ph-muted">Money the laboratory spent. An entry is never deleted: a manager can cancel it with a reason, and it stays on record.</p>
+        <div class="ph-grid three">
+          <div><label for="xDate">Date</label><input id="xDate" type="date" /></div>
+          <div><label for="xCat">Category *</label><select id="xCat"></select></div>
+          <div><label for="xAmt">Amount (₹) *</label><input id="xAmt" type="number" min="0.01" step="0.01" /></div>
+          <div><label for="xMode">Paid by</label><select id="xMode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank">Bank</option></select></div>
+          <div><label for="xPayee">Paid to</label><input id="xPayee" maxlength="80" /></div>
+          <div><label for="xRef">Reference</label><input id="xRef" maxlength="60" /></div>
+        </div>
+        <label for="xNote">What was it for? *</label><input id="xNote" maxlength="200" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save expense</button></div>
+      </form>
+      <div class="ph-card">
+        <h2>Expenses</h2>
+        <div class="ph-inline"><input id="xFrom" type="date" aria-label="From" /><input id="xTo" type="date" aria-label="To" /><select id="xGroup" aria-label="Group by"><option value="day">Day</option><option value="month">Month</option></select><button id="xShow" class="ph-btn ghost" type="button">Show</button><button id="xMonth" class="ph-btn ghost" type="button">This month</button></div>
+        <div id="xOut"></div>
+      </div>
+    </section>
+
+    <section data-panel="doctors" hidden>
+      <form id="drForm" class="ph-card" data-need="manage">
+        <h2>Add a referring doctor</h2>
+        <p class="ph-muted">A doctor you add here can be chosen when registering an order, and the orders are counted below. No commission is calculated.</p>
+        <div class="ph-grid three">
+          <div><label for="drName">Name *</label><input id="drName" maxlength="80" /></div>
+          <div><label for="drQual">Qualification</label><input id="drQual" maxlength="100" /></div>
+          <div><label for="drReg">Registration no.</label><input id="drReg" maxlength="40" /></div>
+          <div><label for="drSpec">Speciality</label><input id="drSpec" maxlength="60" /></div>
+          <div><label for="drPhone">Phone</label><input id="drPhone" maxlength="20" inputmode="tel" /></div>
+          <div><label for="drClinic">Clinic / hospital</label><input id="drClinic" maxlength="120" /></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Add doctor</button></div>
+      </form>
+      <div class="ph-card"><h2>Doctors</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Name</th><th>Qualification</th><th>Phone</th><th>Clinic</th><th></th></tr></thead><tbody id="drRows"></tbody></table></div></div>
+      <div class="ph-card" data-need="bill">
+        <h2>Orders by referring doctor</h2>
+        <div class="ph-inline"><input id="drFrom" type="date" aria-label="From" /><input id="drTo" type="date" aria-label="To" /><button id="drShow" class="ph-btn ghost" type="button">Show</button><button id="drMonth" class="ph-btn ghost" type="button">This month</button></div>
+        <div id="drOut"></div>
+      </div>
+    </section>
+
     <section data-panel="tests" hidden>
       <div class="ph-card"><div class="ph-head"><h2>Test catalogue</h2><span><button id="tNew" class="ph-btn" type="button">+ Add test</button> <button id="iOpen" class="ph-btn ghost" type="button">Import tests</button></span></div>
         <div class="ph-inline lab-filters"><input id="tFilter" type="search" placeholder="Search by name or code" aria-label="Search tests" /><select id="tCatFilter" aria-label="Category"><option value="">All categories</option></select></div>
@@ -332,6 +380,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-8eea3849a4f8"></script>
+  <script type="module" src="./js/lab.js?v=s2p-2a21474955f9"></script>
 </body>
 </html>

@@ -188,6 +188,17 @@ Super Admin → *Master catalogue* and *Lab usage*. All of it is Super Admin onl
 
 Master test, category and parameter screens read the whole master (up to 3000 tests) on demand; they are for administrators, not for everyday lab staff.
 
+## Doctors, expenses and the day book (Phase F)
+| Screen | Who | What |
+|---|---|---|
+| Doctors (tab) | list: anyone who can register patients; add, edit, switch off: manager and owner | A referring-doctor list per laboratory (name, qualification, registration no., speciality, phone, clinic). A duplicate name is refused. A doctor is switched off, never deleted. |
+| New order | cashier and above | *Referring doctor* picks from the list (the name is copied onto the order and the doctor id is kept), or type a name if the doctor is not listed. An unknown or switched-off doctor is refused. Orders already placed are unchanged. |
+| Orders by referring doctor | those who can bill | Orders and billed amounts per doctor for a period (cancelled orders skipped; listed doctors grouped by id, typed names by normalised name). **Counts and amounts only: referral commission is not calculated or suggested**, because how a laboratory pays a referrer is its own policy and may have legal limits. |
+| Expenses (tab) | record: those who can bill; cancel: manager and owner | Date (not in the future), category, amount (two decimals), paid by (cash, UPI, card, bank), paid to, reference and what it was for (required). **Never deleted**: cancelling needs a reason and the entry stays, marked, with who cancelled it. Totals ignore cancelled entries and are summed in whole paise. |
+| Day book (under Collection) | those who can bill | Per day or month: billed, net received (after refunds), expenses, **result** (net received less all expenses) and **cash in hand** (net cash received less cash expenses; UPI, card and bank are not cash). |
+
+Every list is limited to one year at a time and says when a period is too large to show fully. These collections are private to the laboratory (`labData/{id}/lab_doctors`, `lab_expenses`), closed to every browser by the rules, and every view and change is audited by id and amount (no patient details).
+
 ## Not built
 Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 
