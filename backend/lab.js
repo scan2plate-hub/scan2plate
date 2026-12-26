@@ -173,7 +173,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const prepared = prepareImport(req.body.rows);
     if (!prepared.ok) throw fail(400, prepared.error);
     const existing = new Map();
-    for (const doc of (await db.collection(col(businessId, "lab_tests")).get()).docs) { const code = doc.data().code; if (code) existing.set(code, doc.id); }
+    for (const doc of (await db.collection(col(businessId, "lab_tests")).limit(5000).get()).docs) { const code = doc.data().code; if (code) existing.set(code, doc.id); }
     const good = prepared.items.filter(i => i.ok);
     const updates = good.filter(i => i.value.code && existing.has(i.value.code)).length;
     const summary = { total: prepared.items.length, valid: good.length, invalid: prepared.invalid, wouldCreate: good.length - updates, wouldUpdate: updates };
