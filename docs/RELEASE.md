@@ -118,3 +118,7 @@ With the Pages source on "Deploy from a branch", GitHub also runs `pages build a
 overwrites the site with the raw repo root. The workflow therefore also runs after that run finishes
 (`workflow_run`), so the assembled site is the last one published. The permanent fix is Settings, Pages, Source:
 "GitHub Actions". If the live site ever shows 404 for /products or /pricing, run the workflow manually.
+
+
+## Firestore indexes are deployed separately
+`Deploy Firestore rules` deploys rules (and, with a tick, the website). It deploys **indexes only when you tick "Also deploy Firestore indexes"**. The legacy staff lookup in `GET /api/platform/me/businesses` needs the collection-group index on `users.uid` (in `firestore.indexes.json`, `fieldOverrides`). Without it Firestore refuses that query. The route now skips it with a log line (`platform legacy staff lookup skipped`) instead of failing the whole list, but staff who exist only as old `restaurants/{id}/users` records are not found until the index is deployed. Run the workflow once with *Also deploy Firestore indexes* ticked, wait for the index to finish building (Firebase console, Firestore, Indexes), then retry.

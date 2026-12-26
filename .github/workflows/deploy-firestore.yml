@@ -28,6 +28,10 @@ on:
         description: "Also deploy the website (public/)"
         type: boolean
         default: false
+      also_indexes:
+        description: "Also deploy Firestore indexes (firestore.indexes.json). Needed once for the legacy staff lookup (users.uid)."
+        type: boolean
+        default: false
 
 jobs:
   deploy:
@@ -114,6 +118,10 @@ jobs:
 
       - name: Deploy rules
         run: npx --no-install firebase deploy --only firestore:rules --project scan2serve-23bf6 --non-interactive
+
+      - name: Deploy indexes
+        if: ${{ inputs.also_indexes }}
+        run: npx --no-install firebase deploy --only firestore:indexes --project scan2serve-23bf6 --non-interactive
 
       - name: Deploy hosting
         if: ${{ inputs.also_hosting }}

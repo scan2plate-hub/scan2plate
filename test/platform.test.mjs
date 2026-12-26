@@ -192,3 +192,16 @@ test("backfill is super-admin only, dry-run by default, additive and idempotent"
   assert.equal(again.body.wouldCreate, 0, "idempotent");
   assert.equal(admin.store.get("memberships/u-owner_RST006").role, "admin", "never overwrites");
 });
+
+test("me/businesses still lists a person's businesses when the collection-group index for legacy staff records is not deployed", async () => {
+  admin.resetStore();
+  admin.authUsers.set("tok-idx", { uid: "u-idx", email: "idx@example.com" });
+  admin.seed("restaurants/RST_IDX_1", { restaurantName: "Index Cafe", businessType: "restaurant", status: "active", subscriptionStatus: "active", adminUid: "u-idx" });
+  admin.seed("memberships/u-idx_RST_IDX_1", { uid: "u-idx", businessId: "RST_IDX_1", role: "owner", status: "active" });
+  admin.failures.collectionGroup = true;
+  try {
+    const r = await fetch(`${BASE}/api/platform/me/businesses`, { headers: { Authorization: "Bearer tok-idx" } });
+    assert.equal(r.status, 200);
+    assert.deepEqual((await r.json()).businesses.map(b => b.id), ["RST_IDX_1"]);
+  } finally { admin.failures.collectionGroup = false; }
+});

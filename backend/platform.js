@@ -69,10 +69,15 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
     }
     for (const doc of (await db.collection("restaurants").where("adminUid", "==", uid).get()).docs) ids.add(doc.id);
     // Legacy staff records live at restaurants/{id}/users/{emailKey}.
-    for (const doc of (await db.collectionGroup("users").where("uid", "==", uid).get()).docs) {
-      const parts = String(doc.ref.path).split("/");
-      if (parts[0] === "restaurants" && parts.length === 4 && !INACTIVE_MEMBER.has(lower(doc.data().status || "active"))) ids.add(parts[1]);
-    }
+    // This query needs a collection-group index on users.uid (firestore.indexes.json, fieldOverrides). If that index has not been
+    // deployed yet, Firestore refuses it; the person's memberships and owned businesses above are still correct, so one missing
+    // index must not make the whole list fail. Deploy the index (see docs/RELEASE.md) to also find old staff-only records.
+    try {
+      for (const doc of (await db.collectionGroup("users").where("uid", "==", uid).get()).docs) {
+        const parts = String(doc.ref.path).split("/");
+        if (parts[0] === "restaurants" && parts.length === 4 && !INACTIVE_MEMBER.has(lower(doc.data().status || "active"))) ids.add(parts[1]);
+      }
+    } catch (error) { console.warn(`platform legacy staff lookup skipped: ${error?.code || "no-code"} ${String(error?.message || "").slice(0, 160)}`); }
     return [...ids];
   }
 
