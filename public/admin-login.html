@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin Login · Scan2Plate</title>
-  <link rel="stylesheet" href="./css/style.css?v=s2p-47414912eaec" />
+  <link rel="stylesheet" href="./css/style.css?v=s2p-22387efa9836" />
   <style>
     :root { --login-orange:#F97316; --login-dark:#111827; }
     .s2p-login-page { min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at top left,#fff0e3 0,transparent 34%),linear-gradient(135deg,#fff 0%,#fff7f1 100%); }
@@ -19,6 +19,7 @@
     .s2p-login-actions { display:flex; justify-content:space-between; gap:12px; margin-top:17px; font-size:13px; }.s2p-login-actions a { color:#c2410c; font-weight:750; }.s2p-login-message { display:none; margin-top:16px; padding:11px 13px; border-radius:12px; background:#fff7ed; color:#9a3412; font-size:13px; line-height:1.45; }.s2p-login-message.show { display:block; }
     .s2p-login-modal { position:fixed; inset:0; z-index:100; display:none; place-items:center; padding:20px; background:rgba(17,24,39,.52); }.s2p-login-modal.open { display:grid; }.s2p-login-modal-card { width:min(410px,100%); border-radius:20px; padding:25px; background:#fff; box-shadow:0 25px 60px rgba(0,0,0,.26); }.s2p-login-modal-card h2 { margin:0 0 10px; color:var(--login-dark); font-size:21px; }.s2p-login-modal-card p { margin:0; color:#4b5563; line-height:1.6; }.s2p-login-contact { margin:17px 0; padding:12px; border-radius:12px; background:#fff7ed; color:#9a3412; font-size:14px; line-height:1.65; }
     @media (max-width:480px) { .s2p-login-page { padding:16px; align-items:start; }.s2p-login-card { margin-top:22px; padding:25px 20px; border-radius:20px; }.s2p-login-actions { align-items:flex-start; flex-direction:column-reverse; } }
+      .s2p-login-hint { margin:16px 0 0; padding:10px 12px; border-radius:10px; background:#fff7ed; color:#7c3a00; font-size:.9rem; line-height:1.4; } .s2p-login-hint a { color:#c2410c; font-weight:700; }
   </style>
 </head>
 <body>
@@ -31,9 +32,10 @@
       <div class="s2p-login-field"><label class="label" for="password">Password</label><input class="input" id="password" type="password" autocomplete="current-password" placeholder="Enter password" required /></div>
       <button id="loginButton" type="submit" class="btn s2p-login-submit">Login</button>
     </form>
+    <p class="s2p-login-hint" id="otherAppsHint">Laboratory, hospital, pharmacy, retail, school, salon, gym or photography? Those applications sign in under <a href="./my-businesses.html">My Businesses</a>.</p>
     <div id="loginMessage" class="s2p-login-message" role="alert"></div><div class="s2p-login-actions"><a href="./index.html">← Back to home</a><a id="forgotPasswordLink" href="#forgot-password">Forgot Password?</a></div>
   </section></main>
   <div id="typeMismatchModal" class="s2p-login-modal" role="dialog" aria-modal="true" aria-labelledby="typeMismatchTitle"><div class="s2p-login-modal-card"><h2 id="typeMismatchTitle">Panel not registered</h2><p>This business type is not registered for your account.</p><p style="margin-top:8px">Please contact Scan2Plate to register or upgrade your business type.</p><div class="s2p-login-contact">Phone: <strong>+91 9142579601</strong><br />WhatsApp: <strong>+91 9142579601</strong></div><button id="closeTypeMismatch" class="btn btn-primary" type="button" style="width:100%;background:#F97316">Okay</button></div></div>
-  <script type="module" src="./js/login.js?v=s2p-47414912eaec"></script>
+  <script type="module" src="./js/login.js?v=s2p-22387efa9836"></script>
 </body>
 </html>

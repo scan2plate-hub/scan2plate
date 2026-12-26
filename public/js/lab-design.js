@@ -1,5 +1,5 @@
 /* Report design screen: the laboratory's own name, contact lines, logo, signatories and footer. The server validates it all again. */
-import { MAX_SIGNATORIES, MAX_LOGO_CHARS } from "./lab-report-core.js?v=s2p-47414912eaec";
+import { MAX_SIGNATORIES, MAX_LOGO_CHARS } from "./lab-report-core.js?v=s2p-22387efa9836";
 
 export function initDesign({ $, esc, notify, api, guarded }) {
   const ui = { logo: "", loaded: false };
