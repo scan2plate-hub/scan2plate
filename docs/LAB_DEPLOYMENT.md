@@ -1,6 +1,6 @@
 # Laboratory: staging, deployment and rollback
 
-Applies to the laboratory product (`docs/LABORATORY.md`). The laboratory is marked **not launched** in the product registry, so deploying it affects no customer until you flip that flag. Read `docs/RELEASE.md` first; this page adds what is specific to the laboratory.
+For the KhunTest integration phases (A to H) start with `docs/LAB_INTEGRATION_RUNBOOK.md`. Applies to the laboratory product (`docs/LABORATORY.md`). The laboratory is marked **not launched** in the product registry, so deploying it affects no customer until you flip that flag. Read `docs/RELEASE.md` first; this page adds what is specific to the laboratory.
 
 ## 0. What has and has not been proven
 Proven here, by automated tests against the real backend code with an in-memory Firebase stub and the rules emulator: permissions, tenant isolation, plan states, reports and QR checks, Super Admin counts-only usage, the seed script, and the screens at phone width.
