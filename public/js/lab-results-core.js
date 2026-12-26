@@ -7,10 +7,10 @@
    a missing input, a division by zero or a non-finite result is "not calculable" (null), never 0.
    The formula engine itself is in lab-formula.js.
 ========================================================= */
-import { pickRange, classify, patientAgeDays } from "./lab-catalogue-core.js?v=s2p-4b0a07e3c507";
-import { refOf, parseFormula, refsIn, evaluate, roundTo } from "./lab-formula.js?v=s2p-4b0a07e3c507";
+import { pickRange, classify, patientAgeDays } from "./lab-catalogue-core.js?v=s2p-5a967d4b9680";
+import { refOf, parseFormula, refsIn, evaluate, roundTo } from "./lab-formula.js?v=s2p-5a967d4b9680";
 
-export { MAX_FORMULA_LENGTH, refOf, parseFormula, refsIn, evaluate, roundTo, checkFormulas } from "./lab-formula.js?v=s2p-4b0a07e3c507";
+export { MAX_FORMULA_LENGTH, CONTEXT_NAMES, refOf, parseFormula, refsIn, usesContext, evaluate, roundTo, checkFormulas } from "./lab-formula.js?v=s2p-5a967d4b9680";
 
 /* ---------- result values and the sheet ---------- */
 export const MAX_TEXT_RESULT = 200;
@@ -53,7 +53,7 @@ export function buildSheet(parameters, entered = {}, patient = {}, onDate) {
     let value = null, calculated = false, note = "";
     if (p.formula) {
       calculated = true;
-      const r = evaluate(parseFormula(p.formula), nums);
+      const r = evaluate(parseFormula(p.formula), nums, ctx);
       if (r.ok) value = roundTo(r.value, p.decimals); else note = `Not calculable: ${r.reason}.`;
     } else {
       const checked = validateValue(p, entered[p.code]);
@@ -66,7 +66,7 @@ export function buildSheet(parameters, entered = {}, patient = {}, onDate) {
       if (p.kind === "number") flag = classify(value, range);
       else if (range.expected !== undefined) flag = String(value).toLowerCase() === String(range.expected).toLowerCase() ? "normal" : "abnormal";
     }
-    byCode.set(p.code, { code: p.code, name: p.name, kind: p.kind, unit: p.unit || "", decimals: p.decimals, choices: p.choices || [], heading: p.heading || "", value, calculated, flag, range: range || null, note });
+    byCode.set(p.code, { code: p.code, name: p.name, kind: p.kind, formula: p.formula || "", formulaId: p.formulaId || "", formulaVersion: p.formulaVersion || 0, unit: p.unit || "", decimals: p.decimals, choices: p.choices || [], heading: p.heading || "", value, calculated, flag, range: range || null, note });
   }
   return { rows: parameters.map(p => byCode.get(p.code)), problems, context: ctx };
 }

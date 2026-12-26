@@ -1,11 +1,11 @@
 // The printable report. It only renders what the server stored when the report was issued (never today's catalogue or settings),
 // so a reprint is always identical to the original. "Save as PDF" is the browser's print dialog.
-import { auth } from "./firebase.js?v=s2p-4b0a07e3c507";
+import { auth } from "./firebase.js?v=s2p-5a967d4b9680";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4b0a07e3c507";
-import { sessionBusinessId } from "./counter-ui.js?v=s2p-4b0a07e3c507";
-import { renderReportHtml, verifyUrl } from "./lab-report-core.js?v=s2p-4b0a07e3c507";
-import { qrSvg } from "./lab-qr.js?v=s2p-4b0a07e3c507";
+import { getBackendBaseUrl } from "./common.js?v=s2p-5a967d4b9680";
+import { sessionBusinessId } from "./counter-ui.js?v=s2p-5a967d4b9680";
+import { renderReportHtml, verifyUrl } from "./lab-report-core.js?v=s2p-5a967d4b9680";
+import { qrSvg } from "./lab-qr.js?v=s2p-5a967d4b9680";
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search), orderId = params.get("o") || "";
