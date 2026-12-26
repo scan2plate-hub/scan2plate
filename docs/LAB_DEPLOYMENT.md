@@ -83,3 +83,6 @@ No rules or index change. Redeploy the backend (it stores the layout with each i
 
 ## Master data and usage (Phase E)
 No rules or index change. Redeploy the backend. Then, signed in as Super Admin: *Lab usage* lists your laboratories (check the numbers against what you know); in *Master catalogue* open *Parameter library* and tick *Mixed units only* to review inconsistent units; edit one test in a demo setup (change note required), then in a demo lab press *Update definitions from master* and confirm the change arrives. Rollback of a master edit: edit it back (a new version), or restore the earlier definition from `labMaster/{code}/revisions/{n}`.
+
+## Doctors, expenses and the day book (Phase F)
+No rules or index change (the new collections sit under `labData`, already closed). Redeploy the backend. Then in a demo lab: Doctors → add one → New order shows it in *Referring doctor* → register an order → Doctors → *Orders by referring doctor*; Expenses → record a cash expense → Collection → the Day book shows expenses and cash in hand; cancel the expense (as manager) and confirm it stays listed as cancelled and the totals drop it. Rollback: nothing destructive was added; the new tabs can simply be left unused.
