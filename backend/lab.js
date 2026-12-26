@@ -59,6 +59,7 @@ import { validateTestDefinition, listFields, prepareImport, validateProfile } fr
 import { canVerify, canApprove, isLocked, validateReportSettings, normaliseDesign, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
 import { mountLabPrices } from "./lab-master.js";
 import { mountLabOffice } from "./lab-office.js";
+import { mountLabCulture, cultureTestIds, cultureReportContent } from "./lab-culture.js";
 import { sellPrice } from "../public/js/lab-price-core.js";
 import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE_REASON_MIN, buildSheet, validateValue } from "../public/js/lab-results-core.js";
 
@@ -66,7 +67,7 @@ import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
 // lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds", "lab_pricehistory", "lab_doctors", "lab_expenses"]);
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds", "lab_pricehistory", "lab_doctors", "lab_expenses", "lab_culture_panels", "lab_breakpoints"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -688,9 +689,10 @@ const DASH_LIMIT = 300;
     const resultSnaps = await Promise.all(sample.testIds.map(testId => db.doc(`${col(businessId, "lab_results")}/${resultId(sample.orderId, testId)}`).get()));
     if (to === "rejected" && resultSnaps.some(r => r.exists)) throw fail(409, "Results have already been entered for this sample, so it cannot be rejected. Correct the results instead.");
     if (to === "completed") {
+      const cultureIds = await cultureTestIds(db, col, businessId);
       for (let i = 0; i < sample.testIds.length; i++) {
         const def = await db.doc(`${col(businessId, "lab_testdefs")}/${sample.testIds[i]}`).get();
-        const needs = def.exists && (def.data().parameters || []).length > 0;
+        const needs = (def.exists && (def.data().parameters || []).length > 0) || cultureIds.has(sample.testIds[i]);
         if (needs && !(resultSnaps[i].exists && resultSnaps[i].data().complete === true)) throw fail(409, "Enter every result for this sample before completing it.");
       }
     }
@@ -846,6 +848,8 @@ const DASH_LIMIT = 300;
   router.post("/orders/:id/results/:testId/verify", limiter, verifyUser, guard("lab.verify"), review("verified", canVerify, r => r.status !== "entered" ? `This result is already ${r.status}.` : "Enter every value before verifying."));
   router.post("/orders/:id/results/:testId/approve", limiter, verifyUser, guard("lab.approve"), review("approved", canApprove, r => r.status === "approved" ? "This result is already approved." : "A technologist must verify this result first."));
 
+  mountLabCulture({ router, limiter, verifyUser, guard, run, audit, col, FieldValue, loadOrder, ensureSamples, publicSample, resultId, isoNow, stableStringify, ENTRY_STATES, isLocked, REASON_MIN: SAMPLE_REASON_MIN });
+
   /* ---------- report design ---------- */
   router.get("/settings/report", limiter, verifyUser, guard("lab.collect", { keepReadable: true }), run(async (req, res) => {
     const { db, businessId, business } = req.ctx;
@@ -884,12 +888,12 @@ const DASH_LIMIT = 300;
     const approved = results.filter(r => r.status === "approved");
     if (!approved.length) throw fail(409, "No result in this order has been approved yet.");
     const patientDoc = patientSnap.exists ? patientSnap.data() : {}, onDate = new Date(`${order.date}T12:00:00Z`);
-    const tests = approved.sort((a, b) => String(a.testName).localeCompare(String(b.testName))).map(r => ({ name: r.testName, rows: buildSheet(r.parameters, r.entered, patientDoc, onDate).rows, remarks: r.remarks || "", approvedOn: String(r.approvedAt || "").slice(0, 10) }));
-    const approvedIds = new Set(approved.map(r => r.testId)), pending = [];
+    const tests = approved.sort((a, b) => String(a.testName).localeCompare(String(b.testName))).map(r => ({ name: r.testName, rows: r.kind === "culture" ? [] : buildSheet(r.parameters, r.entered, patientDoc, onDate).rows, ...(r.kind === "culture" ? { culture: cultureReportContent(r.culture, "") } : {}), remarks: r.remarks || "", approvedOn: String(r.approvedAt || "").slice(0, 10) }));
+    const approvedIds = new Set(approved.map(r => r.testId)), pending = [], cultureIds = await cultureTestIds(db, col, businessId);
     for (const line of order.tests || []) {
       if (approvedIds.has(line.id)) continue;
       const def = await db.doc(`${col(businessId, "lab_testdefs")}/${line.id}`).get();
-      if (def.exists && (def.data().parameters || []).length) pending.push(line.name);
+      if ((def.exists && (def.data().parameters || []).length) || cultureIds.has(line.id)) pending.push(line.name);
     }
     const ctx = buildSheet([], {}, patientDoc, onDate).context;
     const samples = sampleDocs.docs.map(d => d.data()).filter(x => x.status !== "rejected");

@@ -1,20 +1,21 @@
-import { auth, db } from "./firebase.js?v=s2p-2a21474955f9";
+import { auth, db } from "./firebase.js?v=s2p-47b788e24152";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-2a21474955f9";
-import { can, labCan, labRoleName } from "./rbac.js?v=s2p-2a21474955f9";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-2a21474955f9";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-2a21474955f9";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-2a21474955f9";
-import { initPrices } from "./lab-prices.js?v=s2p-2a21474955f9";
-import { sellPrice } from "./lab-price-core.js?v=s2p-2a21474955f9";
-import { initBench } from "./lab-bench.js?v=s2p-2a21474955f9";
-import { initDesign } from "./lab-design.js?v=s2p-2a21474955f9";
-import { initCollection } from "./lab-collection.js?v=s2p-2a21474955f9";
-import { initOffice } from "./lab-office.js?v=s2p-2a21474955f9";
-import { initDashboard } from "./lab-dashboard.js?v=s2p-2a21474955f9";
-import { initTeam } from "./lab-team.js?v=s2p-2a21474955f9";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-2a21474955f9";
+import { getBackendBaseUrl } from "./common.js?v=s2p-47b788e24152";
+import { can, labCan, labRoleName } from "./rbac.js?v=s2p-47b788e24152";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-47b788e24152";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-47b788e24152";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-47b788e24152";
+import { initPrices } from "./lab-prices.js?v=s2p-47b788e24152";
+import { sellPrice } from "./lab-price-core.js?v=s2p-47b788e24152";
+import { initCulture } from "./lab-culture.js?v=s2p-47b788e24152";
+import { initBench } from "./lab-bench.js?v=s2p-47b788e24152";
+import { initDesign } from "./lab-design.js?v=s2p-47b788e24152";
+import { initCollection } from "./lab-collection.js?v=s2p-47b788e24152";
+import { initOffice } from "./lab-office.js?v=s2p-47b788e24152";
+import { initDashboard } from "./lab-dashboard.js?v=s2p-47b788e24152";
+import { initTeam } from "./lab-team.js?v=s2p-47b788e24152";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-47b788e24152";
 
 const state = { closed: false, readOnly: false, sub: null, labRole: "", businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 const lcan = permission => labCan(state.role, state.labRole, permission);
@@ -129,6 +130,7 @@ function showTab(name) {
   if (name === "dashboard" && state.businessId) dashboard.open();
   if (name === "team" && state.businessId) team.load();
   if (name === "design" && state.businessId) design.load();
+  if (name === "culture" && state.businessId) culture.openSetup().catch(e => notify(e.message));
   if (name === "prices" && state.businessId) prices.load();
   if (name === "collection" && state.businessId) { collection_.open(); office.openCollection(); }
   if (name === "new" && state.businessId) office.loadPicker();
@@ -296,7 +298,8 @@ $("pForm").addEventListener("submit", event => { event.preventDefault(); guarded
 const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: () => state.tests, canManage: () => lcan("lab.manage") });
 
 /* ================= samples and results (see lab-bench.js) ================= */
-const bench = initBench({ $, esc, notify, api, guarded, todayIST, canEnter: () => lcan("lab.results"), canVerify: () => lcan("lab.verify"), canApprove: () => lcan("lab.approve") });
+const culture = initCulture({ $, esc, notify, api, guarded });
+const bench = initBench({ $, esc, notify, api, guarded, todayIST, culture, canEnter: () => lcan("lab.results"), canVerify: () => lcan("lab.verify"), canApprove: () => lcan("lab.approve") });
 const prices = initPrices({ $, esc, notify, api, guarded, inr });
 const design = initDesign({ $, esc, notify, api, guarded });
 const dashboard = initDashboard({ $, esc, api, inr, lcan, showTab, notify });

@@ -1,6 +1,6 @@
 # Laboratory integration: release runbook (Phases A to H)
 
-Covers the work that brought a KhunTest-style laboratory feature set into SCAN2PLATE: master catalogue and price lists (A), formula engine and registry (B), report layouts (C), Super Admin master data and usage (E), doctors, expenses and day book (F), performance (G) and the end-to-end test (H). **Phase D (microbiology: culture and sensitivity) is not built**: it needs your export of organisms, antibiotics and specimens (no patient data).
+Covers the work that brought a KhunTest-style laboratory feature set into SCAN2PLATE: master catalogue and price lists (A), formula engine and registry (B), report layouts (C), Super Admin master data and usage (E), doctors, expenses and day book (F), performance (G), the end-to-end test (H) and culture & sensitivity (D). Phase D (culture and sensitivity) is built from the KhunTest module and its starter lists (see `docs/LABORATORY.md`).
 Read this with `docs/LAB_DEPLOYMENT.md` (staging, rollback layers) and `docs/RELEASE.md`.
 
 ## 1. What is proven and what is not
@@ -27,6 +27,7 @@ Nothing here claims medical correctness. **Imported formulas are `source_verifie
 | E master data and usage | none | Lab usage tab numbers; Parameter library mixed units; edit one master test |
 | F doctors, expenses | none (under closed `labData`) | Add a doctor, order with it, record and cancel an expense, Day book |
 | G performance | none | Master list loads; edits show at once |
+| D culture & sensitivity | `labCultureRef` closed | Super Admin → Culture lists → add the starter lists; lab: Culture tab → tick a test, add one breakpoint and one panel; enter a culture result, verify, approve, issue the report |
 
 ## 4. Moving KhunTest data (repeatable, with a reconciliation report)
 The converter and its output stay **outside** the repository. Nothing patient-related is migrated.
@@ -49,7 +50,7 @@ The converter and its output stay **outside** the repository. Nothing patient-re
 Reports already issued stay verifiable as long as the backend with `/api/lab-verify` is deployed.
 
 ## 6. Known limits and not built
-- **Microbiology** (Phase D) is not built. Referral **commission** is deliberately not calculated. Health packages have no contents.
+- **Culture:** no breakpoint numbers or panels ship; each laboratory enters its own, and its qualified staff stay responsible for every result. Referral **commission** is deliberately not calculated. Health packages have no contents.
 - Three source formulas are text only: Martin-Hopkins LDL (needs a factor table), HOMA-IR (needs fasting status) and INR (needs the laboratory's own constants). A patient with no recorded sex is "not calculable" for sex-dependent formulas (the source assumed male).
 - Master screens read up to 3000 tests per request; lists are capped (100 laboratories in Lab usage, 300 expenses shown, one year per report period).
 - The lab page keeps a live listener over the laboratory's own tests (about 700 small documents); revisit beyond a few thousand tests.

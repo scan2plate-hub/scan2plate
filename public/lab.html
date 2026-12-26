@@ -25,6 +25,7 @@
       <button data-tab="tests" data-need="manage">Test catalogue</button>
       <button data-tab="prices" data-need="manage">Price list</button>
       <button data-tab="design" data-need="manage">Report design</button>
+      <button data-tab="culture" data-need="manage">Culture</button>
       <button data-tab="team" data-need="members">Team</button>
     </nav>
     <a class="ph-link" href="./my-businesses.html">All businesses</a>
@@ -123,7 +124,8 @@
         <p id="rNotice" class="ph-muted" role="status"></p>
         <div class="ph-scroll"><table class="ph-table lab-sheet"><thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference range</th><th>Flag</th></tr></thead><tbody id="rRows"></tbody></table></div>
         <p id="rStatus" class="ph-muted" role="status"></p>
-        <label for="rRemarks">Remarks for the report (optional)</label><textarea id="rRemarks" maxlength="500" rows="2"></textarea>
+        <div id="cPanel" hidden></div>
+        <div id="rRemarkBox"><label for="rRemarks">Remarks for the report (optional)</label><textarea id="rRemarks" maxlength="500" rows="2"></textarea></div>
         <div id="rReasonBox" hidden><label for="rReason">Reason for changing a saved result *</label><input id="rReason" maxlength="200" /></div>
         <div class="ph-actions"><button id="rSave" class="ph-btn" type="button">Save results</button><button id="rVerify" class="ph-btn" type="button" hidden>Verify</button><button id="rApprove" class="ph-btn" type="button" hidden>Approve</button><button id="rAmend" class="ph-btn ghost" type="button" hidden>Amend approved result</button></div>
         <div id="rIssue" class="lab-issue" hidden>
@@ -233,6 +235,34 @@
         <p id="prFileOut" class="ph-muted" role="status"></p>
         <div class="ph-grid three"><div><label for="pfReason">Reason *</label><input id="pfReason" maxlength="200" /></div><div style="align-self:end"><button id="prFileGo" class="ph-btn" type="button" disabled>Apply file</button></div></div>
       </div>
+    </section>
+
+    <section data-panel="culture" hidden>
+      <div class="ph-card">
+        <h2>Culture &amp; sensitivity</h2>
+        <p class="ph-muted">Tick the tests that are reported as a culture (organisms and antibiotic results) instead of a table of numbers. The specimen, organism and antibiotic lists come from the platform.</p>
+        <div id="cuTests" class="ph-grid three"></div>
+      </div>
+      <form id="bpForm" class="ph-card" autocomplete="off">
+        <h2>Your breakpoints</h2>
+        <p class="ph-notice">Scan2Plate ships <strong>no breakpoint numbers</strong>. Type them from the standard your laboratory follows (CLSI, EUCAST or your own), and enter the edition or year so a report can say where its interpretation came from. A result is worked out automatically only where you have entered a breakpoint; the laboratory's qualified staff remain responsible for every reported result.</p>
+        <div class="ph-grid three">
+          <div><label for="bpOrg">Organism *</label><select id="bpOrg"></select></div><div><label for="bpAb">Antibiotic *</label><select id="bpAb"></select></div><div><label for="bpMethod">Method *</label><select id="bpMethod"></select></div>
+          <div><label for="bpStd">Standard *</label><select id="bpStd"></select></div><div><label for="bpVer">Edition or year *</label><input id="bpVer" maxlength="40" /></div><div></div>
+          <div><label for="bpSMax">MIC: sensitive up to (≤)</label><input id="bpSMax" inputmode="decimal" /></div><div><label for="bpRMin">MIC: resistant from (≥)</label><input id="bpRMin" inputmode="decimal" /></div><div></div>
+          <div><label for="bpZS">Zone: sensitive from (≥ mm)</label><input id="bpZS" inputmode="decimal" /></div><div><label for="bpZR">Zone: resistant up to (≤ mm)</label><input id="bpZR" inputmode="decimal" /></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save breakpoint</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Organism</th><th>Antibiotic</th><th>Method</th><th>Standard</th><th>Numbers</th><th></th></tr></thead><tbody id="bpRows"></tbody></table></div>
+      </form>
+      <form id="pnForm" class="ph-card" autocomplete="off">
+        <h2>Antibiotic panels</h2>
+        <p class="ph-muted">A panel is the list of antibiotics to load for a specimen, organism or Gram reaction, when a technician presses "Load a panel". It only lists drugs; it never decides a result.</p>
+        <div class="ph-grid three"><div><label for="pnName">Panel name *</label><input id="pnName" maxlength="80" /></div><div><label for="pnSpec">Specimen</label><select id="pnSpec"></select></div><div><label for="pnOrg">Organism</label><select id="pnOrg"></select></div><div><label for="pnGram">Gram reaction</label><select id="pnGram"></select></div></div>
+        <label>Antibiotics *</label><div id="pnAbs" class="ph-grid three"></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save panel</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Panel</th><th>For</th><th>Antibiotics</th><th></th></tr></thead><tbody id="pnRows"></tbody></table></div>
+      </form>
     </section>
 
     <section data-panel="design" hidden>
@@ -380,6 +410,6 @@
   </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/lab.js?v=s2p-2a21474955f9"></script>
+  <script type="module" src="./js/lab.js?v=s2p-47b788e24152"></script>
 </body>
 </html>

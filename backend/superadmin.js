@@ -36,6 +36,7 @@ import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/j
 import { normalizeBusinessType } from "../public/js/business-types.js";
 import { mountMasterAdmin, invalidateMasterCache } from "./lab-master.js";
 import { mountFormulaAdmin } from "./lab-formulas.js";
+import { mountCultureAdmin } from "./lab-culture.js";
 import { mountMasterDataAdmin } from "./lab-master-data.js";
 
 const PLATFORM = "__platform__";
@@ -365,5 +366,6 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
 
   mountMasterAdmin({ router, getFirestore, FieldValue, run, audit });
   mountFormulaAdmin({ router, getFirestore, FieldValue, run, audit });
+  mountCultureAdmin({ router, getFirestore, FieldValue, run, audit });
   return router;
 }

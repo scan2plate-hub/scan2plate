@@ -755,9 +755,9 @@ test("laboratory: staff can read the test catalogue only; patients, orders and b
 });
 
 test("laboratory master catalogue and import reports are closed to every browser, Super Admin included (API only)", async () => {
-  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "labMaster", "T1"), { name: "seed" }); await setDoc(doc(ctx.firestore(), "labMaster", "T1", "priceHistory", "h1"), { to: 1 }); await setDoc(doc(ctx.firestore(), "labMasterImports", "r1"), { total: 1 }); await setDoc(doc(ctx.firestore(), "labFormulas", "F1", "versions", "1"), { name: "seed" }); await setDoc(doc(ctx.firestore(), "labFormulas", "F1"), { name: "seed" }); });
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), "labMaster", "T1"), { name: "seed" }); await setDoc(doc(ctx.firestore(), "labMaster", "T1", "priceHistory", "h1"), { to: 1 }); await setDoc(doc(ctx.firestore(), "labMasterImports", "r1"), { total: 1 }); await setDoc(doc(ctx.firestore(), "labCultureRef", "o1"), { name: "seed" }); await setDoc(doc(ctx.firestore(), "labFormulas", "F1", "versions", "1"), { name: "seed" }); await setDoc(doc(ctx.firestore(), "labFormulas", "F1"), { name: "seed" }); });
   for (const who of [staff, owner, other, anon, sup]) {
-    for (const path of [["labMaster", "T1"], ["labMaster", "T1", "priceHistory", "h1"], ["labMasterImports", "r1"], ["labFormulas", "F1"], ["labFormulas", "F1", "versions", "1"]]) {
+    for (const path of [["labMaster", "T1"], ["labMaster", "T1", "priceHistory", "h1"], ["labMasterImports", "r1"], ["labFormulas", "F1"], ["labFormulas", "F1", "versions", "1"], ["labCultureRef", "o1"]]) {
       await assertFails(getDoc(doc(who, ...path)));
       await assertFails(setDoc(doc(who, ...path), { name: "forged" }));
       await assertFails(deleteDoc(doc(who, ...path)));

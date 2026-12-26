@@ -325,6 +325,7 @@ service cloud.firestore {
     // the owner's wildcard grant there cannot be cancelled by a deny. The test catalogue stays readable by staff.
     // The master test catalogue and its import reports: platform data, read and written only by the Super Admin API.
     match /labMaster/{document=**} { allow read, write: if false; }
+    match /labCultureRef/{document=**} { allow read, write: if false; }
     match /labMasterImports/{document=**} { allow read, write: if false; }
     match /labFormulas/{document=**} { allow read, write: if false; }
 
