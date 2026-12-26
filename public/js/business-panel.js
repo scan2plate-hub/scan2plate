@@ -1,11 +1,11 @@
-import { auth, db } from "./firebase.js?v=s2p-47414912eaec";
-import { splitRestaurantPayload, mergeRestaurantProfile } from "./restaurant-private.js?v=s2p-47414912eaec";
+import { auth, db } from "./firebase.js?v=s2p-22387efa9836";
+import { splitRestaurantPayload, mergeRestaurantProfile } from "./restaurant-private.js?v=s2p-22387efa9836";
 import { collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, runTransaction, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { parseMenuPdf, parseMenuSpreadsheet, importMenuItems, normalizeKey } from "./menu-import-service.js?v=s2p-47414912eaec";
-import { mountSafeReset } from "./safe-reset.js?v=s2p-47414912eaec";
-import { extractTextFromPdf, parseSupplierBillText, renderPdfFirstPage } from "./bill-import-service.js?v=s2p-47414912eaec";
-import { getBackendBaseUrl, calculateOrderTotals, taxPercentFromSettings, getBusinessDate, normalizeResetTime, installAppSafety, registerCleanup, withTimeout, readValidatedLocal, guardedAction, formatBillSerial, allocateFromCounter, resolveActiveRestaurantId } from "./common.js?v=s2p-47414912eaec";
+import { parseMenuPdf, parseMenuSpreadsheet, importMenuItems, normalizeKey } from "./menu-import-service.js?v=s2p-22387efa9836";
+import { mountSafeReset } from "./safe-reset.js?v=s2p-22387efa9836";
+import { extractTextFromPdf, parseSupplierBillText, renderPdfFirstPage } from "./bill-import-service.js?v=s2p-22387efa9836";
+import { getBackendBaseUrl, calculateOrderTotals, taxPercentFromSettings, getBusinessDate, normalizeResetTime, installAppSafety, registerCleanup, withTimeout, readValidatedLocal, guardedAction, formatBillSerial, allocateFromCounter, resolveActiveRestaurantId } from "./common.js?v=s2p-22387efa9836";
 
 installAppSafety({ pageName: "Business Panel", stuckTimeoutMs: 16000 });
 

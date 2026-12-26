@@ -1,11 +1,11 @@
-import { auth, db } from "./firebase.js?v=s2p-47414912eaec";
+import { auth, db } from "./firebase.js?v=s2p-22387efa9836";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-47414912eaec";
-import { can } from "./rbac.js?v=s2p-47414912eaec";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-47414912eaec";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-47414912eaec";
-import { computeBill, lowStockVariants, variantLabel, totalStock, returnableQty, todayIST, CASHIER_MAX_DISCOUNT_PERCENT } from "./retail-core.js?v=s2p-47414912eaec";
+import { getBackendBaseUrl } from "./common.js?v=s2p-22387efa9836";
+import { can } from "./rbac.js?v=s2p-22387efa9836";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-22387efa9836";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-22387efa9836";
+import { computeBill, lowStockVariants, variantLabel, totalStock, returnableQty, todayIST, CASHIER_MAX_DISCOUNT_PERCENT } from "./retail-core.js?v=s2p-22387efa9836";
 
 const state = { businessId: "", role: "", business: null, products: [], suppliers: [], purchases: [], sales: [], cart: new Map(), busy: false };
 
