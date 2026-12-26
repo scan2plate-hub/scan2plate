@@ -1,11 +1,11 @@
-import { auth, db } from "./firebase.js?v=s2p-4e5e8e9d27b6";
+import { auth, db } from "./firebase.js?v=s2p-8eea3849a4f8";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4e5e8e9d27b6";
-import { can } from "./rbac.js?v=s2p-4e5e8e9d27b6";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-4e5e8e9d27b6";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-4e5e8e9d27b6";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-4e5e8e9d27b6";
+import { getBackendBaseUrl } from "./common.js?v=s2p-8eea3849a4f8";
+import { can } from "./rbac.js?v=s2p-8eea3849a4f8";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-8eea3849a4f8";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-8eea3849a4f8";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-8eea3849a4f8";
 
 const state = { businessId: "", role: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 

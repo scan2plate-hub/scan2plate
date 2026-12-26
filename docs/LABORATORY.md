@@ -176,6 +176,18 @@ Super Admin → *Formulas*. Every automatic calculation can be registered with: 
 
 Text-only formulas (no expression) can be registered for reference but cannot be validated or applied. Registering a formula is not a clinical endorsement: the content comes from whoever supplies it, and a qualified person must validate it before it reaches a report.
 
+## Super Admin master data and usage (Phase E)
+Super Admin → *Master catalogue* and *Lab usage*. All of it is Super Admin only, audited, and closed to every browser (the data lives in collections the rules deny).
+
+| Screen | What it does |
+|---|---|
+| Edit master test | Name, category, subcategory, sample type, method, turnaround, description, preparation and the parameters (units, ranges, formulas) as JSON. Validated exactly like a lab edit or an import (a formula that uses itself, an unknown name or a bad range is refused). A change needs a change note, becomes a **new master version** and the old one is kept in `revisions`. The price is not edited here (use *Master prices*). Laboratories are **not** changed: they receive it with *Update definitions from master*, and a test a lab edited itself is left alone. The editor shows how many laboratories have the test. |
+| Rename or merge a category | Preview first; each affected test becomes a new master version. Naming an existing category merges them. |
+| Parameter library | Every parameter name across the master, how many tests use it, with which units, and how many have ranges or formulas. **Mixed units** for one name is flagged so it can be reviewed; a unit is never changed automatically. |
+| Lab usage | One row per laboratory: subscription state, expiry or trial end, locked or not, orders in the last 30 days, reports issued and tests in the catalogue. **Counts only**: no patient, order, result or report content. Search, state filter, CSV download (cells beginning with `=`, `+`, `-` or `@` are neutralised for spreadsheets). The list is capped at the newest 100 and says so. |
+
+Master test, category and parameter screens read the whole master (up to 3000 tests) on demand; they are for administrators, not for everyday lab staff.
+
 ## Not built
 Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 

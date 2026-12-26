@@ -1,9 +1,9 @@
-import { auth } from "./firebase.js?v=s2p-4e5e8e9d27b6";
+import { auth } from "./firebase.js?v=s2p-8eea3849a4f8";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4e5e8e9d27b6";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-4e5e8e9d27b6";
-import { parseCsv } from "./lab-catalogue-core.js?v=s2p-4e5e8e9d27b6";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-4e5e8e9d27b6";
+import { getBackendBaseUrl } from "./common.js?v=s2p-8eea3849a4f8";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-8eea3849a4f8";
+import { parseCsv } from "./lab-catalogue-core.js?v=s2p-8eea3849a4f8";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-8eea3849a4f8";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -38,6 +38,7 @@ function showTab(name) {
   if (name === "audit") loadAudit();
   if (name === "labs") loadLabs();
   if (name === "master") loadMaster().catch(e => notify(e.message));
+  if (name === "labusage") loadUsage().catch(e => notify(e.message));
   if (name === "formulas") loadFormulas().catch(e => notify(e.message));
   if (name === "categories") loadCategories();
   if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
@@ -249,7 +250,7 @@ async function loadMaster() {
   $("mtTotals").innerHTML = [["Tests", t.tests], ["Categories", t.categories], ["Parameters", t.parameters], ["Formulas", t.formulas], ["With a price", t.priced], ["No price", t.unpriced]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
   if (!master.cats || $("mtCat").options.length !== r.categories.length + 1) {
     const opts = r.categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)} (${esc(c.count)})</option>`).join("");
-    $("mtCat").innerHTML = `<option value="">All categories</option>${opts}`; $("mpScope").innerHTML = `<option value="">Choose…</option><option value="__all">All tests</option>${opts}`; master.cats = true;
+    $("mtCat").innerHTML = `<option value="">All categories</option>${opts}`; $("mpScope").innerHTML = `<option value="">Choose…</option><option value="__all">All tests</option>${opts}`; $("mcFrom").innerHTML = `<option value="">Choose…</option>${opts}`; master.cats = true;
   }
   $("mtImports").innerHTML = r.imports.map(i => `<tr><td>${esc(when(i.at))}</td><td>${esc(i.source || "")}${i.dryRun ? " (check)" : ""}</td><td class="r">${esc(i.total)}</td><td class="r">${esc(i.created)}</td><td class="r">${esc(i.updated)}</td><td class="r">${esc(i.unchanged)}</td><td class="r">${esc(i.duplicates)}</td><td class="r">${esc(i.failed)}</td></tr>`).join("") || '<tr><td colspan="8" class="ph-muted">No imports yet.</td></tr>';
   await loadMasterTests();
@@ -258,7 +259,7 @@ async function loadMasterTests() {
   const qs = new URLSearchParams({ q: $("mtQ").value.trim(), category: $("mtCat").value, page: String(master.page) });
   const r = await api(`/lab-master/tests?${qs}`);
   $("mtCount").textContent = `${r.total} test${r.total === 1 ? "" : "s"} · page ${r.page + 1} of ${Math.max(1, Math.ceil(r.total / 50))}`;
-  $("mtRows").innerHTML = r.tests.map(t => `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}${t.active ? "" : ' <span class="ph-tag">off</span>'}</td><td>${esc(t.category)}</td><td class="r">${esc(t.masterPrice)}</td><td class="r">${esc(t.paramCount)}</td><td class="r">${esc(t.formulaCount)}</td><td>${esc(t.version)}</td><td><button class="ph-btn ghost small" data-mt-active="${esc(t.code)}" data-on="${t.active ? "0" : "1"}" type="button">${t.active ? "Turn off" : "Turn on"}</button></td></tr>`).join("") || '<tr><td colspan="8" class="ph-muted">No tests.</td></tr>';
+  $("mtRows").innerHTML = r.tests.map(t => `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}${t.active ? "" : ' <span class="ph-tag">off</span>'}</td><td>${esc(t.category)}</td><td class="r">${esc(t.masterPrice)}</td><td class="r">${esc(t.paramCount)}</td><td class="r">${esc(t.formulaCount)}</td><td>${esc(t.version)}</td><td><button class="ph-btn ghost small" data-mt-active="${esc(t.code)}" data-on="${t.active ? "0" : "1"}" type="button">${t.active ? "Turn off" : "Turn on"}</button> <button class="ph-btn ghost small" data-mt-edit="${esc(t.code)}" type="button">Edit</button></td></tr>`).join("") || '<tr><td colspan="8" class="ph-muted">No tests.</td></tr>';
   $("mtPrev").disabled = r.page === 0; $("mtNext").disabled = (r.page + 1) * 50 >= r.total;
 }
 for (const id of ["mtQ", "mtCat"]) $(id).addEventListener("input", () => { master.page = 0; loadMasterTests().catch(e => notify(e.message)); });
@@ -389,3 +390,57 @@ $("tcRun").addEventListener("click", event => guarded(event.target, async () => 
   const r = await api("/lab-formulas/evaluate", { expression: $("tcExpr").value, inputs, context });
   $("tcOut").textContent = r.ok ? `Result: ${r.value}` : `Not calculable: ${r.reason}`;
 }));
+
+
+/* ================= master data: edit a test, rename a category, parameter library ================= */
+let editing = "";
+$("mtRows").addEventListener("click", event => { const b = event.target.closest("[data-mt-edit]"); if (!b) return; guarded(b, async () => {
+  const code = b.dataset.mtEdit, r = await api(`/lab-master/tests/${encodeURIComponent(code)}`), t = r.test; editing = code;
+  $("mtEditCard").hidden = false; $("mtEditTitle").textContent = `Edit ${code} · ${t.name} (now version ${t.version || 1})`;
+  const set = (id, v) => { $(id).value = v ?? ""; };
+  set("meName", t.name); set("meCat", t.category); set("meSub", t.subcategory); set("meSample", t.sampleType); set("meMethod", t.method); set("meTat", t.turnaroundHours); set("meDesc", t.description); set("mePrep", t.preparation); set("meNote", "");
+  $("meParams").value = JSON.stringify(t.parameters || [], null, 1); $("meUsage").textContent = "";
+  $("mtEditCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  api(`/lab-master/tests/${encodeURIComponent(code)}/usage`).then(u => { if (editing === code) $("meUsage").textContent = `${u.adopted} of ${u.labsChecked} laborator${u.labsChecked === 1 ? "y has" : "ies have"} this test${u.detached ? ` (${u.detached} edited it themselves)` : ""}.`; }).catch(() => {});
+}); });
+$("meCancel").addEventListener("click", () => { $("mtEditCard").hidden = true; editing = ""; });
+$("meSave").addEventListener("click", event => guarded(event.target, async () => {
+  let parameters; try { parameters = JSON.parse($("meParams").value || "[]"); } catch { throw new Error("Parameters must be valid JSON."); }
+  const changes = { name: $("meName").value, category: $("meCat").value, subcategory: $("meSub").value, sampleType: $("meSample").value, method: $("meMethod").value, description: $("meDesc").value, preparation: $("mePrep").value, parameters };
+  if ($("meTat").value !== "") changes.turnaroundHours = Number($("meTat").value);
+  const r = await api(`/lab-master/tests/${encodeURIComponent(editing)}/definition`, { changes, changeNote: $("meNote").value });
+  notify(`Saved as master version ${r.version}. Laboratories get it when they update from master.`, true); $("mtEditCard").hidden = true; editing = ""; master.cats = false; await loadMaster(); await loadMasterTests();
+}));
+const renamePlan = async dry => api("/lab-master/categories/rename", { from: $("mcFrom").value, to: $("mcTo").value, dryRun: dry });
+$("mcPreview").addEventListener("click", event => guarded(event.target, async () => { const r = await renamePlan(true); $("mcOut").textContent = `${r.tests} test(s) would move${r.merging ? " into an existing category" : ""}. Each becomes a new master version.`; $("mcApply").disabled = !r.tests; }));
+$("mcApply").addEventListener("click", event => guarded(event.target, async () => {
+  if (!confirm(`Move these tests to "${$("mcTo").value}"?`)) return;
+  const r = await renamePlan(false); $("mcOut").textContent = `Moved ${r.tests} test(s).`; $("mcApply").disabled = true; master.cats = false; await loadMaster(); await loadMasterTests();
+}));
+let plTimer;
+async function loadParams() {
+  const r = await api(`/lab-master/parameters?${new URLSearchParams({ q: $("plQ").value.trim(), mixedUnits: $("plMixed").checked ? "1" : "" })}`);
+  $("plCount").textContent = `${r.totals.parameters} parameter names, ${r.totals.mixedUnits} with mixed units${r.total > r.parameters.length ? ` · showing the first ${r.parameters.length} of ${r.total}` : ""}`;
+  $("plRows").innerHTML = r.parameters.map(p => `<tr><td>${esc(p.name)}</td><td class="r">${esc(p.tests)}</td><td>${p.units.map(u => `${esc(u.unit || "(none)")} ×${esc(u.count)}`).join(", ")}${p.mixedUnits ? ' <span class="ph-tag warn">mixed</span>' : ""}</td><td class="r">${esc(p.withRanges)}</td><td class="r">${esc(p.withFormula)}</td><td>${p.examples.map(esc).join(", ")}</td></tr>`).join("") || '<tr><td colspan="6" class="ph-muted">No parameters.</td></tr>';
+}
+$("plQ").addEventListener("input", () => { clearTimeout(plTimer); plTimer = setTimeout(() => loadParams().catch(e => notify(e.message)), 300); });
+$("plMixed").addEventListener("change", () => loadParams().catch(e => notify(e.message)));
+document.querySelector('[data-tab="master"]').addEventListener("click", () => loadParams().catch(() => {}));
+
+/* ================= laboratory usage and billing ================= */
+let usageRows = [];
+async function loadUsage() {
+  const r = await api(`/lab-usage?${new URLSearchParams({ q: $("luQ").value.trim(), state: $("luState").value })}`); usageRows = r.labs;
+  const sm = r.summary;
+  $("luTotals").innerHTML = [["Laboratories", sm.labs], ["Demo", sm.demo], ["Locked", sm.locked], ["Suspended", sm.suspended], ...Object.entries(sm.byState).map(([k, v]) => [k.replace(/_/g, " "), v])].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  $("luCount").textContent = `${r.total} laborator${r.total === 1 ? "y" : "ies"}${r.capped ? ` · showing the newest ${r.shown}; narrow with the search or state` : ""}`;
+  $("luRows").innerHTML = r.labs.map(l => `<tr><td>${esc(l.name)}${l.demo ? ' <span class="ph-tag">demo</span>' : ""}<br><small class="ph-muted">${esc(l.id)}${l.city ? ` · ${esc(l.city)}` : ""}</small></td><td>${esc(l.state.replace(/_/g, " "))}${l.locked ? ' <span class="ph-tag warn">locked</span>' : ""}</td><td>${esc(l.expiresOn || "—")}</td><td class="r">${esc(l.ordersLast30Days)}</td><td class="r">${esc(l.reportsIssued)}</td><td class="r">${esc(l.tests)}</td></tr>`).join("") || '<tr><td colspan="6" class="ph-muted">No laboratories.</td></tr>';
+}
+let luTimer; $("luQ").addEventListener("input", () => { clearTimeout(luTimer); luTimer = setTimeout(() => loadUsage().catch(e => notify(e.message)), 300); }); $("luState").addEventListener("change", () => loadUsage().catch(e => notify(e.message)));
+// A spreadsheet treats a cell starting with = + - @ as a formula, so such text is prefixed with an apostrophe.
+const csvCell = v => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
+$("luCsv").addEventListener("click", () => {
+  const head = ["Laboratory", "Id", "City", "State", "Expires or trial ends", "Locked", "Orders last 30 days", "Reports issued", "Tests", "Demo"];
+  const lines = [head, ...usageRows.map(l => [l.name, l.id, l.city, l.state, l.expiresOn, l.locked ? "yes" : "no", l.ordersLast30Days, l.reportsIssued, l.tests, l.demo ? "yes" : "no"])].map(r => r.map(csvCell).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "text/csv" })); a.download = `lab-usage-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+});

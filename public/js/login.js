@@ -1,7 +1,7 @@
-import { auth, db } from "./firebase.js?v=s2p-4e5e8e9d27b6";
+import { auth, db } from "./firebase.js?v=s2p-8eea3849a4f8";
 import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, getDocs, doc, getDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { debugSuperAdminLogin, friendlyAuthError, resolveSuperAdminRole, saveSuperAdminSession } from "./super-admin-auth.js?v=s2p-4e5e8e9d27b6";
+import { debugSuperAdminLogin, friendlyAuthError, resolveSuperAdminRole, saveSuperAdminSession } from "./super-admin-auth.js?v=s2p-8eea3849a4f8";
 
 const $ = id => document.getElementById(id);
 const form = $("loginForm"), emailEl = $("email"), passwordEl = $("password"), typeEl = $("businessType"), loginButton = $("loginButton"), messageEl = $("loginMessage"), mismatchModal = $("typeMismatchModal");

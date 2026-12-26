@@ -1,8 +1,8 @@
-import { auth } from "./firebase.js?v=s2p-4e5e8e9d27b6";
+import { auth } from "./firebase.js?v=s2p-8eea3849a4f8";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4e5e8e9d27b6";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-4e5e8e9d27b6";
-import { STATE_CODES } from "./invoice-core.js?v=s2p-4e5e8e9d27b6";
+import { getBackendBaseUrl } from "./common.js?v=s2p-8eea3849a4f8";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-8eea3849a4f8";
+import { STATE_CODES } from "./invoice-core.js?v=s2p-8eea3849a4f8";
 
 const state = { busy: false, businesses: [] };
 const rupees = paise => `₹${(Number(paise) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

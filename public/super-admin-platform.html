@@ -16,6 +16,7 @@
       <button data-tab="businesses">Businesses</button>
       <button data-tab="labs">Laboratories</button>
       <button data-tab="master">Master catalogue</button>
+      <button data-tab="labusage">Lab usage</button>
       <button data-tab="formulas">Formulas</button>
       <button data-tab="company">Company details</button>
       <button data-tab="products">Products &amp; staging</button>
@@ -109,7 +110,49 @@
         <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Code</th><th>Test</th><th>Category</th><th class="r">Price</th><th class="r">Parameters</th><th class="r">Formulas</th><th>Ver.</th><th></th></tr></thead><tbody id="mtRows"></tbody></table></div>
         <div class="ph-actions"><button id="mtPrev" class="ph-btn ghost" type="button">Previous</button><button id="mtNext" class="ph-btn ghost" type="button">Next</button></div>
       </div>
+      <div class="ph-card" id="mtEditCard" hidden>
+        <h2 id="mtEditTitle">Edit master test</h2>
+        <p class="ph-muted">A change is saved as a <strong>new master version</strong> and the old one is kept. Laboratories are not changed until they press <em>Update definitions from master</em> (a test they edited themselves is left alone). Price is changed in <em>Master prices</em>, not here. Parameters are JSON: <code>[{"name":"…","code":"…","kind":"number","unit":"…","decimals":1,"ranges":[…],"formula":"…"}]</code>.</p>
+        <div class="ph-grid three">
+          <div><label for="meName">Name</label><input id="meName" maxlength="100" /></div>
+          <div><label for="meCat">Category</label><input id="meCat" maxlength="60" /></div>
+          <div><label for="meSub">Subcategory</label><input id="meSub" maxlength="60" /></div>
+          <div><label for="meSample">Sample type</label><input id="meSample" maxlength="30" /></div>
+          <div><label for="meMethod">Method</label><input id="meMethod" maxlength="80" /></div>
+          <div><label for="meTat">Turnaround (hours)</label><input id="meTat" type="number" min="0" /></div>
+        </div>
+        <label for="meDesc">Description</label><input id="meDesc" maxlength="400" />
+        <label for="mePrep">Preparation</label><input id="mePrep" maxlength="400" />
+        <label for="meParams">Parameters (JSON)</label><textarea id="meParams" rows="10"></textarea>
+        <label for="meNote">Change note *</label><input id="meNote" maxlength="200" />
+        <p id="meUsage" class="ph-muted" role="status"></p>
+        <div class="ph-actions"><button id="meSave" class="ph-btn" type="button">Save as new version</button><button id="meCancel" class="ph-btn ghost" type="button">Cancel</button></div>
+      </div>
+      <div class="ph-card">
+        <h2>Rename or merge a category</h2>
+        <div class="ph-grid three"><div><label for="mcFrom">Category</label><select id="mcFrom"><option value="">Choose…</option></select></div><div><label for="mcTo">New name (an existing name merges them)</label><input id="mcTo" maxlength="60" /></div></div>
+        <p id="mcOut" class="ph-muted" role="status"></p>
+        <div class="ph-actions"><button id="mcPreview" class="ph-btn ghost" type="button">Preview</button><button id="mcApply" class="ph-btn" type="button" disabled>Apply</button></div>
+      </div>
+      <div class="ph-card">
+        <h2>Parameter library</h2>
+        <p class="ph-muted">Every parameter name across the master, how many tests use it and with which units. <strong>Mixed units</strong> for one name is worth checking: a value entered in one unit can be compared against a range in another.</p>
+        <div class="ph-inline"><input id="plQ" type="search" placeholder="Search parameter name" aria-label="Search parameters" /><label class="ph-check"><input id="plMixed" type="checkbox"> Mixed units only</label></div>
+        <p id="plCount" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Parameter</th><th class="r">Tests</th><th>Units</th><th class="r">With ranges</th><th class="r">With formula</th><th>Example tests</th></tr></thead><tbody id="plRows"></tbody></table></div>
+      </div>
       <div class="ph-card"><h2>Recent imports</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>When</th><th>Source</th><th class="r">Rows</th><th class="r">Created</th><th class="r">Updated</th><th class="r">Unchanged</th><th class="r">Duplicates</th><th class="r">Failed</th></tr></thead><tbody id="mtImports"></tbody></table></div></div>
+    </section>
+
+    <section data-panel="labusage" hidden>
+      <div class="ph-card">
+        <h2>Laboratory usage and billing</h2>
+        <p class="ph-muted">One row per laboratory: subscription state and expiry, orders in the last 30 days, reports issued, and tests in its catalogue. <strong>Counts only</strong>: nothing from any patient, order, result or report is shown.</p>
+        <div id="luTotals" class="ph-kpis"></div>
+        <div class="ph-inline"><input id="luQ" type="search" placeholder="Search name, id or city" aria-label="Search laboratories" /><select id="luState" aria-label="State"><option value="">All states</option><option value="active">Active</option><option value="renewal_due">Renewal due</option><option value="trial">Trial</option><option value="grace">Grace</option><option value="lapsed">Lapsed</option><option value="awaiting_payment">Awaiting payment</option><option value="suspended">Suspended</option></select><button id="luCsv" class="ph-btn ghost" type="button">Download (CSV)</button></div>
+        <p id="luCount" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Laboratory</th><th>State</th><th>Expires / trial ends</th><th class="r">Orders (30 d)</th><th class="r">Reports</th><th class="r">Tests</th></tr></thead><tbody id="luRows"></tbody></table></div>
+      </div>
     </section>
 
     <section data-panel="formulas" hidden>
@@ -220,6 +263,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-4e5e8e9d27b6"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-8eea3849a4f8"></script>
 </body>
 </html>
