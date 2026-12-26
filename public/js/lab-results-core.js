@@ -7,10 +7,10 @@
    a missing input, a division by zero or a non-finite result is "not calculable" (null), never 0.
    The formula engine itself is in lab-formula.js.
 ========================================================= */
-import { pickRange, classify, patientAgeDays } from "./lab-catalogue-core.js?v=s2p-22387efa9836";
-import { refOf, parseFormula, refsIn, evaluate, roundTo } from "./lab-formula.js?v=s2p-22387efa9836";
+import { pickRange, classify, patientAgeDays } from "./lab-catalogue-core.js?v=s2p-4b0a07e3c507";
+import { refOf, parseFormula, refsIn, evaluate, roundTo } from "./lab-formula.js?v=s2p-4b0a07e3c507";
 
-export { MAX_FORMULA_LENGTH, refOf, parseFormula, refsIn, evaluate, roundTo, checkFormulas } from "./lab-formula.js?v=s2p-22387efa9836";
+export { MAX_FORMULA_LENGTH, refOf, parseFormula, refsIn, evaluate, roundTo, checkFormulas } from "./lab-formula.js?v=s2p-4b0a07e3c507";
 
 /* ---------- result values and the sheet ---------- */
 export const MAX_TEXT_RESULT = 200;

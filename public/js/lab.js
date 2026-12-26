@@ -1,17 +1,19 @@
-import { auth, db } from "./firebase.js?v=s2p-22387efa9836";
+import { auth, db } from "./firebase.js?v=s2p-4b0a07e3c507";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-22387efa9836";
-import { can, labCan, labRoleName } from "./rbac.js?v=s2p-22387efa9836";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-22387efa9836";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-22387efa9836";
-import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-22387efa9836";
-import { initBench } from "./lab-bench.js?v=s2p-22387efa9836";
-import { initDesign } from "./lab-design.js?v=s2p-22387efa9836";
-import { initCollection } from "./lab-collection.js?v=s2p-22387efa9836";
-import { initDashboard } from "./lab-dashboard.js?v=s2p-22387efa9836";
-import { initTeam } from "./lab-team.js?v=s2p-22387efa9836";
-import { initCatalogue } from "./lab-catalogue.js?v=s2p-22387efa9836";
+import { getBackendBaseUrl } from "./common.js?v=s2p-4b0a07e3c507";
+import { can, labCan, labRoleName } from "./rbac.js?v=s2p-4b0a07e3c507";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-4b0a07e3c507";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-4b0a07e3c507";
+import { todayIST, computeBill, settle, toPaise } from "./lab-core.js?v=s2p-4b0a07e3c507";
+import { initPrices } from "./lab-prices.js?v=s2p-4b0a07e3c507";
+import { sellPrice } from "./lab-price-core.js?v=s2p-4b0a07e3c507";
+import { initBench } from "./lab-bench.js?v=s2p-4b0a07e3c507";
+import { initDesign } from "./lab-design.js?v=s2p-4b0a07e3c507";
+import { initCollection } from "./lab-collection.js?v=s2p-4b0a07e3c507";
+import { initDashboard } from "./lab-dashboard.js?v=s2p-4b0a07e3c507";
+import { initTeam } from "./lab-team.js?v=s2p-4b0a07e3c507";
+import { initCatalogue } from "./lab-catalogue.js?v=s2p-4b0a07e3c507";
 
 const state = { closed: false, readOnly: false, sub: null, labRole: "", businessId: "", role: "", business: null, tests: [], patients: [], orders: [], dues: [], bills: [], picked: new Set(), profiles: [], pickedPackages: new Set(), busy: false, searchSeq: 0, pickSeq: 0, pickList: [], searchTimer: null, pickTimer: null };
 const lcan = permission => labCan(state.role, state.labRole, permission);
@@ -48,7 +50,7 @@ async function loadSubscription() {
       location.assign("./renew.html");
     });
     if (state.closed) { document.querySelectorAll("#phTabs button").forEach(b => { b.hidden = true; }); document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = true; }); }
-    if (state.readOnly) for (const tab of ["dashboard", "new", "bench", "dues", "collection", "tests", "design"]) document.querySelector(`[data-tab="${tab}"]`).hidden = true;
+    if (state.readOnly) for (const tab of ["dashboard", "new", "bench", "dues", "collection", "tests", "prices", "design"]) document.querySelector(`[data-tab="${tab}"]`).hidden = true;
   } catch { /* the banner is a convenience: every route enforces the plan itself */ }
 }
 
@@ -126,6 +128,7 @@ function showTab(name) {
   if (name === "dashboard" && state.businessId) dashboard.open();
   if (name === "team" && state.businessId) team.load();
   if (name === "design" && state.businessId) design.load();
+  if (name === "prices" && state.businessId) prices.load();
   if (name === "collection" && state.businessId) collection_.open();
 }
 $("phTabs").addEventListener("click", event => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
@@ -197,7 +200,7 @@ $("nPatientResults").addEventListener("click", event => {
 function renderTestPicker() {
   const q = $("nTestSearch").value.trim().toLowerCase();
   const list = state.tests.filter(t => t.active !== false && (!q || `${t.name} ${t.code || ""}`.toLowerCase().includes(q))).slice(0, 40);
-  $("nTests").innerHTML = list.map(t => `<label class="ph-result"><input type="checkbox" data-test="${esc(t.id)}" ${state.picked.has(t.id) ? "checked" : ""}> ${esc(t.name)} <small>${inr(t.price)}${t.fasting ? " · fasting" : ""}</small></label>`).join("") || '<p class="ph-muted">No tests. Add them in the Test catalogue tab.</p>';
+  $("nTests").innerHTML = list.map(t => `<label class="ph-result"><input type="checkbox" data-test="${esc(t.id)}" ${state.picked.has(t.id) ? "checked" : ""}> ${esc(t.name)} <small>${inr(sellPrice(t, { today: todayIST(), emergency: $("nUrgent").value === "1" }).amount)}${t.fasting ? " · fasting" : ""}</small></label>`).join("") || '<p class="ph-muted">No tests. Add them in the Test catalogue tab.</p>';
   updateSummary();
 }
 function renderPackagePicker() {
@@ -208,10 +211,11 @@ function renderPackagePicker() {
 $("nPackages").addEventListener("change", event => { const c = event.target.closest("[data-package]"); if (!c) return; c.checked ? state.pickedPackages.add(c.dataset.package) : state.pickedPackages.delete(c.dataset.package); updateSummary(); });
 $("nTestSearch").addEventListener("input", renderTestPicker);
 $("nTests").addEventListener("change", event => { const c = event.target.closest("[data-test]"); if (!c) return; c.checked ? state.picked.add(c.dataset.test) : state.picked.delete(c.dataset.test); updateSummary(); });
+$("nUrgent").addEventListener("change", renderTestPicker);
 $("nHome").addEventListener("change", () => { $("nAddrBox").hidden = $("nHome").value !== "1"; });
 function currentBill() {
   const chosen = state.tests.filter(t => state.picked.has(t.id)), packages = state.profiles.filter(p => state.pickedPackages.has(p.id));
-  return { chosen, packages, bill: computeBill([...chosen.map(t => ({ mrp: Number(t.price), qty: 1, gstPercent: Number(t.gstPercent) })), ...packages.map(p => ({ mrp: Number(p.price), qty: 1, gstPercent: Number(p.gstPercent) || 0 }))], { billDiscountPercent: Math.min(100, Math.max(0, Number($("nDisc").value) || 0)) }) };
+  return { chosen, packages, bill: computeBill([...chosen.map(t => ({ mrp: sellPrice(t, { today: todayIST(), emergency: $("nUrgent").value === "1" }).amount, qty: 1, gstPercent: Number(t.gstPercent) })), ...packages.map(p => ({ mrp: Number(p.price), qty: 1, gstPercent: Number(p.gstPercent) || 0 }))], { billDiscountPercent: Math.min(100, Math.max(0, Number($("nDisc").value) || 0)) }) };
 }
 function updateSummary() {
   const { chosen, packages, bill } = currentBill(), names = [...packages.map(p => `${p.name} (package)`), ...chosen.map(t => t.name)];
@@ -223,7 +227,7 @@ for (const id of ["nDisc", "nAmount"]) $(id).addEventListener("input", updateSum
 $("nForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
   const { bill } = currentBill();
   const amount = $("nAmount").value === "" ? bill.totals.total : Number($("nAmount").value);
-  const r = await api("/orders", { patientId: $("nPatient").value, testIds: [...state.picked], profileIds: [...state.pickedPackages], referredBy: $("nRef").value, homeCollection: $("nHome").value === "1", collectionAddress: $("nAddr").value, discountPercent: Number($("nDisc").value) || 0, reason: $("nWhy").value, payment: { amount, mode: $("nMode").value, reference: $("nPayRef").value } });
+  const r = await api("/orders", { patientId: $("nPatient").value, testIds: [...state.picked], profileIds: [...state.pickedPackages], referredBy: $("nRef").value, emergency: $("nUrgent").value === "1", homeCollection: $("nHome").value === "1", collectionAddress: $("nAddr").value, discountPercent: Number($("nDisc").value) || 0, reason: $("nWhy").value, payment: { amount, mode: $("nMode").value, reference: $("nPayRef").value } });
   state.picked.clear(); state.pickedPackages.clear(); renderPackagePicker(); $("nForm").reset(); $("nPatient").value = ""; $("nPatientChosen").textContent = ""; $("nAddrBox").hidden = true; renderTestPicker();
   notify(`Order registered. Sample number ${r.sampleNo}. Bill ${r.bill.receiptNo}.`, true); showBill({ id: r.bill.id, ...r.bill });
 }); });
@@ -289,6 +293,7 @@ const catalogue = initCatalogue({ $, esc, inr, notify, api, guarded, getTests: (
 
 /* ================= samples and results (see lab-bench.js) ================= */
 const bench = initBench({ $, esc, notify, api, guarded, todayIST, canEnter: () => lcan("lab.results"), canVerify: () => lcan("lab.verify"), canApprove: () => lcan("lab.approve") });
+const prices = initPrices({ $, esc, notify, api, guarded, inr });
 const design = initDesign({ $, esc, notify, api, guarded });
 const dashboard = initDashboard({ $, esc, api, inr, lcan, showTab, notify });
 const team = initTeam({ $, esc, notify, api: (path, body, method) => platformApi(path, body, method), guarded, getBusiness: () => state.business, labRoleName });

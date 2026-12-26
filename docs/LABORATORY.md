@@ -139,6 +139,20 @@ The expiry day itself is still a working day. A trial is recorded as `trialEndsO
 
 Tests: `test/lab-subscription-core.test.mjs` (6) and `test/lab-superadmin-api.test.mjs` (7); the lab API and rules tests were updated for read-only mode and the Super Admin assertions.
 
+## Master catalogue and price lists (Phase A of the integration plan)
+**One master catalogue, many laboratories, each with its own prices.** Super Admin keeps a platform-wide catalogue in `labMaster/{code}` (tests, parameters, units, ranges, formulas, list price, a `sourceId` for traceability). The rules close it to every browser, Super Admin included; only `/api/superadmin/lab-master/*` reads or writes it, and every change is audited.
+
+| Who | What |
+|---|---|
+| Super Admin → *Master catalogue* | Import a JSON or CSV file (up to 1000 tests per file, **Check file** first), see totals (tests, categories, parameters, formulas, priced/unpriced), search and switch tests on or off, change list prices in bulk with a reason, export the catalogue (the export imports back as "no change"), and read the reconciliation of the last imports |
+| Laboratory → *Price list* | **Add tests from master** (copies the definition, starts at the master price, never overwrites the lab's own tests; a master code that matches a lab's own test is reported and skipped), **Update definitions from master** (keeps the lab's price, GST and on/off choice; a test whose parameters the lab edited is "detached" and left alone), edit prices inline, bulk change by percent/add/set with rounding, put added tests back on the master price, download and re-upload the price list as CSV (opens in Excel), and read each test's price history |
+
+**Import rules.** Repeatable: the same code updates in place; an unchanged definition is left alone (content hash); a changed definition raises `version` and keeps the previous one in `labMaster/{code}/revisions/{version}`; an existing master price moves only if "update prices" is ticked. Duplicate codes in one file and invalid rows are counted and listed (first 200); a real run refuses a file with problems unless told to skip them. Every real run writes `labMasterImports/{id}` (total, created, updated, unchanged, duplicates, failed, source, who, when). Nothing is deleted.
+
+**Price fields on a lab's test** (`restaurants/{id}/lab_tests/{testId}`): `price` (what billing uses), `masterPrice` and `masterCode`/`masterVersion` (reference only), `discountPercent`, `offerPrice` with optional `offerFrom`/`offerTo`, `emergencyPrice`, `pendingPrice` with `pendingFrom` (effective date), `gstPercent`, `active`. Billing charges `sellPrice()` (`public/js/lab-price-core.js`): emergency price when the order is marked urgent, else the offer inside its dates, else the standing discount, else the price. The order and bill keep the price charged, so later changes never rewrite history. Every price change needs a reason and is recorded in `labData/{id}/lab_pricehistory` (closed to browsers) and the audit log. Only a manager or the owner can change prices.
+
+**Not in this phase:** report templates, the formula registry and editor (Phase B), microbiology, doctors/expenses. Imported clinical content (ranges, units, formulas) comes only from the file the platform owner supplies and must be checked by a qualified person before use.
+
 ## Not built
 Printed-report wording has not had legal or clinical review; the laboratory is responsible for its own report content. Analyzer integration; report sharing/WhatsApp; patient login; multi-branch collection centres; referral-doctor commissions; reagent and stock; credit accounts for corporate clients; barcode/label printing (the Bridge can print slips, but this app is not wired to it yet).
 

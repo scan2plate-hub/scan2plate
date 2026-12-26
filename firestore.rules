@@ -323,6 +323,10 @@ service cloud.firestore {
     // Patients, orders and bills (labData/{businessId}/lab_*). Closed to every browser, owners included: read and
     // written only by /api/lab, which limits each read to a role and logs it. Not under restaurants/{id}/ because
     // the owner's wildcard grant there cannot be cancelled by a deny. The test catalogue stays readable by staff.
+    // The master test catalogue and its import reports: platform data, read and written only by the Super Admin API.
+    match /labMaster/{document=**} { allow read, write: if false; }
+    match /labMasterImports/{document=**} { allow read, write: if false; }
+
     match /labData/{document=**} {
       allow read, write: if false;
     }

@@ -57,13 +57,15 @@ import {
 } from "../public/js/lab-core.js";
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
 import { canVerify, canApprove, isLocked, validateReportSettings, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
+import { mountLabPrices } from "./lab-master.js";
+import { sellPrice } from "../public/js/lab-price-core.js";
 import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE_REASON_MIN, buildSheet, validateValue } from "../public/js/lab-results-core.js";
 
 // Patients, orders and bills hold personal data. They live OUTSIDE restaurants/{id}/ because the rules give a business's
 // owner access to everything under that path and a deny cannot cancel a grant. Under labData/ the rules allow no browser
 // at all, so every read comes through this API. The test catalogue and counters hold no personal data and stay put.
 // lab_testdefs (a test's parameters and reference ranges) is API-only too: it is read on demand, so the live catalogue list stays small.
-const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds"]);
+const PRIVATE = new Set(["lab_patients", "lab_orders", "lab_bills", "lab_testdefs", "lab_samples", "lab_results", "lab_reports", "lab_settings", "lab_ledger", "lab_refunds", "lab_pricehistory"]);
 const col = (id, name) => (PRIVATE.has(name) ? `labData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -130,14 +132,15 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     const sendsParameters = Array.isArray(req.body.parameters);
     if (id) {
       const refs = testRefs(db, businessId, id);
-      if (!(await refs.list.get()).exists) throw fail(404, "Test not found.");
+      const existingList = await refs.list.get();
+      if (!existingList.exists) throw fail(404, "Test not found.");
       const before = await refs.def.get();
       const previous = before.exists ? before.data() : {};
       const parameters = sendsParameters ? checked.value.parameters : previous.parameters || [];
       const version = (Number(previous.version) || 0) + 1;
       const value = { ...checked.value, parameters };
       const batch = db.batch();
-      batch.set(refs.list, { ...listFields(value), version, updatedAt: now }, { merge: true });      // orders already placed keep the price they were placed at
+      batch.set(refs.list, { ...listFields(value), version, updatedAt: now, ...(sendsParameters && existingList.data().masterCode ? { masterDetached: true } : {}) }, { merge: true });      // a laboratory that edits an adopted test's parameters is no longer synced from the master      // orders already placed keep the price they were placed at
       batch.set(refs.def, { parameters, version, updatedAt: now, updatedBy: req.user.uid }, { merge: true });
       await batch.commit();
       await audit(db, businessId, "test_updated", req, role, { id, version });
@@ -202,6 +205,8 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
     await audit(db, businessId, "catalogue_imported", req, role, { created, updated, skipped: prepared.invalid });
     res.json({ success: true, dryRun: false, created, updated, skipped: prepared.invalid, problems });
   }));
+
+  mountLabPrices({ router, limiter, verifyUser, guard, run, audit, col, todayIST, FieldValue, testRefs });
 
   /* ---------- profiles and packages ---------- */
   router.post("/profiles", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
@@ -395,7 +400,7 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       }
       if (chosen.length + included.length > MAX_TESTS_PER_ORDER) throw fail(400, `An order can have at most ${MAX_TESTS_PER_ORDER} tests including those in packages.`);
       const computed = computeBill([
-        ...chosen.map(t => ({ name: t.name, mrp: Number(t.price), qty: 1, gstPercent: Number(t.gstPercent) })),
+        ...chosen.map(t => ({ name: t.name, mrp: sellPrice(t, { today, emergency: body.emergency === true }).amount, qty: 1, gstPercent: Number(t.gstPercent) })),
         ...packages.map(pkg => ({ name: `${pkg.name} (package)`, mrp: Number(pkg.price), qty: 1, gstPercent: Number(pkg.gstPercent) || 0 }))
       ], { billDiscountPercent: discountPercent });
       const total = computed.totals.total;
@@ -408,10 +413,10 @@ export function createLabRouter({ getFirestore, FieldValue, verifyUser, limiter 
       const billNo = Number(billSeq.exists ? billSeq.data().next : 1) || 1, sampleNumber = Number(sampleSeq.exists ? sampleSeq.data().next : 1) || 1, now = FieldValue.serverTimestamp(), patient = patientSnap.data();
       tx.set(billCounter, { next: billNo + 1, updatedAt: now }, { merge: true });
       tx.set(sampleCounter, { next: sampleNumber + 1, date: today, updatedAt: now }, { merge: true });
-      const snapshot = [...chosen, ...included].map(t => ({ ...(t.packageId ? { packageId: t.packageId } : {}), id: t.id, name: t.name, code: t.code || "", price: t.price, gstPercent: t.gstPercent, hsn: t.hsn || "", sampleType: t.sampleType, fasting: t.fasting === true, turnaroundHours: t.turnaroundHours }));
+      const snapshot = [...chosen, ...included].map(t => ({ ...(t.packageId ? { packageId: t.packageId } : {}), id: t.id, name: t.name, code: t.code || "", price: chosen.includes(t) ? sellPrice(t, { today, emergency: body.emergency === true }).amount : t.price, gstPercent: t.gstPercent, hsn: t.hsn || "", sampleType: t.sampleType, fasting: t.fasting === true, turnaroundHours: t.turnaroundHours }));
       const receiptNo = invoiceNumber(prefix, fy, billNo);
       bill = {
-        receiptNo, date: today, status: "open", orderId: orderRef.id, patientId, labNo: patient.labNo, patientName: patient.name,
+        receiptNo, date: today, status: "open", emergency: body.emergency === true, orderId: orderRef.id, patientId, labNo: patient.labNo, patientName: patient.name,
         packages: packages.map(pkg => ({ id: pkg.id, name: pkg.name, price: pkg.price, gstPercent: pkg.gstPercent || 0, testIds: pkg.testIds })),
         lines: computed.lines.map(l => ({ name: l.name, mrp: l.mrp, gstPercent: l.gstPercent, net: l.net, taxable: l.taxable, cgst: l.cgst, sgst: l.sgst })), discountPercent, concessionReason: discountPercent > 0 ? clean(body.reason, 200) : "",
         totals: computed.totals, total, payments, paid: money.paid, balance: money.balance, paymentState: money.state,
