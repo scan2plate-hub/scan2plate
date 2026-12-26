@@ -92,7 +92,12 @@ function collectionRef(prefix, filters = [], max = Infinity, group = false) {
 
 const firestore = {
   collection: name => collectionRef(name),
-  collectionGroup: name => collectionRef(name, [], Infinity, true),
+  // Set failures.collectionGroup to mimic production Firestore refusing a collection-group query whose index is not deployed.
+  collectionGroup: name => {
+    const ref = collectionRef(name, [], Infinity, true);
+    if (!failures.collectionGroup) return ref;
+    return new Proxy(ref, { get: (target, key) => key === "where" ? () => ({ get: async () => { throw Object.assign(new Error("9 FAILED_PRECONDITION: The query requires a COLLECTION_GROUP_ASC index for collection users and field uid."), { code: 9 }); } }) : target[key] });
+  },
   doc: path => refFor(path),
   batch: () => {
     const ops = [];
@@ -117,6 +122,7 @@ export const FieldValue = {
   delete: () => ({ __delete: true })
 };
 
+export const failures = { collectionGroup: false };
 export const knownAuthEmails = new Map();   // email -> uid, for getUserByEmail
 
 export function getAuth() {
