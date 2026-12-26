@@ -13,9 +13,9 @@
    1 year = 365 days when entered in those units: an approximation the lab
    chooses its bands around).
 ========================================================= */
-import { validateTest } from "./lab-core.js?v=s2p-4b0a07e3c507";
-import { GST_RATES } from "./billing-core.js?v=s2p-4b0a07e3c507";
-import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-4b0a07e3c507";
+import { validateTest } from "./lab-core.js?v=s2p-5a967d4b9680";
+import { GST_RATES } from "./billing-core.js?v=s2p-5a967d4b9680";
+import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-5a967d4b9680";
 
 export const PARAM_KINDS = ["number", "text", "choice"];
 export const SEXES = ["any", "male", "female"];
@@ -126,7 +126,7 @@ export function validateParameter(input = {}) {
     ranges.push(r.value);
   }
   if (findRangeOverlap(ranges)) return { ok: false, error: `${name}: two ranges for the same sex cover the same ages.` };
-  return { ok: true, value: { name, code: codeOf(input.code || name), kind, unit: kind === "number" ? text(input.unit, 20) : "", decimals: kind === "number" ? decimals : 0, choices, ranges, heading: text(input.heading, 80), formula: kind === "number" ? String(input.formula ?? "").trim().slice(0, MAX_FORMULA_LENGTH + 1) : "" } };
+  return { ok: true, value: { name, code: codeOf(input.code || name), kind, unit: kind === "number" ? text(input.unit, 20) : "", decimals: kind === "number" ? decimals : 0, choices, ranges, heading: text(input.heading, 80), formula: kind === "number" ? String(input.formula ?? "").trim().slice(0, MAX_FORMULA_LENGTH + 1) : "", ...(kind === "number" && input.formula && input.formulaId ? { formulaId: text(input.formulaId, 60), formulaVersion: Number.isInteger(Number(input.formulaVersion)) && Number(input.formulaVersion) > 0 ? Number(input.formulaVersion) : 1 } : {}) } };
 }
 
 /** A test: the existing front-office fields plus category, preparation, method and parameters. */

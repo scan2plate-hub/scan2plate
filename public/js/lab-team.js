@@ -1,6 +1,6 @@
 /* Team tab (owner and administrators): who works in this laboratory and what each laboratory role may do.
    The role table is generated from the same permission definitions the server enforces, so it cannot drift from them. */
-import { LAB_ROLES, LAB_ROLE_LABEL, LAB_PERMISSIONS, LAB_PERMISSION_LABEL, labCan } from "./rbac.js?v=s2p-4b0a07e3c507";
+import { LAB_ROLES, LAB_ROLE_LABEL, LAB_PERMISSIONS, LAB_PERMISSION_LABEL, labCan } from "./rbac.js?v=s2p-5a967d4b9680";
 
 export function initTeam({ $, esc, notify, api, guarded, getBusiness, labRoleName }) {
   const ui = { members: [] };

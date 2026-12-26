@@ -38,7 +38,7 @@
    literal: the locks are deleted, and the night is immediately
    sellable again.
 ========================================================= */
-import { nightsOf, asStayDate, normalizeReservationStatus, reservationHoldsRoom, RESERVATION_STATUS } from "./hotel-core.js?v=s2p-4b0a07e3c507";
+import { nightsOf, asStayDate, normalizeReservationStatus, reservationHoldsRoom, RESERVATION_STATUS } from "./hotel-core.js?v=s2p-5a967d4b9680";
 
 /** Separator chosen so it cannot occur in a date and is legal in a doc id. */
 const KEY_SEPARATOR = "__";

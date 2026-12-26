@@ -8,7 +8,7 @@
    call would never see it and the nav items would simply never appear with no
    clue why. A dynamic import inside the try catches that too, and says so. */
 function boot() {
-  import("./super-admin-billing.js?v=s2p-4b0a07e3c507")
+  import("./super-admin-billing.js?v=s2p-5a967d4b9680")
     .then(module => module.mountSuperAdminBilling())
     .catch(error => {
       // A failure here must never take down the rest of the console, but it

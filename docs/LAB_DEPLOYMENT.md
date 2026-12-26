@@ -70,3 +70,10 @@ Runs the real backend code against the in-memory stub and checks the laboratory 
 3. Super Admin → Master catalogue → choose the file → **Check file** → read the counts → Import. Keep the file and the saved report.
 4. In a demo laboratory: Price list → *Add tests from master*, change one price, place an order, check the bill, check the price history.
 5. Rollback: the master import never deletes. To undo a bad import, import the previous export (it restores definitions; earlier versions are in `labMaster/{code}/revisions`). A laboratory's own prices are never changed by the master.
+
+## Formula registry (Phase B)
+1. Deploy the Firestore rules first (`labFormulas/*` is closed to every browser), then redeploy the backend.
+2. Super Admin → Formulas → choose the formulas file → **Check file** → read the counts → Import. Every imported formula is `source_verified`, not validated.
+3. A qualified person reviews each formula and its worked examples; Super Admin presses **Mark validated** and enters that person's name. Do this only for formulas you intend to use.
+4. **Apply to master tests** on a validated version: read the dry-run list (applied, already current, skipped and why), confirm. Then in a demo laboratory: Price list → *Update definitions from master*, enter sample values for a test with a calculated parameter and check the calculated result and its flag.
+5. Rollback: retire the version (it can no longer be applied). Tests it was applied to keep their formula; revert one by applying an earlier validated version with *replace* ticked, or restore the earlier master definition from `labMaster/{code}/revisions`. Laboratories that already synced keep the formula until they sync again.

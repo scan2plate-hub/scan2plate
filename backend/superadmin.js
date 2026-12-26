@@ -35,6 +35,7 @@ import { validateCompany, companyChanges, COMPANY_FIELDS } from "../public/js/co
 import { labSubscription, planTrial, addDays, TRIAL_MAX_DAYS } from "../public/js/lab-subscription-core.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
 import { mountMasterAdmin } from "./lab-master.js";
+import { mountFormulaAdmin } from "./lab-formulas.js";
 
 const PLATFORM = "__platform__";
 const SCAN_LIMIT = 2000;
@@ -333,5 +334,6 @@ export function createSuperAdminRouter({ getFirestore, getAuth, FieldValue }) {
   }));
 
   mountMasterAdmin({ router, getFirestore, FieldValue, run, audit });
+  mountFormulaAdmin({ router, getFirestore, FieldValue, run, audit });
   return router;
 }

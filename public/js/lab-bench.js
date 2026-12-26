@@ -1,7 +1,7 @@
 /* Laboratory bench: the day's samples (collect, receive, process, complete, reject, recollect), barcode labels, and result entry.
    The rules (sample states, formulas, ranges, flags, barcode) live in lab-results-core.js, shared with the server, which
    recomputes and enforces everything: what this screen shows while typing is only a preview of the server's numbers. */
-import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-4b0a07e3c507";
+import { buildSheet, FLAG_LABEL, nextSampleStatus, code39Svg, code39Valid } from "./lab-results-core.js?v=s2p-5a967d4b9680";
 
 const STEP = { pending: "Collected", collected: "Received", received: "Start processing", processing: "Complete" };
 const TO = { pending: "collected", collected: "received", received: "processing", processing: "completed" };
@@ -113,7 +113,7 @@ export function initBench({ $, esc, notify, api, guarded, todayIST, canEnter, ca
       const input = r.calculated ? `<strong data-calc="${esc(r.code)}">${r.value === null ? "—" : esc(r.value)}</strong>${r.note ? `<br><small>${esc(r.note)}</small>` : ""}`
         : r.kind === "choice" ? `<select data-code="${esc(r.code)}" ${editable ? "" : "disabled"}><option value=""></option>${r.choices.map(c => `<option ${String(entered[r.code]) === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`
         : `<input data-code="${esc(r.code)}" ${r.kind === "number" ? 'inputmode="decimal"' : 'maxlength="200"'} value="${esc(entered[r.code] ?? "")}" ${editable ? "" : "disabled"} aria-label="${esc(r.name)}" />`;
-      return `<tr><td><strong>${esc(r.name)}</strong>${r.calculated ? ' <small>calculated</small>' : ""}</td><td>${input}</td><td>${esc(r.unit)}</td><td>${rangeText(r.range)}</td><td>${flagTag(r)}</td></tr>`;
+      return `<tr><td><strong>${esc(r.name)}</strong>${r.calculated ? ` <small class="lab-calc" title="${esc(r.formula ? `Calculated by the system, not typed: ${r.formula}${r.formulaId ? ` (${r.formulaId} v${r.formulaVersion})` : ""}` : "Calculated by the system, not typed")}">calculated ƒ</small>` : ""}</td><td>${input}</td><td>${esc(r.unit)}</td><td>${rangeText(r.range)}</td><td>${flagTag(r)}</td></tr>`;
     }).join("");
     if (active) $("rRows").querySelector(`[data-code="${CSS.escape(active)}"]`)?.focus();
     const changed = Object.keys(ui.rc.saved).some(code => ui.rc.saved[code] !== undefined && ui.rc.saved[code] !== "" && String(entered[code] ?? "") !== String(ui.rc.saved[code]));

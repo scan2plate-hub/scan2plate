@@ -16,6 +16,7 @@
       <button data-tab="businesses">Businesses</button>
       <button data-tab="labs">Laboratories</button>
       <button data-tab="master">Master catalogue</button>
+      <button data-tab="formulas">Formulas</button>
       <button data-tab="company">Company details</button>
       <button data-tab="products">Products &amp; staging</button>
       <button data-tab="invoices">Invoices</button>
@@ -111,6 +112,59 @@
       <div class="ph-card"><h2>Recent imports</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>When</th><th>Source</th><th class="r">Rows</th><th class="r">Created</th><th class="r">Updated</th><th class="r">Unchanged</th><th class="r">Duplicates</th><th class="r">Failed</th></tr></thead><tbody id="mtImports"></tbody></table></div></div>
     </section>
 
+    <section data-panel="formulas" hidden>
+      <div class="ph-card">
+        <h2>Calculation formulas</h2>
+        <p class="ph-muted">Every automatic calculation is registered here with its inputs, expression, conditions, population, rounding and worked examples. A formula is <strong>never edited in place</strong>: a change is a new version. Only a <strong>validated</strong> version (approved by a named qualified person, with every worked example passing) can be applied to master catalogue tests. An import never changes a formula that already has a validated version. Nothing here is medical advice: the content comes from the file or person that registered it.</p>
+        <div id="fmTotals" class="ph-kpis"></div>
+        <div class="ph-inline"><input id="fmQ" type="search" placeholder="Search id, name, output or panel" aria-label="Search formulas" /><select id="fmStatus" aria-label="Status"><option value="">All statuses</option><option value="draft">Draft</option><option value="source_verified">Source verified (awaiting validation)</option><option value="validated">Validated</option><option value="retired">Retired</option></select><button id="fmNew" class="ph-btn" type="button">+ New formula</button></div>
+        <p id="fmCount" class="ph-muted" role="status"></p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Id</th><th>Name</th><th>Output</th><th>Latest</th><th>Status</th><th>Validated</th><th></th></tr></thead><tbody id="fmRows"></tbody></table></div>
+      </div>
+      <div class="ph-card">
+        <h2>Import formulas</h2>
+        <p class="ph-muted">A JSON list of formulas. Each enters as <em>source verified</em>, never validated. <strong>Check file</strong> changes nothing.</p>
+        <input id="fmFile" type="file" accept=".json,application/json" aria-label="Formulas file" />
+        <p id="fmOut" class="ph-muted" role="status"></p>
+        <div class="ph-actions"><button id="fmGo" class="ph-btn" type="button" disabled>Import</button></div>
+      </div>
+      <div class="ph-card" id="fmDetail" hidden></div>
+      <form class="ph-card" id="fmForm" hidden>
+        <h2 id="fmFormTitle">New formula</h2>
+        <p class="ph-muted">Inputs and examples are JSON. Inputs: <code>[{"code":"PART_A","unit":"u","aliases":["A"]}]</code>. Examples: <code>[{"inputs":{"PART_A":6},"context":{"sex":"female","ageYears":30},"expected":2}]</code> (expected empty/null means "not calculable"). The expression can use + - * / ^, comparisons, IF, AND, OR, NOT, MIN, MAX, ABS, ROUND, SQRT, LN, LOG10, EXP, NA("reason"), and AGE, AGE_DAYS, IS_MALE, IS_FEMALE.</p>
+        <div class="ph-grid three">
+          <div><label for="ffId">Formula id *</label><input id="ffId" maxlength="60" /></div>
+          <div><label for="ffName">Name *</label><input id="ffName" maxlength="100" /></div>
+          <div><label for="ffPanel">Panel</label><input id="ffPanel" maxlength="60" /></div>
+          <div><label for="ffOut">Output code *</label><input id="ffOut" maxlength="40" /></div>
+          <div><label for="ffUnit">Output unit</label><input id="ffUnit" maxlength="30" /></div>
+          <div><label for="ffPrec">Decimals</label><input id="ffPrec" type="number" min="0" max="6" value="2" /></div>
+        </div>
+        <label for="ffExpr">Expression (what the system runs)</label><textarea id="ffExpr" rows="3" maxlength="600"></textarea>
+        <label for="ffText">Formula in words or symbols (what people read) *</label><input id="ffText" maxlength="300" />
+        <div class="ph-grid three">
+          <div><label for="ffCond">Required conditions</label><input id="ffCond" maxlength="400" /></div>
+          <div><label for="ffPop">Applicable population</label><input id="ffPop" maxlength="300" /></div>
+          <div><label for="ffRef">Reference range note</label><input id="ffRef" maxlength="300" /></div>
+          <div><label for="ffInterp">Interpretation note</label><input id="ffInterp" maxlength="400" /></div>
+          <div><label for="ffVal">Validation rules</label><input id="ffVal" maxlength="400" /></div>
+          <div><label for="ffLim">Limitations</label><input id="ffLim" maxlength="400" /></div>
+          <div><label for="ffSrcT">Source title</label><input id="ffSrcT" maxlength="200" /></div>
+          <div><label for="ffSrcU">Source link (https)</label><input id="ffSrcU" maxlength="300" /></div>
+        </div>
+        <label for="ffInputs">Inputs (JSON)</label><textarea id="ffInputs" rows="4"></textarea>
+        <label for="ffExamples">Worked examples (JSON)</label><textarea id="ffExamples" rows="5"></textarea>
+        <label for="ffNote">Change note *</label><input id="ffNote" maxlength="200" />
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save as new version</button><button class="ph-btn ghost" type="button" id="ffCancel">Cancel</button></div>
+      </form>
+      <div class="ph-card">
+        <h2>Try an expression</h2>
+        <div class="ph-grid three"><div><label for="tcExpr">Expression</label><input id="tcExpr" /></div><div><label for="tcInputs">Inputs (JSON)</label><input id="tcInputs" placeholder='{"A": 6, "B": 3}' /></div><div><label for="tcCtx">Patient (JSON)</label><input id="tcCtx" placeholder='{"sex":"female","ageYears":30}' /></div></div>
+        <p id="tcOut" class="ph-muted" role="status"></p>
+        <div class="ph-actions"><button id="tcRun" class="ph-btn ghost" type="button">Calculate</button></div>
+      </div>
+    </section>
+
     <section data-panel="company" hidden>
       <form id="coForm" class="ph-card">
         <h2>Company details</h2>
@@ -166,6 +220,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="./js/super-admin-platform.js?v=s2p-4b0a07e3c507"></script>
+  <script type="module" src="./js/super-admin-platform.js?v=s2p-5a967d4b9680"></script>
 </body>
 </html>

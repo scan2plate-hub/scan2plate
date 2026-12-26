@@ -1,9 +1,9 @@
-import { auth } from "./firebase.js?v=s2p-4b0a07e3c507";
+import { auth } from "./firebase.js?v=s2p-5a967d4b9680";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-4b0a07e3c507";
-import { $, esc, notify } from "./counter-ui.js?v=s2p-4b0a07e3c507";
-import { parseCsv } from "./lab-catalogue-core.js?v=s2p-4b0a07e3c507";
-import { COMPANY_FIELDS } from "./company-core.js?v=s2p-4b0a07e3c507";
+import { getBackendBaseUrl } from "./common.js?v=s2p-5a967d4b9680";
+import { $, esc, notify } from "./counter-ui.js?v=s2p-5a967d4b9680";
+import { parseCsv } from "./lab-catalogue-core.js?v=s2p-5a967d4b9680";
+import { COMPANY_FIELDS } from "./company-core.js?v=s2p-5a967d4b9680";
 
 const state = { busy: false, products: [], company: null };
 const LABEL = { legalName: "Registered company name", brand: "Brand", tagline: "Tagline", website: "Website (https)", gstin: "GSTIN", pan: "PAN", cin: "CIN", tan: "TAN", address: "Registered address", email: "Contact email", supportEmail: "Support email", phone: "Phone" };
@@ -38,6 +38,7 @@ function showTab(name) {
   if (name === "audit") loadAudit();
   if (name === "labs") loadLabs();
   if (name === "master") loadMaster().catch(e => notify(e.message));
+  if (name === "formulas") loadFormulas().catch(e => notify(e.message));
   if (name === "categories") loadCategories();
   if (name === "invoices") { loadInvoiceSettings().catch(e => notify(e.message)); loadInvoiceBook().catch(e => notify(e.message)); }
 }
@@ -297,4 +298,94 @@ $("mpPreview").addEventListener("click", event => guarded(event.target, async ()
 $("mpApply").addEventListener("click", event => guarded(event.target, async () => {
   if (!confirm("Change these master prices? Laboratories keep the prices they have set.")) return;
   const r = await api("/lab-master/prices", priceBody(false)); notify(`${r.changed} master prices changed.`, true); $("mpApply").disabled = true; $("mpOut").textContent = ""; await loadMaster();
+}));
+
+
+/* ================= calculation formulas ================= */
+const FM_STATUS = { draft: ["Draft", ""], source_verified: ["Source verified, awaiting validation", "warn"], validated: ["Validated", "ok"], retired: ["Retired", "bad"] };
+const fm = { open: null, rows: null, filename: "" };
+const fmBadge = st => { const [label, tone] = FM_STATUS[st] || [st, ""]; return `<span class="ph-tag ${tone}">${esc(label)}</span>`; };
+async function loadFormulas() {
+  const qs = new URLSearchParams({ q: $("fmQ").value.trim(), status: $("fmStatus").value });
+  const r = await api(`/lab-formulas?${qs}`);
+  $("fmTotals").innerHTML = [["Formulas", r.totals.formulas], ["Executable", r.totals.executable], ["Validated", r.totals.validated], ["Awaiting validation", r.byStatus.source_verified || 0], ["Draft", r.byStatus.draft || 0]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  $("fmCount").textContent = `${r.formulas.length} shown`;
+  $("fmRows").innerHTML = r.formulas.map(f => `<tr><td>${esc(f.id)}</td><td>${esc(f.name)}${f.executable ? "" : ' <span class="ph-tag">text only</span>'}</td><td>${esc(f.outputCode)}${f.outputUnit ? ` (${esc(f.outputUnit)})` : ""}</td><td>v${esc(f.latest)}</td><td>${fmBadge(f.latestStatus)}</td><td>${f.latestValidated ? `v${esc(f.latestValidated)}` : "—"}</td><td><button class="ph-btn ghost small" data-fm-open="${esc(f.id)}" type="button">Open</button></td></tr>`).join("") || '<tr><td colspan="7" class="ph-muted">No formulas yet.</td></tr>';
+}
+for (const id of ["fmQ", "fmStatus"]) $(id).addEventListener("input", () => loadFormulas().catch(e => notify(e.message)));
+async function openFormula(id) {
+  const r = await api(`/lab-formulas/${encodeURIComponent(id)}`); fm.open = r;
+  const box = $("fmDetail"); box.hidden = false;
+  const line = (l, v) => v ? `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>` : "";
+  box.innerHTML = `<div class="ph-head"><h2>${esc(r.formula.id)} · ${esc(r.formula.name)}</h2><span><button class="ph-btn ghost small" id="fmClose" type="button">Close</button></span></div>` + r.versions.map(v => `
+    <div class="ph-card" style="margin:8px 0"><div class="ph-head"><h3>Version ${esc(v.version)} ${fmBadge(v.status)}</h3><span>
+      ${["draft", "source_verified"].includes(v.status) && v.expression ? `<button class="ph-btn small" data-fm-validate="${esc(v.version)}" type="button">Mark validated…</button>` : ""}
+      ${v.status === "validated" ? `<button class="ph-btn small" data-fm-apply="${esc(v.version)}" type="button">Apply to master tests…</button>` : ""}
+      ${v.status !== "retired" ? `<button class="ph-btn ghost small" data-fm-retire="${esc(v.version)}" type="button">Retire…</button>` : ""}
+      <button class="ph-btn ghost small" data-fm-revise="${esc(v.version)}" type="button">Revise (new version)…</button></span></div>
+      <table class="ph-table"><tbody>${line("In words", v.formulaText)}${line("Expression", v.expression || "(none: text only, cannot be applied)")}${line("Output", `${v.outputCode} ${v.outputUnit || ""}, ${v.precision} decimals`)}${line("Inputs", v.inputs.map(i => `${i.code}${i.unit ? ` (${i.unit})` : ""}${i.aliases?.length ? ` ≈ ${i.aliases.join("/")}` : ""}`).join(", "))}${line("Conditions", v.conditions)}${line("Applies to", v.population)}${line("Reference note", v.referenceNote)}${line("Interpretation", v.interpretation)}${line("Validation rules", v.validationRules)}${line("Limitations", v.limitations)}${line("Source", [v.sourceRef?.title, v.sourceRef?.url].filter(Boolean).join(" · "))}${line("Worked examples", v.examplesCheck ? `${v.examplesCheck.passed} of ${v.examplesCheck.total} pass${v.examplesCheck.failed.length ? ` (first failure: example ${v.examplesCheck.failed[0].example})` : ""}` : "")}${line("Change", v.changeNote)}${line("Validated by", v.validatedBy ? `${v.validatedBy}${v.validatedRole ? `, ${v.validatedRole}` : ""} on ${String(v.validatedAtIso || "").slice(0, 10)}${v.validationNote ? ` — ${v.validationNote}` : ""}` : "")}${line("Retired", v.retiredReason ? `${v.retiredReason} (${String(v.retiredAtIso || "").slice(0, 10)})` : "")}</tbody></table>
+      <div id="fmApply${esc(v.version)}" class="ph-muted"></div></div>`).join("");
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+$("fmRows").addEventListener("click", event => { const b = event.target.closest("[data-fm-open]"); if (b) guarded(b, () => openFormula(b.dataset.fmOpen)); });
+$("fmDetail").addEventListener("click", event => {
+  const t = event.target; if (t.id === "fmClose") { $("fmDetail").hidden = true; return; }
+  const id = fm.open?.formula.id; if (!id) return;
+  const n = t.dataset.fmValidate || t.dataset.fmApply || t.dataset.fmRetire || t.dataset.fmRevise;
+  if (t.dataset.fmValidate) guarded(t, async () => {
+    const by = prompt("Name of the qualified person who has checked this formula (required):", ""); if (!by) return;
+    const role = prompt("Their role or registration (optional):", "") || ""; const note = prompt("Validation note (optional):", "") || "";
+    await api(`/lab-formulas/${encodeURIComponent(id)}/versions/${n}/validate`, { validatedBy: by, validatedRole: role, note }); notify("Version validated.", true); await openFormula(id); await loadFormulas();
+  });
+  if (t.dataset.fmRetire) guarded(t, async () => { const reason = prompt("Reason for retiring this version:", ""); if (!reason) return; await api(`/lab-formulas/${encodeURIComponent(id)}/versions/${n}/retire`, { reason }); notify("Version retired.", true); await openFormula(id); await loadFormulas(); });
+  if (t.dataset.fmApply) guarded(t, async () => {
+    const dry = await api(`/lab-formulas/${encodeURIComponent(id)}/versions/${n}/apply`, { dryRun: true });
+    const sample = dry.results.slice(0, 8).map(x => `${x.code}: ${x.status === "apply" ? "will apply" : `skipped, ${x.reason}`}`).join("\n");
+    $(`fmApply${n}`).textContent = `${dry.willApply} test(s) would change, ${dry.unchanged} already current, ${dry.skipped} skipped.`;
+    if (!dry.willApply) return;
+    if (!confirm(`Apply version ${n} to ${dry.willApply} master test(s)?\n\n${sample}\n\nEach affected test becomes a new master version (the old one is kept). Laboratories get it when they press "Update definitions from master".`)) return;
+    const r = await api(`/lab-formulas/${encodeURIComponent(id)}/versions/${n}/apply`, {}); notify(`Applied to ${r.willApply} master test(s).`, true); $(`fmApply${n}`).textContent = `Applied to ${r.willApply} test(s); ${r.skipped} skipped.`;
+  });
+  if (t.dataset.fmRevise) openForm(fm.open.versions.find(v => String(v.version) === n), id);
+});
+function openForm(v, id) {
+  $("fmForm").hidden = false; $("fmFormTitle").textContent = id ? `Revise ${id} (creates version ${fm.open.formula.latest + 1})` : "New formula";
+  const x = v || { inputs: [], examples: [], precision: 2, sourceRef: {} };
+  $("ffId").value = id || ""; $("ffId").disabled = !!id;
+  const set = (k, val) => { $(k).value = val ?? ""; };
+  set("ffName", x.name); set("ffPanel", x.panel); set("ffOut", x.outputCode); set("ffUnit", x.outputUnit); set("ffPrec", x.precision); set("ffExpr", x.expression); set("ffText", x.formulaText);
+  set("ffCond", x.conditions); set("ffPop", x.population); set("ffRef", x.referenceNote); set("ffInterp", x.interpretation); set("ffVal", x.validationRules); set("ffLim", x.limitations); set("ffSrcT", x.sourceRef?.title); set("ffSrcU", x.sourceRef?.url);
+  set("ffInputs", JSON.stringify(x.inputs || [], null, 1)); set("ffExamples", JSON.stringify(x.examples || [], null, 1)); set("ffNote", ""); $("ffNote").required = true;
+  $("fmForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+$("fmNew").addEventListener("click", () => { fm.open = fm.open || null; $("fmForm").dataset.mode = "new"; openForm(null, ""); });
+$("ffCancel").addEventListener("click", () => { $("fmForm").hidden = true; });
+$("fmForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
+  let inputs, examples;
+  try { inputs = JSON.parse($("ffInputs").value || "[]"); examples = JSON.parse($("ffExamples").value || "[]"); } catch { throw new Error("Inputs and examples must be valid JSON."); }
+  const body = { id: $("ffId").value.trim(), name: $("ffName").value, panel: $("ffPanel").value, outputCode: $("ffOut").value, outputUnit: $("ffUnit").value, precision: $("ffPrec").value, expression: $("ffExpr").value, formulaText: $("ffText").value, conditions: $("ffCond").value, population: $("ffPop").value, referenceNote: $("ffRef").value, interpretation: $("ffInterp").value, validationRules: $("ffVal").value, limitations: $("ffLim").value, sourceRef: { title: $("ffSrcT").value, url: $("ffSrcU").value }, inputs, examples };
+  const revising = $("ffId").disabled;
+  if (revising) { const { id, ...changes } = body; await api(`/lab-formulas/${encodeURIComponent(body.id)}/revise`, { changes, changeNote: $("ffNote").value }); }
+  else await api("/lab-formulas", { ...body, changeNote: $("ffNote").value });
+  $("fmForm").hidden = true; notify("Saved as a new version. It needs validation before it can be applied.", true); await loadFormulas(); if (revising) await openFormula(body.id);
+}); });
+$("fmFile").addEventListener("change", () => {
+  const file = $("fmFile").files[0]; fm.rows = null; $("fmGo").disabled = true; $("fmOut").textContent = ""; if (!file) return;
+  guarded(null, async () => {
+    const rows = JSON.parse(await file.text()); if (!Array.isArray(rows)) throw new Error("The file must be a list of formulas.");
+    fm.rows = rows; fm.filename = file.name; const r = await api("/lab-formulas/import", { rows, dryRun: true });
+    $("fmOut").textContent = `Check: ${r.total} formulas: ${r.created} new, ${r.newVersion} new version, ${r.unchanged} unchanged, ${r.conflicts} already validated (left alone), ${r.duplicates} duplicates, ${r.failed} failed.${r.problems.length ? ` First problem: ${r.problems[0].id || `row ${r.problems[0].row}`}: ${r.problems[0].errors[0]}` : ""}`;
+    $("fmGo").disabled = !(r.created || r.newVersion);
+  });
+});
+$("fmGo").addEventListener("click", event => guarded(event.target, async () => {
+  if (!confirm("Import these formulas as 'source verified' (not validated)?")) return;
+  const r = await api("/lab-formulas/import", { rows: fm.rows, skipInvalid: true, source: fm.filename }); $("fmOut").textContent = `Imported: ${r.created} new, ${r.newVersion} new version, ${r.unchanged} unchanged, ${r.conflicts} left alone, ${r.failed + r.duplicates} skipped.`;
+  $("fmGo").disabled = true; $("fmFile").value = ""; fm.rows = null; await loadFormulas();
+}));
+$("tcRun").addEventListener("click", event => guarded(event.target, async () => {
+  let inputs = {}, context = {};
+  try { inputs = JSON.parse($("tcInputs").value || "{}"); context = JSON.parse($("tcCtx").value || "{}"); } catch { throw new Error("Inputs and patient must be valid JSON."); }
+  const r = await api("/lab-formulas/evaluate", { expression: $("tcExpr").value, inputs, context });
+  $("tcOut").textContent = r.ok ? `Result: ${r.value}` : `Not calculable: ${r.reason}`;
 }));
