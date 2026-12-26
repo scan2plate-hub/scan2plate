@@ -78,6 +78,15 @@ Tests: `test/lab-results-core.test.mjs` (12), `test/lab-results-api.test.mjs` (1
 
 **Report design** (Report design tab, manager and above). The laboratory enters its own name, address, contact lines, registration/accreditation wording, footer, logo (embedded PNG/JPEG under about 100 KB; no external URLs) and up to five signatories. Nothing is pre-filled and a report cannot be issued without a name and a signatory.
 
+**Layout, paper and numbering (Phase C).** The Report design tab also sets how a report *looks*, never what it says:
+- **Layout:** Scan2Plate standard (the original), Minimal clinical, Modern diagnostic, Traditional pathology, Hospital style, Classic letterhead. Same results, ranges and flags in all of them.
+- **Paper:** A4, A5 or Letter (the print dialog uses the same size). **Text size:** small, normal, large. **Accent colour** (hex).
+- **QR code** on or off. **Letterhead:** untick *Print the laboratory name, address and logo* when you print on pre-printed paper, and set the blank space (0 to 80 mm) left at the top.
+- **Report number prefix** (1 to 8 letters or digits, default `RPT`): `PREFIX/FY/000001`. It applies to the next new report; a report that already has a number keeps it, and every revision keeps its report's number.
+- *Preview with sample data* shows the layout with clearly made-up values, before anything is issued.
+- The layout is stored beside each issued report (not inside its frozen content), so a reprint looks as it was issued and a layout change alone never creates a revision. The report page lets staff switch layout or paper when viewing or printing; that changes nothing that is stored. A report issued before layouts existed prints in the standard layout.
+- Printing reads one stored document and renders it in the browser, so it needs no extra lookups.
+
 **Issuing.** An approver issues a report for an order. It includes the approved results, lists tests still pending, and is stored exactly as issued, so later catalogue or design changes never alter it. Report numbers are `RPT/<financial year>/<6 digits>`, gap-free per laboratory per year. If approved content changes, issuing again makes a new revision under the same number and marks the earlier one replaced; if nothing changed, no new report is made.
 
 **Printing.** `lab-report.html` renders a stored report as A4 with the browser's Print / Save as PDF; reprints are identical. Each report carries a QR code to `verify.html?t=<token>`. The public check (`GET /api/lab-verify/:token`, no login, rate-limited, never cached) says only whether the report is genuine and current: laboratory name, report number, revision and date, never patient details or results. Tokens are 128-bit random. The QR encoder (`public/js/lab-qr.js`, versions 1-6) was cross-checked against an independent decoder.

@@ -228,3 +228,27 @@ test("an order that already has results cannot be cancelled, so a report never e
   assert.equal(cancel.status, 409); assert.match(cancel.body.error, /Results have already been entered/);
   assert.equal((await post(`/orders/${x.order}/report`, {})).status, 201, "the report is unaffected");
 });
+
+test("layout and paper (Phase C): saved with the design, kept with each issued report, never part of the frozen results; prefix numbers new reports", async () => {
+  reset(); const x = await setup(); await approved(x);
+  assert.equal((await post("/settings/report", { ...DESIGN, template: "nope" })).status, 400);
+  assert.equal((await post("/settings/report", { ...DESIGN, paper: "B9" })).status, 400);
+  assert.equal((await post("/settings/report", { ...DESIGN, accent: "red" })).status, 400);
+  assert.equal((await get("/settings/report", OWNER)).body.settings.template, "standard", "an unset design reads as the standard layout");
+  assert.equal((await post("/settings/report", { ...DESIGN, template: "hospital-style", paper: "A5", accent: "#112233", reportPrefix: "lab7", showQr: false })).status, 200);
+  const saved = (await get("/settings/report", CASHIER)).body.settings;
+  assert.deepEqual([saved.template, saved.paper, saved.accent, saved.reportPrefix, saved.showQr], ["hospital-style", "A5", "#112233", "LAB7", false]);
+  const issued = await post(`/orders/${x.order}/report`, { signatoryId: "s1" });
+  assert.match(issued.body.reportNo, /^LAB7\/\d{4}-\d{2}\/000001$/);
+  const doc = store(`labData/${B}/lab_reports/${x.order}_r1`);
+  assert.deepEqual([doc.design.template, doc.design.paper], ["hospital-style", "A5"]);
+  assert.equal(JSON.stringify(doc.content).includes("hospital-style"), false, "layout is not in the frozen content, so changing it cannot create a revision or alter a result");
+  // the lab changes its layout later: the issued report still reports the layout it was issued with
+  await post("/settings/report", { ...DESIGN, template: "minimal-clinical", paper: "Letter", reportPrefix: "NEW" });
+  const again = (await get(`/orders/${x.order}/reports/1`)).body.report;
+  assert.deepEqual([again.design.template, again.design.paper], ["hospital-style", "A5"]);
+  assert.equal((await post(`/orders/${x.order}/report`, { signatoryId: "s1" })).status, 409, "a layout change alone is not a new revision");
+  // a report saved before layouts existed reads as the standard layout
+  admin.store.set(`labData/${B}/lab_reports/${x.order}_r1`, { ...doc, design: undefined });
+  assert.equal((await get(`/orders/${x.order}/reports/1`)).body.report.design.template, "standard");
+});

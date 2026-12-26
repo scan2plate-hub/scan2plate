@@ -107,3 +107,42 @@ test("printed HTML: every value is escaped, the logo must be an embedded image, 
   assert.match(good, /<img class="rp-logo" src="data:image\/png/); assert.match(good, /RPT\/2026-27\/000001-R1/); assert.match(good, /replaced by a newer report/);
   assert.match(good, /Results awaiting approval: Urine panel/); assert.match(good, /Dr Example/); assert.match(good, /Reg\. no\. R-1/);
 });
+
+/* ---------- layout, paper and numbering (Phase C): presentation only ---------- */
+import { REPORT_TEMPLATES, PAPER_SIZES, DEFAULT_DESIGN, normaliseDesign, designErrors } from "../public/js/lab-report-core.js";
+test("design: unknown or missing values fall back to the defaults, valid ones are kept", () => {
+  assert.deepEqual(normaliseDesign({}), DEFAULT_DESIGN);
+  assert.deepEqual(normaliseDesign(null ?? undefined), DEFAULT_DESIGN);
+  const d = normaliseDesign({ template: "hospital-style", paper: "A5", accent: "#112233", fontSize: "large", showQr: false, showLetterhead: false, letterheadSpace: 55.4, reportPrefix: "lab-9" });
+  assert.deepEqual(d, { template: "hospital-style", paper: "A5", accent: "#112233", fontSize: "large", showQr: false, showLetterhead: false, letterheadSpace: 55, reportPrefix: "LAB9" });
+  const bad = normaliseDesign({ template: "x", paper: "B9", accent: "red", fontSize: "huge", letterheadSpace: 500, reportPrefix: "!!" });
+  assert.deepEqual([bad.template, bad.paper, bad.accent, bad.fontSize, bad.letterheadSpace, bad.reportPrefix], ["standard", "A4", "#f39a2b", "normal", 80, "RPT"]);
+  assert.equal(REPORT_TEMPLATES.length, 6);
+});
+test("design: settings validation tells the user about unusable choices and stores the normalised design", () => {
+  const base = { labName: "Demo lab", signatories: [] };
+  for (const bad of [{ template: "x" }, { paper: "B9" }, { accent: "red" }, { fontSize: "huge" }, { reportPrefix: "A B" }, { letterheadSpace: 200 }]) assert.equal(validateReportSettings({ ...base, ...bad }).ok, false, JSON.stringify(bad));
+  const ok = validateReportSettings({ ...base, template: "classic-letterhead", paper: "Letter", accent: "#37B24D", reportPrefix: "ab12" });
+  assert.equal(ok.ok, true); assert.deepEqual([ok.value.template, ok.value.paper, ok.value.accent, ok.value.reportPrefix], ["classic-letterhead", "Letter", "#37b24d", "AB12"]);
+  assert.equal(validateReportSettings(base).value.template, "standard", "an old settings record without a design still works");
+  assert.equal(designErrors({}).length, 0);
+});
+test("report number prefix", () => {
+  assert.equal(reportNo("2026-27", 5), "RPT/2026-27/000005");
+  assert.equal(reportNo("2026-27", 5, "lab1"), "LAB1/2026-27/000005");
+  assert.equal(reportNo("2026-27", 5, "??"), "RPT/2026-27/000005");
+});
+test("every layout and paper renders the same results, escapes everything, and respects the letterhead and QR options", () => {
+  const content = { lab: { name: "Demo <b>lab</b>", address: "", phone: "", email: "", website: "", accreditation: "", footerNote: "", logo: "" }, patient: { name: "Sample", labNo: "1", gender: "Female", age: "30 Y", referredBy: "" }, order: { sampleNo: "S1", date: "2026-01-05", samples: [] }, tests: [{ name: "Test A", remarks: "", approvedOn: "", rows: [{ name: "Item", value: "12.3", unit: "u", range: "10 – 20", flag: "", flagged: false, critical: false, heading: "" }] }], pending: [], signatory: { name: "Signer", qualification: "", designation: "", regNo: "" } };
+  const meta = { reportNo: "RPT/2026-27/000001", revision: 1, issuedOn: "05 Jan 2026", qrSvg: "<svg id=qr></svg>", current: true };
+  for (const t of REPORT_TEMPLATES) for (const paper of Object.keys(PAPER_SIZES)) {
+    const html = renderReportHtml(content, { ...meta, design: { template: t.id, paper } });
+    assert.match(html, new RegExp(`rp-t-${t.id}`)); assert.match(html, new RegExp(`data-paper="${paper}"`));
+    assert.ok(html.includes("12.3") && html.includes("Signer") && html.includes("&lt;b&gt;lab&lt;/b&gt;") && !html.includes("<b>lab"));
+  }
+  assert.ok(!renderReportHtml(content, { ...meta, design: { showQr: false } }).includes("id=qr"));
+  const plain = renderReportHtml(content, { ...meta, design: { showLetterhead: false, letterheadSpace: 45 } });
+  assert.match(plain, /--rp-space:45mm/); assert.match(plain, /<header class="rp-top" hidden>/);
+  assert.match(renderReportHtml(content, meta), /--rp-space:0mm/);
+  assert.match(renderReportHtml(content, { ...meta, design: { accent: "javascript:alert(1)" } }), /--rp-accent:#f39a2b/, "an unusable colour never reaches the style attribute");
+});

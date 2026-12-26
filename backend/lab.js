@@ -56,7 +56,7 @@ import {
   canMove, labNo, sampleNo, FORWARD_STATUSES, MAX_PAYMENTS, MAX_TESTS_PER_ORDER
 } from "../public/js/lab-core.js";
 import { validateTestDefinition, listFields, prepareImport, validateProfile } from "../public/js/lab-catalogue-core.js";
-import { canVerify, canApprove, isLocked, validateReportSettings, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
+import { canVerify, canApprove, isLocked, validateReportSettings, normaliseDesign, reportNo as makeReportNo, isToken, stableStringify, buildReportContent } from "../public/js/lab-report-core.js";
 import { mountLabPrices } from "./lab-master.js";
 import { sellPrice } from "../public/js/lab-price-core.js";
 import { planSamples, canMoveSample, recollectAccession, SAMPLE_STATUSES, SAMPLE_REASON_MIN, buildSheet, validateValue } from "../public/js/lab-results-core.js";
@@ -847,7 +847,7 @@ const DASH_LIMIT = 300;
     const { db, businessId, business } = req.ctx;
     const snap = await db.doc(`${col(businessId, "lab_settings")}/report`).get();
     const saved = snap.exists ? snap.data() : null;
-    res.json({ success: true, configured: !!saved, settings: { labName: business.restaurantName || business.name || "", address: "", phone: "", email: "", website: "", accreditation: "", footerNote: "", logo: "", signatories: [], twoPersonApproval: false, ...(saved || {}), updatedAt: undefined } });
+    res.json({ success: true, configured: !!saved, settings: { labName: business.restaurantName || business.name || "", address: "", phone: "", email: "", website: "", accreditation: "", footerNote: "", logo: "", signatories: [], twoPersonApproval: false, ...normaliseDesign(saved || {}), ...(saved || {}), updatedAt: undefined } });
   }));
   router.post("/settings/report", limiter, verifyUser, guard("lab.manage"), run(async (req, res) => {
     const { db, businessId, role } = req.ctx;
@@ -903,8 +903,8 @@ const DASH_LIMIT = 300;
     await db.runTransaction(async tx => {
       const [counterSnap, dupe] = [latest ? null : await tx.get(counter), await tx.get(newRef)];
       if (dupe.exists) throw fail(409, "A report was just issued for this order. Reload and check it.");
-      if (!latest) { const seq = Number(counterSnap.exists ? counterSnap.data().next : 1) || 1; number = makeReportNo(fy, seq); tx.set(counter, { next: seq + 1, updatedAt: now }, { merge: true }); }
-      tx.set(newRef, { orderId: order.id, patientId: order.patientId, labNo: order.labNo, revision, reportNo: number, token, hash, content, issuedOn, issuedAt: isoNow(), issuedBy: req.user.uid, signatoryId: signatory.id, createdAt: now });
+      if (!latest) { const seq = Number(counterSnap.exists ? counterSnap.data().next : 1) || 1; number = makeReportNo(fy, seq, settings.reportPrefix); tx.set(counter, { next: seq + 1, updatedAt: now }, { merge: true }); }
+      tx.set(newRef, { design: normaliseDesign(settings), orderId: order.id, patientId: order.patientId, labNo: order.labNo, revision, reportNo: number, token, hash, content, issuedOn, issuedAt: isoNow(), issuedBy: req.user.uid, signatoryId: signatory.id, createdAt: now });
       tx.set(db.doc(`labVerify/${token}`), { businessId, reportId: newRef.id, reportNo: number, revision, labName: settings.labName, issuedOn, supersededBy: 0, createdAt: now });
       if (latest) { tx.update(db.doc(`${col(businessId, "lab_reports")}/${latest.id}`), { supersededBy: revision }); tx.update(db.doc(`labVerify/${latest.token}`), { supersededBy: revision }); }
     });
@@ -925,7 +925,7 @@ const DASH_LIMIT = 300;
     if (!snap.exists) throw fail(404, "Report not found.");
     const r = snap.data();
     if (firstLookRecently(`${req.user.uid}|report|${orderId}|${n}`)) await audit(db, businessId, "report_viewed", req, role, { orderId, revision: n });
-    res.json({ success: true, report: { revision: r.revision, reportNo: r.reportNo, issuedOn: r.issuedOn, token: r.token, current: !r.supersededBy, content: r.content } });
+    res.json({ success: true, report: { revision: r.revision, reportNo: r.reportNo, issuedOn: r.issuedOn, token: r.token, current: !r.supersededBy, design: normaliseDesign(r.design || {}), content: r.content } });
   }));
 
   return router;
