@@ -18,6 +18,8 @@ function openDb(userDataDir) {
       name TEXT,
       address TEXT,
       gstNumber TEXT,
+      phone TEXT,
+      fssaiNumber TEXT,
       taxPercent REAL DEFAULT 0,
       logoDataUrl TEXT,
       signatureUrl TEXT,
@@ -84,6 +86,10 @@ function openDb(userDataDir) {
 
     CREATE INDEX IF NOT EXISTS idx_offline_orders_status ON offline_orders (restaurantId, syncStatus);
   `);
+  // Existing installs already have restaurant_cache without these columns.
+  for (const col of ["phone", "fssaiNumber"]) {
+    try { db.exec(`ALTER TABLE restaurant_cache ADD COLUMN ${col} TEXT`); } catch { /* column already exists */ }
+  }
   return db;
 }
 
@@ -95,10 +101,10 @@ function nowIso() { return new Date().toISOString(); }
 
 function cacheRestaurant(profile) {
   db.prepare(`
-    INSERT INTO restaurant_cache (restaurantId, name, address, gstNumber, taxPercent, logoDataUrl, signatureUrl, dailyOrderResetTime, updatedAt)
-    VALUES (@restaurantId, @name, @address, @gstNumber, @taxPercent, @logoDataUrl, @signatureUrl, @dailyOrderResetTime, @updatedAt)
+    INSERT INTO restaurant_cache (restaurantId, name, address, gstNumber, phone, fssaiNumber, taxPercent, logoDataUrl, signatureUrl, dailyOrderResetTime, updatedAt)
+    VALUES (@restaurantId, @name, @address, @gstNumber, @phone, @fssaiNumber, @taxPercent, @logoDataUrl, @signatureUrl, @dailyOrderResetTime, @updatedAt)
     ON CONFLICT(restaurantId) DO UPDATE SET
-      name=excluded.name, address=excluded.address, gstNumber=excluded.gstNumber,
+      name=excluded.name, address=excluded.address, gstNumber=excluded.gstNumber, phone=excluded.phone, fssaiNumber=excluded.fssaiNumber,
       taxPercent=excluded.taxPercent, logoDataUrl=COALESCE(excluded.logoDataUrl, restaurant_cache.logoDataUrl),
       signatureUrl=COALESCE(excluded.signatureUrl, restaurant_cache.signatureUrl),
       dailyOrderResetTime=excluded.dailyOrderResetTime, updatedAt=excluded.updatedAt
@@ -107,6 +113,8 @@ function cacheRestaurant(profile) {
     name: profile.name || "",
     address: profile.address || "",
     gstNumber: profile.gstNumber || "",
+    phone: profile.phone || "",
+    fssaiNumber: profile.fssaiNumber || "",
     taxPercent: Number(profile.taxPercent || 0),
     logoDataUrl: profile.logoDataUrl || null,
     signatureUrl: profile.signatureUrl || null,

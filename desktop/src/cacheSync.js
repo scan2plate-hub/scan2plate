@@ -39,6 +39,9 @@ const CAPTURE_SCRIPT = `
           name: restaurantData.restaurantName || settingsData.restaurantName || "",
           address: restaurantData.address || settingsData.address || "",
           gstNumber: restaurantData.gstNumber || settingsData.gstNumber || "",
+          phone: restaurantData.phone || settingsData.phone || "",
+          fssaiNumber: restaurantData.fssaiNumber || restaurantData.fssai || settingsData.fssaiNumber || settingsData.fssai || "",
+          logoDataUrl: restaurantData.logoUrl || restaurantData.logo || settingsData.logoUrl || settingsData.logo || null,
           taxPercent: Number(restaurantData.taxPercent ?? settingsData.taxPercent ?? 0),
           dailyOrderResetTime: restaurantData.dailyOrderResetTime || settingsData.dailyOrderResetTime || "04:00"
         },
