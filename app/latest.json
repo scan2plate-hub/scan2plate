@@ -4,5 +4,5 @@
   "notes": "Bills and KOT print straight: centred header, full-width lines, item names under each other. With no printer connected, the screen now shows the bill exactly as it prints.",
   "android_url": "",
   "android_apk_url": "https://scan2plate.com/app/scan2plate-billing.apk",
-  "windows_url": ""
+  "windows_url": "https://scan2plate.com/app/scan2plate-billing-windows.zip"
 }
