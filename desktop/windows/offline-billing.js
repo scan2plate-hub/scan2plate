@@ -48,7 +48,7 @@ function renderMenu() {
 function renderTables() {
   const select = document.getElementById("tableSelect");
   const tables = (context && context.tables) || [];
-  select.innerHTML = '<option value="">Select table</option>' + tables.map(t => `<option value="${escapeHtml(t.tableNo)}">Table ${escapeHtml(t.tableNo)}</option>`).join("");
+  select.innerHTML = '<option value="">Select table</option><option value="Takeaway">Takeaway</option>' + tables.map(t => `<option value="${escapeHtml(t.tableNo)}">Table ${escapeHtml(t.tableNo)}</option>`).join("");
 }
 
 function addToCart(id) {
@@ -101,32 +101,7 @@ function escapeHtml(value) {
 }
 
 function buildPrintHtml(order, totals, restaurant) {
-  const rows = order.items.map(item => `<tr><td>${escapeHtml(item.name)} x${item.qty}</td><td class="right">${money(item.price * item.qty)}</td></tr>`).join("");
-  const pendingLine = order.paymentMethod !== "cash"
-    ? `<p class="center">*** PAYMENT CONFIRMATION PENDING ***</p>`
-    : "";
-  return `
-    <div class="center"><strong>${escapeHtml(restaurant?.name || "Restaurant")}</strong></div>
-    ${restaurant?.address ? `<div class="center">${escapeHtml(restaurant.address)}</div>` : ""}
-    ${restaurant?.gstNumber ? `<div class="center">GSTIN: ${escapeHtml(restaurant.gstNumber)}</div>` : ""}
-    <hr />
-    <div>Table: ${escapeHtml(order.tableNo)} &nbsp; Bill #${order.localOrderNo}</div>
-    <div>${new Date(order.createdAt).toLocaleString("en-IN")}</div>
-    <hr />
-    <table>${rows}</table>
-    <hr />
-    <table>
-      <tr><td>Subtotal</td><td class="right">${money(totals.itemsTotal)}</td></tr>
-      ${totals.discountAmount ? `<tr><td>Discount</td><td class="right">-${money(totals.discountAmount)}</td></tr>` : ""}
-      <tr><td>Tax</td><td class="right">${money(totals.tax)}</td></tr>
-      <tr><td><strong>Total</strong></td><td class="right"><strong>${money(totals.grandTotal)}</strong></td></tr>
-    </table>
-    <hr />
-    <div>Payment: ${escapeHtml(order.paymentMethod.toUpperCase())}</div>
-    ${pendingLine}
-    <p class="center">OFFLINE BILL — will sync automatically when internet returns</p>
-    <p class="center" style="font-size:10px">${escapeHtml(order.offlineId)}</p>
-  `;
+  return Scan2PlateReceipt.buildReceiptHtml(order, totals, restaurant);
 }
 
 async function placeBill() {

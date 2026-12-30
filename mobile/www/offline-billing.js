@@ -1,5 +1,5 @@
 "use strict";
-/* global window, document, Scan2PlateOfflineCore, Scan2PlateOfflineDb */
+/* global window, document, Scan2PlateReceipt, Scan2PlateOfflineCore, Scan2PlateOfflineDb */
 
 // Controller for the bundled offline-billing page. Structurally mirrors
 // desktop/windows/offline-billing.js (same cart/menu/totals/print flow) -
@@ -52,7 +52,7 @@ function renderMenu() {
 
 function renderTables() {
   var select = document.getElementById("tableSelect");
-  select.innerHTML = '<option value="">Select table</option>' + tables.map(function (t) {
+  select.innerHTML = '<option value="">Select table</option><option value="Takeaway">Takeaway</option>' + tables.map(function (t) {
     return '<option value="' + escapeHtml(t.tableNo) + '">Table ' + escapeHtml(t.tableNo) + "</option>";
   }).join("");
 }
@@ -99,24 +99,7 @@ function renderTotals() {
 }
 
 function buildPrintHtml(order, totals) {
-  var rows = order.items.map(function (item) {
-    return "<tr><td>" + escapeHtml(item.name) + " x" + item.qty + '</td><td class="right">' + money(item.price * item.qty) + "</td></tr>";
-  }).join("");
-  var pendingLine = order.paymentMethod !== "cash" ? '<p class="center">*** PAYMENT CONFIRMATION PENDING ***</p>' : "";
-  return (
-    '<div class="center"><strong>' + escapeHtml((restaurant && restaurant.name) || "Restaurant") + "</strong></div>" +
-    ((restaurant && restaurant.address) ? '<div class="center">' + escapeHtml(restaurant.address) + "</div>" : "") +
-    ((restaurant && restaurant.gstNumber) ? '<div class="center">GSTIN: ' + escapeHtml(restaurant.gstNumber) + "</div>" : "") +
-    "<hr /><div>Table: " + escapeHtml(order.tableNo) + " &nbsp; Bill #" + order.localOrderNo + "</div>" +
-    "<div>" + new Date(order.createdAt).toLocaleString("en-IN") + "</div><hr /><table>" + rows + "</table><hr /><table>" +
-    "<tr><td>Subtotal</td><td class=\"right\">" + money(totals.itemsTotal) + "</td></tr>" +
-    (totals.discountAmount ? "<tr><td>Discount</td><td class=\"right\">-" + money(totals.discountAmount) + "</td></tr>" : "") +
-    "<tr><td>Tax</td><td class=\"right\">" + money(totals.tax) + "</td></tr>" +
-    "<tr><td><strong>Total</strong></td><td class=\"right\"><strong>" + money(totals.grandTotal) + "</strong></td></tr></table><hr />" +
-    "<div>Payment: " + escapeHtml(order.paymentMethod.toUpperCase()) + "</div>" + pendingLine +
-    '<p class="center">OFFLINE BILL — will sync automatically when internet returns</p>' +
-    '<p class="center" style="font-size:10px">' + escapeHtml(order.offlineId) + "</p>"
-  );
+  return Scan2PlateReceipt.buildReceiptHtml(order, totals, restaurant);
 }
 
 async function placeBill() {
