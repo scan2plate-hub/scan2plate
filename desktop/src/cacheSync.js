@@ -28,6 +28,17 @@ const CAPTURE_SCRIPT = `
         getDocs(collection(db, "restaurants", restaurantId, "tables"))
       ]);
 
+      // Offline bills can't load a remote logo, so store it inline (skip if unreadable or > ~300 KB).
+      const toDataUrl = async (src) => {
+        if (!src) return null;
+        if (String(src).startsWith("data:")) return src;
+        try {
+          const blob = await (await fetch(src)).blob();
+          if (!blob.type.startsWith("image/") || blob.size > 300 * 1024) return null;
+          return await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsDataURL(blob); });
+        } catch (e) { return null; }
+      };
+
       const restaurantData = restaurantSnap.exists() ? restaurantSnap.data() : {};
       const settingsData = settingsSnap.exists() ? settingsSnap.data() : {};
 
@@ -41,7 +52,7 @@ const CAPTURE_SCRIPT = `
           gstNumber: restaurantData.gstNumber || settingsData.gstNumber || "",
           phone: restaurantData.phone || settingsData.phone || "",
           fssaiNumber: restaurantData.fssaiNumber || restaurantData.fssai || settingsData.fssaiNumber || settingsData.fssai || "",
-          logoDataUrl: restaurantData.logoUrl || restaurantData.logo || settingsData.logoUrl || settingsData.logo || null,
+          logoDataUrl: await toDataUrl(restaurantData.logoUrl || restaurantData.logo || settingsData.logoUrl || settingsData.logo),
           taxPercent: Number(restaurantData.taxPercent ?? settingsData.taxPercent ?? 0),
           dailyOrderResetTime: restaurantData.dailyOrderResetTime || settingsData.dailyOrderResetTime || "04:00"
         },

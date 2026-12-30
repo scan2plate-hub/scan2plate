@@ -70,6 +70,7 @@
         CREATE TABLE IF NOT EXISTS restaurant_cache (
           restaurantId TEXT PRIMARY KEY,
           name TEXT, address TEXT, gstNumber TEXT,
+          phone TEXT, fssaiNumber TEXT, logoDataUrl TEXT,
           taxPercent REAL DEFAULT 0,
           dailyOrderResetTime TEXT DEFAULT '04:00',
           updatedAt TEXT
@@ -106,6 +107,10 @@
         );
         CREATE INDEX IF NOT EXISTS idx_offline_orders_status ON offline_orders (restaurantId, syncStatus);
       `);
+      // Existing installs have restaurant_cache without these columns.
+      for (var col of ["phone", "fssaiNumber", "logoDataUrl"]) {
+        try { await execute(`ALTER TABLE restaurant_cache ADD COLUMN ${col} TEXT`); } catch (e) { /* already exists */ }
+      }
       opened = true;
     })();
     return openPromise;
@@ -116,13 +121,14 @@
   async function cacheRestaurant(profile) {
     await openDb();
     await run(
-      `INSERT INTO restaurant_cache (restaurantId, name, address, gstNumber, taxPercent, dailyOrderResetTime, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO restaurant_cache (restaurantId, name, address, gstNumber, phone, fssaiNumber, logoDataUrl, taxPercent, dailyOrderResetTime, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(restaurantId) DO UPDATE SET
-         name=excluded.name, address=excluded.address, gstNumber=excluded.gstNumber,
+         name=excluded.name, address=excluded.address, gstNumber=excluded.gstNumber, phone=excluded.phone, fssaiNumber=excluded.fssaiNumber,
+         logoDataUrl=COALESCE(excluded.logoDataUrl, restaurant_cache.logoDataUrl),
          taxPercent=excluded.taxPercent, dailyOrderResetTime=excluded.dailyOrderResetTime,
          updatedAt=excluded.updatedAt`,
-      [profile.restaurantId, profile.name || "", profile.address || "", profile.gstNumber || "",
+      [profile.restaurantId, profile.name || "", profile.address || "", profile.gstNumber || "", profile.phone || "", profile.fssaiNumber || "", profile.logoDataUrl || null,
         Number(profile.taxPercent || 0), profile.dailyOrderResetTime || "04:00", nowIso()]
     );
   }

@@ -16,6 +16,18 @@ import { db } from "./firebase.js?v=s2p-47b788e24152";
 import { collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { registerCleanup, devError } from "./common.js?v=s2p-47b788e24152";
 import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-47b788e24152";
+// Offline bills can't load a remote logo, so store it inline. Skips anything
+// unreadable or over ~300 KB rather than bloating the cache or failing the sync.
+async function logoToDataUrl(src) {
+  if (!src) return null;
+  if (String(src).startsWith("data:")) return src;
+  try {
+    const blob = await (await fetch(src)).blob();
+    if (!blob.type.startsWith("image/") || blob.size > 300 * 1024) return null;
+    return await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(null); r.readAsDataURL(blob); });
+  } catch (e) { return null; }
+}
+
 import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-47b788e24152";
 
 function isCapacitorNative() {
@@ -53,6 +65,9 @@ if (isCapacitorNative()) {
           name: restaurantData.restaurantName || settingsData.restaurantName || "",
           address: restaurantData.address || settingsData.address || "",
           gstNumber: restaurantData.gstNumber || settingsData.gstNumber || "",
+          phone: restaurantData.phone || settingsData.phone || "",
+          fssaiNumber: restaurantData.fssaiNumber || restaurantData.fssai || settingsData.fssaiNumber || settingsData.fssai || "",
+          logoDataUrl: await logoToDataUrl(restaurantData.logoUrl || restaurantData.logo || settingsData.logoUrl || settingsData.logo),
           taxPercent: Number(restaurantData.taxPercent ?? settingsData.taxPercent ?? 0),
           dailyOrderResetTime: restaurantData.dailyOrderResetTime || settingsData.dailyOrderResetTime || "04:00"
         });
