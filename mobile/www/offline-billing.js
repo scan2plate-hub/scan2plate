@@ -52,7 +52,7 @@ function renderMenu() {
 
 function renderTables() {
   var select = document.getElementById("tableSelect");
-  select.innerHTML = '<option value="">Select table</option>' + tables.map(function (t) {
+  select.innerHTML = '<option value="">Select table</option><option value="Takeaway">Takeaway</option>' + tables.map(function (t) {
     return '<option value="' + escapeHtml(t.tableNo) + '">Table ' + escapeHtml(t.tableNo) + "</option>";
   }).join("");
 }

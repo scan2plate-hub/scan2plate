@@ -194,6 +194,13 @@
     return ((rows[0] && rows[0].n) || 0) + 1;
   }
 
+  // "Takeaway" from the UI becomes "Takeaway #<n>", n counting up per business day.
+  async function resolveTableNo(order) {
+    if (String(order.tableNo || "") !== "Takeaway") return order.tableNo || null;
+    var rows = await query("SELECT COUNT(*) AS n FROM offline_orders WHERE restaurantId = ? AND businessDate = ? AND tableNo LIKE 'Takeaway #%'", [order.restaurantId, order.businessDate]);
+    return "Takeaway #" + (((rows[0] && rows[0].n) || 0) + 1);
+  }
+
   async function createOfflineOrder(order, generateOfflineId) {
     await openDb();
     var offlineId = generateOfflineId(order.restaurantId);
@@ -201,7 +208,7 @@
     var record = {
       offlineId: offlineId,
       restaurantId: order.restaurantId,
-      tableNo: order.tableNo || null,
+      tableNo: await resolveTableNo(order),
       itemsJson: JSON.stringify(order.items || []),
       subtotal: Number(order.subtotal || 0),
       discount: Number(order.discount || 0),

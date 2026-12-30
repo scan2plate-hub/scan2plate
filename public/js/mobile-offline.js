@@ -89,7 +89,9 @@ if (isCapacitorNative()) {
       const payload = {
         offlineId: order.offlineId,
         restaurantId: order.restaurantId,
-        tableNo: order.tableNo,
+        tableNo: /^takeaway/i.test(order.tableNo || "") ? "" : order.tableNo,
+        orderType: /^takeaway/i.test(order.tableNo || "") ? "takeaway" : "dine-in",
+        takeawayLabel: /^takeaway/i.test(order.tableNo || "") ? order.tableNo : null,
         items: order.items,
         itemsTotal: order.subtotal,
         subtotal: order.subtotal,

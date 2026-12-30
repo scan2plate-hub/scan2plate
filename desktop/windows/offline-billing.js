@@ -48,7 +48,7 @@ function renderMenu() {
 function renderTables() {
   const select = document.getElementById("tableSelect");
   const tables = (context && context.tables) || [];
-  select.innerHTML = '<option value="">Select table</option>' + tables.map(t => `<option value="${escapeHtml(t.tableNo)}">Table ${escapeHtml(t.tableNo)}</option>`).join("");
+  select.innerHTML = '<option value="">Select table</option><option value="Takeaway">Takeaway</option>' + tables.map(t => `<option value="${escapeHtml(t.tableNo)}">Table ${escapeHtml(t.tableNo)}</option>`).join("");
 }
 
 function addToCart(id) {

@@ -179,13 +179,20 @@ function nextLocalOrderNo(restaurantId, businessDate) {
   return (row?.n || 0) + 1;
 }
 
+// "Takeaway" from the UI becomes "Takeaway #<n>", n counting up per business day.
+function resolveTableNo(order) {
+  if (String(order.tableNo || "") !== "Takeaway") return order.tableNo || null;
+  const row = db.prepare("SELECT COUNT(*) AS n FROM offline_orders WHERE restaurantId = ? AND businessDate = ? AND tableNo LIKE 'Takeaway #%'").get(order.restaurantId, order.businessDate);
+  return `Takeaway #${(row?.n || 0) + 1}`;
+}
+
 function createOfflineOrder(order) {
   const offlineId = generateOfflineId(order.restaurantId);
   const localOrderNo = nextLocalOrderNo(order.restaurantId, order.businessDate);
   const record = {
     offlineId,
     restaurantId: order.restaurantId,
-    tableNo: order.tableNo || null,
+    tableNo: resolveTableNo(order),
     itemsJson: JSON.stringify(order.items || []),
     subtotal: Number(order.subtotal || 0),
     discount: Number(order.discount || 0),
