@@ -53,15 +53,23 @@ test("amount in words uses Indian grouping and handles paise", () => {
 
 test("customer billing details: optional, but coherent when given", () => {
   assert.equal(validateBillingDetails({}).ok, true);
-  assert.equal(validateBillingDetails({ legalName: "City Cafe LLP", gstin: "10aabcu9603r1zx", state: "bihar", address: "1 MG Road" }).value.gstin, "10AABCU9603R1ZX");
+  assert.equal(validateBillingDetails({ legalName: "City Cafe LLP", gstin: "10aabcu9603r1z2", state: "bihar", address: "1 MG Road" }).value.gstin, "10AABCU9603R1Z2");
   assert.equal(validateBillingDetails({ gstin: "12345" }).ok, false);
   assert.equal(validateBillingDetails({ state: "Atlantis" }).ok, false);
-  assert.equal(validateBillingDetails({ legalName: "X Ltd", gstin: "10AABCU9603R1ZX", state: "Karnataka" }).ok, false, "GSTIN state must match the chosen state");
-  assert.equal(validateBillingDetails({ gstin: "10AABCU9603R1ZX" }).ok, false, "a GSTIN needs the registered name");
+  assert.equal(validateBillingDetails({ legalName: "X Ltd", gstin: "10AABCU9603R1Z2", state: "Karnataka" }).ok, false, "GSTIN state must match the chosen state");
+  assert.equal(validateBillingDetails({ gstin: "10AABCU9603R1Z2" }).ok, false, "a GSTIN needs the registered name");
   assert.equal(validateBillingDetails({ legalName: "<b>X</b> Ltd" }).value.legalName, "b X /b Ltd");
 });
 
 test("invoice settings: SAC, rate and prefix must all be given", () => {
   assert.deepEqual(validateInvoiceSettings({ sac: "998314", rate: 18, prefix: "s2p" }).value, { sac: "998314", rate: 18, prefix: "S2P" });
   for (const bad of [{ sac: "12", rate: 18, prefix: "S2P" }, { sac: "998314", rate: 7, prefix: "S2P" }, { sac: "998314", rate: 18, prefix: "" }, { rate: 18, prefix: "S2P" }]) assert.equal(validateInvoiceSettings(bad).ok, false);
+});
+
+test("a customer's GSTIN with a wrong check character is refused, with a message they can act on", () => {
+  const bad = validateBillingDetails({ legalName: "City Cafe LLP", gstin: "10AABCU9603R1Z3", state: "Bihar" });
+  assert.equal(bad.ok, false); assert.match(bad.errors[0], /wrong last character/);
+  assert.equal(validateBillingDetails({ legalName: "City Cafe LLP", gstin: "10AABCU9603R1Z2", state: "Bihar" }).ok, true);
+  assert.match(validateBillingDetails({ legalName: "X Ltd", gstin: "12345" }).errors[0], /must be 15 characters/);
+  assert.equal(validateBillingDetails({}).ok, true, "billing details stay optional");
 });

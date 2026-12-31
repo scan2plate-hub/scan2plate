@@ -1,10 +1,10 @@
-import { db } from "./firebase.js?v=s2p-ea175122c97a";
+import { db } from "./firebase.js?v=s2p-037a8dfd2954";
 import {
   doc,
   getDoc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { calculateOrderTotals, postPublicApi, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-ea175122c97a";
+import { calculateOrderTotals, postPublicApi, installAppSafety, withTimeout, registerCleanup, guardedAction } from "./common.js?v=s2p-037a8dfd2954";
 
 installAppSafety({ pageName: "Track Order", stuckTimeoutMs: 15000 });
 

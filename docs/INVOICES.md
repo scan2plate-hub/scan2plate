@@ -39,6 +39,10 @@ uses **no number**. It needs a person to look at it (see the queue in Firestore)
 * **IGST** otherwise.
 * Place of supply is the customer's: from their GSTIN's state code, else their billing state, else (no address on record) the supplier's state. The invoice prints which one was used.
 
+## GSTIN check
+
+A GSTIN is checked for its shape **and its last (check) character**, which is worked out from the first 14 by the published mod-36 method. This catches a mistyped or swapped character before it is printed on an invoice. It does **not** prove the GSTIN is registered or belongs to that name: only the GST portal can say that. The same check applies to the company GSTIN in the platform company details.
+
 ## Customers
 
 *My Businesses → Tax invoices*: list, view, print or save as PDF. They can

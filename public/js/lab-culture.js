@@ -1,7 +1,7 @@
 /* Culture & sensitivity screens: the Culture tab (which tests are culture tests, the laboratory's own breakpoints and panels) and the entry form
    used on the bench. The server sanitises, interprets S/I/R from the laboratory's own breakpoints and checks everything again;
    this file only collects what the technician typed. Nothing clinical is pre-filled. */
-import { CULTURE_RESULTS, COLONY_COUNT_UNITS, TESTING_METHODS, BREAKPOINT_STANDARDS, GRAM_REACTIONS, MARKER_VALUES, GRADES, matchPanels, SIR_DISPLAY } from "./lab-culture-core.js?v=s2p-ea175122c97a";
+import { CULTURE_RESULTS, COLONY_COUNT_UNITS, TESTING_METHODS, BREAKPOINT_STANDARDS, GRAM_REACTIONS, MARKER_VALUES, GRADES, matchPanels, SIR_DISPLAY } from "./lab-culture-core.js?v=s2p-037a8dfd2954";
 
 export function initCulture({ $, esc, notify, api, guarded }) {
   let ref = null, form = null, rc = null;

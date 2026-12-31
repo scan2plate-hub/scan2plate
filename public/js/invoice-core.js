@@ -14,10 +14,10 @@
    The tax rate and the SAC code are SETTINGS that the owner must confirm; this
    module does not decide them.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-ea175122c97a";
-export { financialYear, invoiceNumber, todayIST } from "./billing-core.js?v=s2p-ea175122c97a";
-import { isGstin } from "./company-core.js?v=s2p-ea175122c97a";
-export { isGstin };
+import { GST_RATES } from "./billing-core.js?v=s2p-037a8dfd2954";
+export { financialYear, invoiceNumber, todayIST } from "./billing-core.js?v=s2p-037a8dfd2954";
+import { isGstin, hasValidGstinChecksum } from "./company-core.js?v=s2p-037a8dfd2954";
+export { isGstin, hasValidGstinChecksum };
 
 export const STATE_CODES = {
   "01": "Jammu and Kashmir", "02": "Himachal Pradesh", "03": "Punjab", "04": "Chandigarh", "05": "Uttarakhand", "06": "Haryana", "07": "Delhi",
@@ -86,7 +86,8 @@ const text = (value, max) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, "
 export function validateBillingDetails(input = {}) {
   const errors = [];
   const legalName = text(input.legalName, 120), address = text(input.address, 250), gstin = text(input.gstin, 15).toUpperCase(), state = text(input.state, 60);
-  if (gstin && !isGstin(gstin)) errors.push("The GSTIN must be 15 characters, for example 10ABCDE1234F1Z5.");
+  if (gstin && !isGstin(gstin)) errors.push("The GSTIN must be 15 characters, for example 10ABCDE1234F1ZF.");
+  else if (gstin && !hasValidGstinChecksum(gstin)) errors.push("This GSTIN has a wrong last character, so it has probably been mistyped. Check it against the registration certificate.");
   if (state && !stateCode(state)) errors.push("Choose a valid state or union territory.");
   const stateFromGstin = stateOfGstin(gstin);
   if (gstin && state && stateFromGstin && stateCode(state) && stateCode(state) !== stateFromGstin) errors.push(`The GSTIN belongs to ${STATE_CODES[stateFromGstin] || "another state"}, not ${STATE_CODES[stateCode(state)]}.`);
