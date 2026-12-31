@@ -15,17 +15,17 @@
    hold no money secrets and are written straight to Firestore,
    where the Super Admin rules already apply.
 ========================================================= */
-import { db } from "./firebase.js?v=s2p-47b788e24152";
+import { db } from "./firebase.js?v=s2p-ea175122c97a";
 import {
   collection, doc, addDoc, setDoc, deleteDoc, getDocs, onSnapshot, query, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { listBusinessTypes, businessTypeLabel, normalizeBusinessType } from "./business-types.js?v=s2p-47b788e24152";
+import { listBusinessTypes, businessTypeLabel, normalizeBusinessType } from "./business-types.js?v=s2p-ea175122c97a";
 import {
   formatMoney, statusLabel, statusTone, toDate, planPrice, offerIsLive,
   normalizeCouponCode, isCouponOffer
-} from "./subscription-core.js?v=s2p-47b788e24152";
-import { savePlan, clearSubscriptionCache } from "./subscription-client.js?v=s2p-47b788e24152";
-import { getBackendBaseUrl } from "./common.js?v=s2p-47b788e24152";
+} from "./subscription-core.js?v=s2p-ea175122c97a";
+import { savePlan, clearSubscriptionCache } from "./subscription-client.js?v=s2p-ea175122c97a";
+import { getBackendBaseUrl } from "./common.js?v=s2p-ea175122c97a";
 
 const esc = value => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")

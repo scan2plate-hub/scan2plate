@@ -1,6 +1,11 @@
 .DS_Store
 .vscode/
+.env
+.env.*
+!.env.example
 backend/.env
+backend/.env.*
+!backend/.env.example
 backend/node_modules/
 desktop/node_modules/
 desktop/dist/
