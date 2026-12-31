@@ -2116,6 +2116,12 @@ app.post("/api/subscriptions/create-order", rateLimit({ name: "sub-create-order"
 
     res.json({ success: true, publicKeyId: razorpayKeyId, amount, currency: "INR", razorpayOrderId: razorpayOrder.id });
   } catch (error) {
+    // Razorpay answers 401 when the key id or secret on this server is wrong (or from the other mode). That is a server
+    // configuration fault, not something the customer can fix, so say so plainly and log it for the operator.
+    if (Number(error?.statusCode) === 401) {
+      console.error("subscriptions/create-order: Razorpay rejected this server's key id/secret. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.");
+      return res.status(401).json({ success: false, error: "Payments are not set up correctly on our side. Please contact support." });
+    }
     console.error("subscriptions/create-order failed:", error.message);
     res.status(500).json({ success: false, error: "Could not start checkout. Please try again." });
   }

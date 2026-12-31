@@ -8,6 +8,9 @@ export const calls = { plans: [], subscriptions: [], cancels: [], orders: [], fe
    behaves: there is no cross-mode lookup, the id just does not resolve. */
 export const existingPlans = new Map();
 
+/* Set `failure.orders` to an error to make the next orders.create reject once (for example one with statusCode 401). */
+export const failure = { orders: null };
+
 export function seedPlan(id, { period = "monthly", interval = 1, amount = 49900, currency = "INR" } = {}) {
   existingPlans.set(id, { id, period, interval, item: { id: `item_${id}`, amount, currency, name: id } });
 }
@@ -57,7 +60,7 @@ export default class RazorpayStub {
       cancel: async (id, payload) => { calls.cancels.push({ id, payload }); return { id, status: "cancelled" }; }
     };
     this.orders = {
-      create: async payload => { calls.orders.push(payload); return { id: `order_stub_${calls.orders.length}`, ...payload }; }
+      create: async payload => { if (failure.orders) { const e = failure.orders; failure.orders = null; throw e; } calls.orders.push(payload); return { id: `order_stub_${calls.orders.length}`, ...payload }; }
     };
   }
 }
