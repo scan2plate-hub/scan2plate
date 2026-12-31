@@ -1,7 +1,7 @@
 {
-  "version": "1.1.8",
-  "build": 10,
-  "notes": "Bills and KOT print straight: centred header, full-width lines, item names under each other. With no printer connected, the screen now shows the bill exactly as it prints.",
+  "version": "1.1.9",
+  "build": 11,
+  "notes": "The GST number now always shows in capital letters on bills and reports, however it was typed.",
   "android_url": "",
   "android_apk_url": "https://scan2plate.com/app/scan2plate-billing.apk",
   "windows_url": "https://scan2plate.com/app/scan2plate-billing-windows.zip"
