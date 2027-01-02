@@ -12,10 +12,10 @@
 // OfflineNav plugin (see mobile/android/.../OfflineNavPlugin.java) - the
 // Android equivalent of the desktop app's "Continue Billing Offline" window
 // switch.
-import { db } from "./firebase.js?v=s2p-8ac43fbf4b29";
+import { db } from "./firebase.js?v=s2p-ada751820c08";
 import { collection, doc, getDoc, getDocs, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { registerCleanup, devError } from "./common.js?v=s2p-8ac43fbf4b29";
-import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-8ac43fbf4b29";
+import { registerCleanup, devError } from "./common.js?v=s2p-ada751820c08";
+import { buildSyncPlan } from "./mobile-offline-core.js?v=s2p-ada751820c08";
 // Offline bills can't load a remote logo, so store it inline. Skips anything
 // unreadable or over ~300 KB rather than bloating the cache or failing the sync.
 async function logoToDataUrl(src) {
@@ -28,7 +28,7 @@ async function logoToDataUrl(src) {
   } catch (e) { return null; }
 }
 
-import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-8ac43fbf4b29";
+import { cacheRestaurant, replaceMenuCache, replaceTablesCache, listPendingOrders, markSynced, markSyncFailed } from "./mobile-offline-db.js?v=s2p-ada751820c08";
 
 function isCapacitorNative() {
   return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());

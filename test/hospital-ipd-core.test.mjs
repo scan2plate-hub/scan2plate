@@ -141,3 +141,25 @@ test("investigation orders, results and send-outs are checked; blank result line
   assert.equal(validateSendOut({ labName: "City Lab" }).ok, false, "consent is required"); assert.equal(validateSendOut({ consent: true }).ok, false);
   assert.equal(validateSendOut({ labName: "City Lab", consent: true }).ok, true); assert.equal(validateSendOut({ labName: "City Lab", consent: "yes" }).ok, false, "only a real yes");
 });
+
+import { validateObservation, validateEmergencyCase, validateEmergencyClose, validateOtBooking, validateOtRecord, TRIAGE_LEVELS } from "../public/js/hospital-core.js";
+
+test("nursing observations are kept as entered; only typing slips are refused; nothing is scored", () => {
+  assert.equal(validateObservation({}).ok, false);
+  const ok = validateObservation({ temperatureC: "37.24", pulse: "88", systolic: 120, diastolic: 80, note: " ok " });
+  assert.equal(ok.ok, true); assert.equal(ok.value.temperatureC, 37.2); assert.equal(ok.value.pulse, 88); assert.equal(ok.value.spo2, "");
+  assert.equal(validateObservation({ pulse: 150 }).ok, true, "a high value is recorded, not judged");
+  assert.equal(validateObservation({ temperatureC: 370 }).ok, false); assert.equal(validateObservation({ spo2: 101 }).ok, false); assert.equal(validateObservation({ pulse: "abc" }).ok, false);
+  assert.equal(validateObservation({ systolic: 120 }).ok, false); assert.equal(validateObservation({ systolic: 80, diastolic: 120 }).ok, false);
+  assert.equal(validateObservation({ note: "Only a note" }).ok, true);
+  assert.ok(!Object.keys(ok.value).some(k => /flag|alert|score|warn|news|mews/i.test(k.replace("painScore", ""))));
+});
+test("emergency and theatre inputs are checked", () => {
+  assert.equal(validateEmergencyCase({ name: "Unknown", complaint: "Fall" }).ok, true); assert.equal(validateEmergencyCase({ name: "Unknown", complaint: "Fall" }).value.triage, 0, "triage is never assumed");
+  assert.equal(validateEmergencyCase({ complaint: "Fall" }).ok, false); assert.equal(validateEmergencyCase({ patientId: "p1" }).ok, false); assert.equal(validateEmergencyCase({ name: "X", complaint: "y", triage: 7 }).ok, false); assert.equal(validateEmergencyCase({ name: "X", complaint: "y", arrivalMode: "teleport" }).ok, false);
+  assert.deepEqual(Object.keys(TRIAGE_LEVELS), ["1", "2", "3", "4", "5"]);
+  assert.equal(validateEmergencyClose({ status: "lama" }).ok, false); assert.equal(validateEmergencyClose({ status: "discharged" }).ok, true); assert.equal(validateEmergencyClose({ status: "x" }).ok, false);
+  assert.equal(validateOtBooking({ procedure: "P", theatre: "OT-1", day: "2027-01-05", time: "10:30" }).ok, true);
+  assert.equal(validateOtBooking({ procedure: "P", theatre: "OT-1", day: "5 Jan" }).ok, false); assert.equal(validateOtBooking({ procedure: "P", theatre: "OT-1", day: "2027-01-05", time: "25:00" }).ok, false); assert.equal(validateOtBooking({ theatre: "OT-1", day: "2027-01-05" }).ok, false);
+  assert.equal(validateOtRecord({}).ok, false); assert.equal(validateOtRecord({ postOpNote: "n", consentTaken: true }).value.consentTaken, true);
+});

@@ -1,6 +1,6 @@
 /* Laboratory and imaging orders: the worklist, the result the technician or doctor types, and the print. Results are shown exactly
    as typed: nothing is flagged, compared with a range or interpreted. What a role may do is decided by the server. */
-import { printInvestigation } from "./hospital-print.js?v=s2p-8ac43fbf4b29";
+import { printInvestigation } from "./hospital-print.js?v=s2p-ada751820c08";
 
 export function initTests({ $, esc, notify, api, guarded, getState, hospitalCan }) {
   const ui = { list: [], open: null };

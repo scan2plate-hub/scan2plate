@@ -654,7 +654,7 @@ test("photography: staff read packages, team, bookings, payments and date locks 
 /* ================= phase 4: hospital front office ================= */
 
 test("hospital: staff can read the doctor list only; patients, visits, receipts and tokens (hospitalData/) are closed to every browser, owner included", async () => {
-  const closed = ["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations"];
+  const closed = ["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations", "hospital_nursing", "hospital_emergency", "hospital_ot"];
   await env.withSecurityRulesDisabled(async ctx => {
     await setDoc(doc(ctx.firestore(), "restaurants", RID, "hospital_doctors", "x1"), { name: "seed" });
     for (const n of closed) await setDoc(doc(ctx.firestore(), "hospitalData", RID, n, "x1"), { name: "seed", next: 1 });

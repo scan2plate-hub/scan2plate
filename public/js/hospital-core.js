@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-8ac43fbf4b29";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-8ac43fbf4b29";
+import { GST_RATES } from "./billing-core.js?v=s2p-ada751820c08";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-ada751820c08";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -373,4 +373,73 @@ export function validateSendOut(input = {}) {
   if (labName.length < 2) errors.push("Enter the name of the outside laboratory.");
   if (input.consent !== true) errors.push("Confirm that the patient (or guardian) has agreed to the sample and the details needed for the test being shared with that laboratory.");
   return { ok: !errors.length, errors, value: { labName } };
+}
+
+/* ---------- nursing, emergency and operation theatre (HMS slice 7) ----------
+   Everything here is typed by a person. Observations are stored as entered: no value is flagged, scored, compared with a
+   range or turned into an alert. Triage levels are chosen by a nurse or doctor; the software never decides one. */
+export const TRIAGE_LEVELS = Object.freeze({ 1: "Immediate", 2: "Very urgent", 3: "Urgent", 4: "Standard", 5: "Non-urgent" });
+export const ER_STATUS = ["waiting", "in_treatment", "admitted", "discharged", "referred", "lama", "expired"];
+export const ER_CLOSED = ["admitted", "discharged", "referred", "lama", "expired"];
+export const ARRIVAL_MODES = ["walk_in", "ambulance", "police", "referred"];
+export const OT_STATUS = ["scheduled", "in_progress", "completed", "cancelled"];
+export const MAX_NOTE = 2000;
+const numberOrBlank = (v, min, max, label, errors, dp = 1) => {
+  if (v === "" || v === null || v === undefined) return "";
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max) { errors.push(`${label} must be a number between ${min} and ${max}.`); return ""; }
+  return Number(n.toFixed(dp));
+};
+/** A set of observations, as entered. At least one value or a note is needed. The ranges only catch typing slips (a misplaced decimal); they are not clinical limits. */
+export function validateObservation(input = {}) {
+  const errors = [];
+  const value = {
+    temperatureC: numberOrBlank(input.temperatureC, 25, 45, "Temperature (°C)", errors),
+    pulse: numberOrBlank(input.pulse, 0, 300, "Pulse", errors, 0),
+    systolic: numberOrBlank(input.systolic, 0, 350, "Systolic BP", errors, 0),
+    diastolic: numberOrBlank(input.diastolic, 0, 250, "Diastolic BP", errors, 0),
+    respiratoryRate: numberOrBlank(input.respiratoryRate, 0, 100, "Respiratory rate", errors, 0),
+    spo2: numberOrBlank(input.spo2, 0, 100, "SpO2 (%)", errors, 0),
+    weightKg: numberOrBlank(input.weightKg, 0, 500, "Weight (kg)", errors),
+    painScore: numberOrBlank(input.painScore, 0, 10, "Pain score", errors, 0),
+    intakeMl: numberOrBlank(input.intakeMl, 0, 20000, "Intake (ml)", errors, 0),
+    outputMl: numberOrBlank(input.outputMl, 0, 20000, "Output (ml)", errors, 0),
+    note: longText(input.note, MAX_NOTE)
+  };
+  if ((value.systolic === "") !== (value.diastolic === "")) errors.push("Enter both blood pressure values, or neither.");
+  if (value.systolic !== "" && value.diastolic !== "" && value.diastolic > value.systolic) errors.push("Diastolic BP cannot be higher than systolic BP.");
+  const any = Object.entries(value).some(([k, v]) => k !== "note" ? v !== "" : v.length > 0);
+  if (!any) errors.push("Enter at least one observation or a note.");
+  return { ok: !errors.length, errors, value };
+}
+export function validateEmergencyCase(input = {}) {
+  const errors = [], triage = input.triage === "" || input.triage == null ? 0 : Number(input.triage), mode = String(input.arrivalMode || "walk_in");
+  const name = text(input.name, 100), patientId = text(input.patientId, 60);
+  if (!patientId && name.length < 2) errors.push("Enter the patient's name, or 'Unknown' with a short description, if the patient is not registered.");
+  if (!text(input.complaint, 300)) errors.push("Enter the presenting complaint.");
+  if (triage && !TRIAGE_LEVELS[triage]) errors.push("Choose a triage level from 1 to 5.");
+  if (!ARRIVAL_MODES.includes(mode)) errors.push("Choose how the patient arrived.");
+  const age = text(input.age, 10), gender = ["male", "female", "other", ""].includes(input.gender || "") ? input.gender || "" : null;
+  if (gender === null) errors.push("Choose male, female or other.");
+  return { ok: !errors.length, errors, value: { patientId, name, age, gender: gender || "", phone: text(input.phone, 15), complaint: text(input.complaint, 300), triage, arrivalMode: mode, broughtBy: text(input.broughtBy, 100), isMedicoLegal: input.isMedicoLegal === true } };
+}
+export function validateEmergencyClose(input = {}) {
+  const errors = [], to = String(input.status || "");
+  if (!ER_CLOSED.includes(to)) errors.push("Choose how the visit ended.");
+  const note = longText(input.note, 1000);
+  if (["lama", "referred", "expired"].includes(to) && note.length < 3) errors.push("Enter a short note for this outcome.");
+  return { ok: !errors.length, errors, value: { status: to, note } };
+}
+export function validateOtBooking(input = {}) {
+  const errors = [], day = String(input.day || ""), time = String(input.time || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) errors.push("Choose the operation date.");
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) errors.push("Enter the time as HH:MM.");
+  if (!text(input.procedure, 200)) errors.push("Enter the procedure.");
+  if (!text(input.theatre, 60)) errors.push("Enter the theatre name or number.");
+  return { ok: !errors.length, errors, value: { admissionId: text(input.admissionId, 60), doctorId: text(input.doctorId, 60), procedure: text(input.procedure, 200), theatre: text(input.theatre, 60), day, time, anaesthesia: text(input.anaesthesia, 60), teamNote: longText(input.teamNote, 500) } };
+}
+export function validateOtRecord(input = {}) {
+  const errors = [], value = { preOpNote: longText(input.preOpNote, MAX_NOTE), operativeNote: longText(input.operativeNote, 4000), postOpNote: longText(input.postOpNote, MAX_NOTE), consentTaken: input.consentTaken === true };
+  if (!value.operativeNote && !value.preOpNote && !value.postOpNote) errors.push("Enter at least one note.");
+  return { ok: !errors.length, errors, value };
 }
