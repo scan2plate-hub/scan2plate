@@ -1,10 +1,10 @@
 /* Beds and inpatients: the bed board, admit, transfer, discharge, and the doctor's discharge summary. Everything is read and
    written through /api/hospital/:id; the bed it shows is decided by the server in one transaction, so two people cannot take
    the same bed. Nothing here calculates a bill or interprets clinical text. */
-import { DISCHARGE_TYPES, ADMISSION_TYPES, CHARGE_TYPES, IPD_PAYMENT_MODES } from "./hospital-core.js?v=s2p-2cea146cd6de";
-import { printIpdBill } from "./hospital-print.js?v=s2p-2cea146cd6de";
+import { DISCHARGE_TYPES, ADMISSION_TYPES, CHARGE_TYPES, IPD_PAYMENT_MODES } from "./hospital-core.js?v=s2p-8ac43fbf4b29";
+import { printIpdBill } from "./hospital-print.js?v=s2p-8ac43fbf4b29";
 
-export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan }) {
+export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan, orderTest = () => {} }) {
   const ui = { board: null, admissions: [], picked: null, bill: null, tariffs: [], view: "admitted" };
   const inr = paise => `₹${((Number(paise) || 0) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const may = permission => { const s = getState(); return hospitalCan(s.role, s.hospitalRole, permission); };
@@ -27,7 +27,7 @@ export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan })
   function drawAdmissions() {
     const canDoc = may("hospital.consult") || may("hospital.clinical");
     $("ipRows").innerHTML = ui.admissions.map(a => `<tr><td><b>${esc(a.bedNo)}</b></td><td>${esc(a.patientName)}<br><small>${esc(a.uhid)} · ${esc(a.admissionNo)}</small></td><td>Dr ${esc(a.doctorName)}</td><td>${esc(a.admittedDay)}<br><small>Day ${esc(a.days)}</small></td>
-      <td>${may("hospital.bill") ? `<button class="ph-btn ghost small" type="button" data-bl="${esc(a.id)}">Bill</button> ` : ""}${may("hospital.admit") && a.status === "admitted" ? `<button class="ph-btn ghost small" type="button" data-tr="${esc(a.id)}">Transfer</button> <button class="ph-btn ghost small" type="button" data-dc="${esc(a.id)}">Discharge</button>` : ""}${canDoc ? ` <button class="ph-btn ghost small" type="button" data-sm="${esc(a.id)}">Summary</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="ph-muted">No inpatients right now.</td></tr>';
+      <td>${may("hospital.bill") ? `<button class="ph-btn ghost small" type="button" data-bl="${esc(a.id)}">Bill</button> ` : ""}${may("hospital.consult") && a.status === "admitted" ? `<button class="ph-btn ghost small" type="button" data-ot="${esc(a.id)}">Order test</button> ` : ""}${may("hospital.admit") && a.status === "admitted" ? `<button class="ph-btn ghost small" type="button" data-tr="${esc(a.id)}">Transfer</button> <button class="ph-btn ghost small" type="button" data-dc="${esc(a.id)}">Discharge</button>` : ""}${canDoc ? ` <button class="ph-btn ghost small" type="button" data-sm="${esc(a.id)}">Summary</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="ph-muted">No inpatients right now.</td></tr>';
     $("adDoctor").innerHTML = getState().doctors.filter(d => d.active !== false).map(d => `<option value="${esc(d.id)}">Dr ${esc(d.name)}${d.speciality ? ` — ${esc(d.speciality)}` : ""}</option>`).join("");
   }
   async function load() {
@@ -69,6 +69,7 @@ export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan })
     if (dc) { ui.picked = dc.dataset.dc; $("dcCard").hidden = false; $("trCard").hidden = true; $("dcCard").scrollIntoView?.(); }
     if (sm) openSummary(sm.dataset.sm);
     const bl = event.target.closest("[data-bl]"); if (bl) openBill(bl.dataset.bl);
+    const ot = event.target.closest("[data-ot]"); if (ot) orderTest(ui.admissions.find(x => x.id === ot.dataset.ot));
   });
   $("trForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { await api(`/admissions/${encodeURIComponent(ui.picked)}/transfer`, { toBedId: $("trBed").value, reason: $("trReason").value }); $("trCard").hidden = true; $("trReason").value = ""; notify("Patient moved."); await load(); }); });
   $("dcForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { const body = { dischargeType: $("dcType").value, note: $("dcNote").value };
@@ -129,6 +130,6 @@ export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan })
   $("chBed").addEventListener("click", event => guarded(event.currentTarget, async () => { const r = await api(`/admissions/${encodeURIComponent(ui.picked)}/bed-charges`, {}); notify(r.posted ? `${r.posted} bed and nursing line(s) added.` : "Bed charges are already up to date."); await reloadBill(); }));
   $("pyForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { const r = await api(`/admissions/${encodeURIComponent(ui.picked)}/payments`, { kind: $("pyKind").value, amount: $("pyAmount").value, mode: $("pyMode").value, reference: $("pyRef").value, note: $("pyNote").value }); $("pyAmount").value = ""; $("pyRef").value = ""; $("pyNote").value = ""; notify(`Receipt ${r.receiptNo} saved.`); await reloadBill(); }); });
   $("blRows").addEventListener("click", event => { const b = event.target.closest("[data-rv]"); if (!b) return; const reason = prompt("Why is this charge being cancelled? It stays on the bill, struck through.") || ""; if (reason.length < 3) return; guarded(b, async () => { await api(`/charges/${encodeURIComponent(b.dataset.rv)}/reverse`, { reason }); await reloadBill(); }); });
-  $("tfForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { const rateByClass = {}; if ($("tfPrivate").value !== "") rateByClass.private = $("tfPrivate").value; if ($("tfIcu").value !== "") rateByClass.icu = $("tfIcu").value; await api("/tariffs", { code: $("tfCode").value, name: $("tfName").value, chargeType: $("tfType").value, rate: $("tfRate").value, rateByClass, gstPercent: $("tfGst").value }); $("tfForm").reset(); await loadTariffs(); }); });
+  $("tfForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { const rateByClass = {}; if ($("tfPrivate").value !== "") rateByClass.private = $("tfPrivate").value; if ($("tfIcu").value !== "") rateByClass.icu = $("tfIcu").value; await api("/tariffs", { code: $("tfCode").value, name: $("tfName").value, chargeType: $("tfDept").value ? "investigation" : $("tfType").value, rate: $("tfRate").value, rateByClass, gstPercent: $("tfGst").value, department: $("tfDept").value }); $("tfForm").reset(); await loadTariffs(); }); });
   return { load, applyAccess: () => { applyAccess(); loadTariffs(); } };
 }

@@ -19,7 +19,7 @@ const ROLE_SETS = {
 // A hospital demo gets a sign-in for each hospital role, so each can be tried as that person would use it.
 const hospitalStaff = (key, label, hospitalRole) => ({ key, label, role: HOSPITAL_BASE_ROLE[hospitalRole], hospitalRole });
 ROLE_SETS.hospital = [OWNER, hospitalStaff("manager", "Hospital manager", "hospital_manager"), hospitalStaff("reception", "Receptionist", "receptionist"), hospitalStaff("doctor", "Doctor (Dr Demo Physician)", "doctor"),
-  hospitalStaff("nurse", "Nurse", "nurse"), hospitalStaff("accounts", "Accountant", "accountant"), hospitalStaff("pharmacy", "Pharmacist", "pharmacist")];
+  hospitalStaff("nurse", "Nurse", "nurse"), hospitalStaff("accounts", "Accountant", "accountant"), hospitalStaff("pharmacy", "Pharmacist", "pharmacist"), hospitalStaff("lab", "Laboratory technician", "lab_technician")];
 export const demoRolesFor = productId => ROLE_SETS[productId] || STANDARD;
 
 export async function createDemoBusiness({ db, auth, FieldValue, product, makePassword, suffix, now = new Date() }) {

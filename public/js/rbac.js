@@ -82,12 +82,12 @@ export const labRoleName = (role, labRole) => LAB_ROLE_LABEL[labRole] || LAB_ROL
    Clinical permissions are deliberately NOT given to the hospital manager role: running the hospital and reading patients'
    clinical records are different jobs. Owner and admin hold them (they are answerable for the data) and every read is audited.
 ========================================================= */
-export const HOSPITAL_PERMISSIONS = ["hospital.view", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void", "hospital.clinical", "hospital.consult", "hospital.nursing", "hospital.pharmacy", "hospital.reports", "hospital.admit", "hospital.beds"];
+export const HOSPITAL_PERMISSIONS = ["hospital.view", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void", "hospital.clinical", "hospital.consult", "hospital.nursing", "hospital.pharmacy", "hospital.reports", "hospital.admit", "hospital.beds", "hospital.investigate"];
 export const HOSPITAL_PERMISSION_LABEL = {
   "hospital.view": "Search patients and see the queue", "hospital.register": "Register patients and book visits", "hospital.bill": "Collect fees and see receipts",
   "hospital.manage": "Doctors, fees, team, patient export and erase", "hospital.void": "Void receipts", "hospital.clinical": "Read clinical records",
   "hospital.consult": "Record consultations and prescriptions, move the queue", "hospital.nursing": "Record nursing care", "hospital.pharmacy": "Dispense and manage medicines",
-  "hospital.reports": "Hospital-wide reports", "hospital.admit": "Admit, transfer and discharge inpatients, set bed status", "hospital.beds": "Set up wards, rooms and beds"
+  "hospital.reports": "Hospital-wide reports", "hospital.admit": "Admit, transfer and discharge inpatients, set bed status", "hospital.beds": "Set up wards, rooms and beds", "hospital.investigate": "Carry out laboratory and imaging orders and record their results"
 };
 export const HOSPITAL_ROLE_PERMISSIONS = {
   receptionist:     ["hospital.view", "hospital.register", "hospital.bill", "hospital.admit"],
@@ -95,7 +95,7 @@ export const HOSPITAL_ROLE_PERMISSIONS = {
   nurse:            ["hospital.view", "hospital.clinical", "hospital.nursing", "hospital.admit"],
   accountant:       ["hospital.view", "hospital.bill", "hospital.reports"],
   pharmacist:       ["hospital.view", "hospital.pharmacy"],
-  lab_technician:   ["hospital.view"],
+  lab_technician:   ["hospital.view", "hospital.investigate"],
   hospital_manager: ["hospital.view", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void", "hospital.reports", "hospital.admit", "hospital.beds"]
 };
 export const HOSPITAL_ROLES = Object.keys(HOSPITAL_ROLE_PERMISSIONS);
@@ -108,7 +108,7 @@ export const HOSPITAL_BASE_ROLE = { receptionist: "cashier", accountant: "cashie
 
 // The platform roles that already work in a hospital gain the new read permission, and the ones that run it gain the rest.
 for (const role of ["cashier", "staff"]) PERMISSIONS[role].push("hospital.view");
-for (const role of ["owner", "admin"]) PERMISSIONS[role].push("hospital.view", "hospital.clinical", "hospital.consult", "hospital.nursing", "hospital.pharmacy", "hospital.reports", "hospital.admit", "hospital.beds");
+for (const role of ["owner", "admin"]) PERMISSIONS[role].push("hospital.view", "hospital.clinical", "hospital.consult", "hospital.nursing", "hospital.pharmacy", "hospital.reports", "hospital.admit", "hospital.beds", "hospital.investigate");
 PERMISSIONS.manager.push("hospital.view", "hospital.reports", "hospital.admit", "hospital.beds");
 
 /** Permission check for hospital screens and routes: a valid hospitalRole decides; otherwise the platform role does. */

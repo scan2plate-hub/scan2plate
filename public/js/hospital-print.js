@@ -57,3 +57,24 @@ export function printIpdBill(data) {
   if (w) { w.addEventListener("load", () => { w.print(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }); }
   return Boolean(w);
 }
+
+
+/* Printable laboratory or imaging report: exactly what the person who did the test typed, with who and when. No flags, no comments added. */
+export function renderInvestigationHtml({ hospital = {}, investigation = {} } = {}) {
+  const r = investigation.result || {}, rows = Array.isArray(r.rows) ? r.rows : [];
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(investigation.number)}</title><style>
+    body{font:13px/1.45 system-ui,Arial,sans-serif;margin:0;padding:24px;color:#111}.top{border-bottom:2px solid #f39a2b;padding-bottom:8px;margin-bottom:12px}.top h1{margin:0;font-size:20px}.muted{color:#555}
+    table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #ddd}.pre{white-space:pre-wrap}@media print{body{padding:0}}</style></head><body>
+    <div class="top"><h1>${esc(hospital.name || "Hospital")}</h1>${hospital.address ? `<div class="muted">${esc(hospital.address)}</div>` : ""}</div>
+    <div><b>${investigation.department === "radiology" ? "Imaging report" : "Laboratory report"} ${esc(investigation.number)}</b> &nbsp; Ordered: ${esc(dmy(investigation.orderedDay))}${investigation.reportedDay ? ` &nbsp; Reported: ${esc(dmy(investigation.reportedDay))}` : ""}</div>
+    <div>Patient: <b>${esc(investigation.patientName)}</b> &nbsp; UHID: ${esc(investigation.uhid)}${investigation.doctorName ? ` &nbsp; Ordered by: Dr ${esc(investigation.doctorName)}` : ""}</div>
+    <div>Test: <b>${esc(investigation.testName)}</b>${investigation.external ? ` &nbsp; <span class="muted">Performed by: ${esc(investigation.externalLab)}</span>` : ""}</div>
+    ${rows.length ? `<table><thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Reference range (as entered)</th></tr></thead><tbody>${rows.map(x => `<tr><td>${esc(x.parameter)}</td><td>${esc(x.value)}</td><td>${esc(x.unit)}</td><td>${esc(x.referenceRange)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${r.findings ? `<p><b>Findings</b></p><div class="pre">${esc(r.findings)}</div>` : ""}${r.impression ? `<p><b>Impression</b></p><div class="pre">${esc(r.impression)}</div>` : ""}${r.note ? `<p class="muted pre">${esc(r.note)}</p>` : ""}
+    <p class="muted">Values are as entered by the person who reported this test. This report is not interpreted by the software.</p></body></html>`;
+}
+export function printInvestigation(data) {
+  const blob = new Blob([renderInvestigationHtml(data)], { type: "text/html" }), url = URL.createObjectURL(blob), w = window.open(url, "_blank");
+  if (w) { w.addEventListener("load", () => { w.print(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }); }
+  return Boolean(w);
+}

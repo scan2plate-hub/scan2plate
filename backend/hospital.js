@@ -47,6 +47,14 @@
      POST /pharmacy/dispense               first-expiry-first-out; charged to an admission's bill in the same transaction
      GET  /pharmacy/prescription?number=   the medicines on an issued prescription, patient name and UHID only
      GET  /pharmacy/dispenses              today's dispensing
+   LABORATORY AND RADIOLOGY ORDERS (slice 6; results are typed by people, nothing is computed, flagged or interpreted):
+     POST /admissions/:id/investigations   order a test (hospital.consult); charged to the inpatient bill in the same transaction
+     POST /visits/:id/investigations       order for an outpatient visit (recorded, not billed)
+     GET  /investigations, /investigations/:id   worklist and detail (hospital.investigate or hospital.clinical)
+     POST /investigations/:id/start        sample taken / patient in the scan room (investigate or nursing)
+     POST /investigations/:id/send-out     sent to an outside laboratory: needs the patient's consent, records which laboratory
+     POST /investigations/:id/result       enter the result (investigate or consult); a change after reporting needs a reason, the earlier version is kept
+     POST /investigations/:id/cancel       cancel before a result exists; reverses the charge with the reason
    Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
    may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
    name, phone, diagnosis or medicine.
@@ -58,14 +66,14 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateInvestigationOrder, validateResult, validateSendOut, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -922,6 +930,137 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const snap = await db.collection(col(businessId, "hospital_dispenses")).where("day", "==", day).limit(300).get();
     if (firstLookRecently(`${businessId}:${req.user.uid}:dispenses:${day}`)) await audit(db, businessId, "dispenses_viewed", req, role, { day, count: snap.size });
     res.json({ success: true, day, dispenses: snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined })).sort((a, b) => String(b.number).localeCompare(String(a.number))) });
+  }));
+
+  /* ---------- laboratory and radiology orders (slice 6) ---------- */
+  const invRef = (db, businessId, id) => db.doc(`${col(businessId, "hospital_investigations")}/${clean(id, 60)}`);
+  const invView = (id, d, withResult) => ({ id, number: d.number, department: d.department, testName: d.testName, priority: d.priority, status: d.status, clinicalNote: d.clinicalNote || "", patientId: d.patientId, uhid: d.uhid, patientName: d.patientName, doctorId: d.doctorId || "", doctorName: d.doctorName || "",
+    admissionId: d.admissionId || "", admissionNo: d.admissionNo || "", visitId: d.visitId || "", billed: d.billed === true, orderedDay: d.orderedDay, external: d.external === true, externalLab: d.externalLab || "", reportedDay: d.reportedDay || "", revision: d.revision || 0, hasResult: Boolean(d.result),
+    ...(withResult ? { result: d.result || null, cancelReason: d.cancelReason || "" } : {}) });
+  async function ownDoctorIds(db, businessId, req) {      // a doctor's login sees only the orders of their own doctor profile
+    if (req.ctx.hospitalRole !== "doctor" || ["owner", "admin"].includes(req.ctx.role)) return null;
+    const snap = await db.collection(col(businessId, "hospital_doctors")).where("userUid", "==", req.user.uid).get();
+    return snap.docs.map(d => d.id);
+  }
+  async function placeOrder(req, res, { admission, visit }) {
+    const { db, businessId, role } = req.ctx, checked = validateInvestigationOrder(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const v = checked.value, subject = admission || visit, today = todayIST(), fy = financialYear(today);
+    await doctorScope(db, businessId, req, subject);
+    const t = await db.doc(`${col(businessId, "hospital_tariffs")}/${v.tariffId}`).get();
+    if (!t.exists || t.data().active === false || !["lab", "radiology"].includes(t.data().department)) throw fail(400, "Choose a laboratory or radiology test from the price list.");
+    const tt = t.data(), ref = db.collection(col(businessId, "hospital_investigations")).doc(), counterRef = db.doc(`${col(businessId, "counters")}/hospital-inv-${tt.department}-${fy}`);
+    const roomClass = admission ? (await roomClassOf(db, businessId, admission.bedId)).roomClass : "general", ratePaise = rateForClass(tt, roomClass), amountPaise = chargeAmountPaise({ quantity: 1, ratePaise, gstPercent: tt.gstPercent });
+    const aref = admission ? admissionRef(db, businessId, admission.id) : null, chargeRef = admission && amountPaise > 0 ? db.collection(col(businessId, "hospital_charges")).doc() : null;
+    let number = "";
+    await db.runTransaction(async tx => {
+      const counter = await tx.get(counterRef), cur = aref ? await tx.get(aref) : null, now = FieldValue.serverTimestamp();
+      if (cur && cur.data().status !== "admitted") throw fail(409, "Tests can be ordered only while the patient is admitted.");
+      const sequence = Number(counter.exists ? counter.data().next : 1) || 1; number = invoiceNumber(tt.department === "radiology" ? "RAD" : "LAB", fy, sequence);
+      tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
+      if (chargeRef) tx.set(chargeRef, { admissionId: admission.id, patientId: subject.patientId, tariffId: t.id, code: tt.code || "", name: tt.name, chargeType: "investigation", quantity: 1, ratePaise, discountPaise: 0, gstPercent: Number(tt.gstPercent) || 0, amountPaise, dayKey: today, auto: true, investigationId: ref.id, reversalOf: "", isReversed: false, postedBy: req.user.uid, createdAt: now });
+      tx.set(ref, { number, department: tt.department, tariffId: t.id, testName: tt.name, priority: v.priority, clinicalNote: v.clinicalNote, status: "ordered", patientId: subject.patientId, uhid: subject.uhid, patientName: subject.patientName, doctorId: subject.doctorId || "", doctorName: subject.doctorName || "",
+        admissionId: admission?.id || "", admissionNo: admission?.admissionNo || "", visitId: visit?.id || "", billed: Boolean(chargeRef), chargeId: chargeRef?.id || "", amountPaise: chargeRef ? amountPaise : 0, orderedDay: today, orderedBy: req.user.uid, createdAt: now, updatedAt: now });
+    });
+    await audit(db, businessId, "investigation_ordered", req, role, { id: ref.id, number, department: tt.department, ...(chargeRef ? { amountPaise } : {}) });
+    res.status(201).json({ success: true, id: ref.id, number, billed: Boolean(chargeRef) });
+  }
+  router.post("/admissions/:id/investigations", limiter, verifyUser, guard("hospital.consult"), run(async (req, res) => {
+    const snap = await admissionRef(req.ctx.db, req.ctx.businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    return placeOrder(req, res, { admission: { id: snap.id, ...snap.data() } });
+  }));
+  router.post("/visits/:id/investigations", limiter, verifyUser, guard("hospital.consult"), run(async (req, res) => {
+    const visit = await visitFor(req.ctx.db, req.ctx.businessId, req.params.id);
+    if (!["in-consult", "done"].includes(visit.status)) throw fail(409, "Tests can be ordered once the patient has been called in.");
+    return placeOrder(req, res, { visit });
+  }));
+
+  // The tests that can be ordered: names and department only. Prices stay with the billing roles.
+  router.get("/investigations/catalogue", limiter, verifyUser, guard(["hospital.investigate", "hospital.clinical", "hospital.consult"]), run(async (req, res) => {
+    const { db, businessId } = req.ctx, snap = await db.collection(col(businessId, "hospital_tariffs")).get();
+    res.json({ success: true, tests: snap.docs.filter(d => d.data().active !== false && ["lab", "radiology"].includes(d.data().department)).map(d => ({ id: d.id, name: d.data().name, department: d.data().department })).sort((a, b) => a.name.localeCompare(b.name)) });
+  }));
+  router.get("/investigations", limiter, verifyUser, guard(["hospital.investigate", "hospital.clinical"]), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, q = req.query, own = await ownDoctorIds(db, businessId, req);
+    if (own && !own.length) throw fail(403, "Your login is not linked to a doctor profile. Ask the hospital manager to link it.");
+    let ref = db.collection(col(businessId, "hospital_investigations"));
+    const status = ["ordered", "in_progress", "reported", "cancelled"].includes(q.status) ? q.status : "";
+    if (status) ref = ref.where("status", "==", status);
+    if (["lab", "radiology"].includes(q.department)) ref = ref.where("department", "==", q.department);
+    if (q.admissionId) ref = ref.where("admissionId", "==", clean(q.admissionId, 60));
+    if (q.patientId) ref = ref.where("patientId", "==", clean(q.patientId, 60));
+    let rows = (await ref.limit(300).get()).docs.map(d => invView(d.id, d.data(), false));
+    if (own) rows = rows.filter(r => own.includes(r.doctorId));
+    if (firstLookRecently(`${businessId}:${req.user.uid}:investigations:${status}:${q.department || ""}`)) await audit(db, businessId, "investigations_viewed", req, role, { count: rows.length });
+    res.json({ success: true, investigations: rows.sort((a, b) => (a.priority === "urgent" ? 0 : 1) - (b.priority === "urgent" ? 0 : 1) || String(a.number).localeCompare(String(b.number))) });
+  }));
+  router.get("/investigations/:id", limiter, verifyUser, guard(["hospital.investigate", "hospital.clinical"]), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, snap = await invRef(db, businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Order not found.");
+    await doctorScope(db, businessId, req, snap.data());
+    await audit(db, businessId, "investigation_read", req, role, { id: snap.id });
+    res.json({ success: true, investigation: invView(snap.id, snap.data(), true) });
+  }));
+
+  async function moveInvestigation(req, res, { allowed, to, audited, prepare }) {
+    const { db, businessId, role } = req.ctx, ref = invRef(db, businessId, req.params.id);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "Order not found.");
+      const d = snap.data();
+      if (!allowed.includes(d.status)) throw fail(409, `This order is ${d.status.replace("_", " ")}.`);
+      tx.update(ref, { ...(to ? { status: to } : {}), ...prepare(d), updatedAt: FieldValue.serverTimestamp() });
+    });
+    await audit(db, businessId, audited, req, role, { id: req.params.id });
+    res.json({ success: true });
+  }
+  router.post("/investigations/:id/start", limiter, verifyUser, guard(["hospital.investigate", "hospital.nursing"]), run((req, res) => moveInvestigation(req, res, { allowed: ["ordered"], to: "in_progress", audited: "investigation_started", prepare: () => ({ startedBy: req.user.uid, startedDay: todayIST() }) })));
+  router.post("/investigations/:id/send-out", limiter, verifyUser, guard(["hospital.investigate", "hospital.consult"]), run((req, res) => {
+    const checked = validateSendOut(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    return moveInvestigation(req, res, { allowed: ["ordered", "in_progress"], to: "in_progress", audited: "investigation_sent_out", prepare: () => ({ external: true, externalLab: checked.value.labName, consent: { given: true, by: req.user.uid, day: todayIST() } }) });
+  }));
+
+  router.post("/investigations/:id/result", limiter, verifyUser, guard(["hospital.investigate", "hospital.consult"]), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, ref = invRef(db, businessId, req.params.id), today = todayIST(), reason = clean(req.body?.reason, 200);
+    const pre = await ref.get();
+    if (!pre.exists) throw fail(404, "Order not found.");
+    await doctorScope(db, businessId, req, pre.data());
+    const checked = validateResult(req.body, pre.data().department);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    let revision = 1;
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref), d = snap.data(), now = FieldValue.serverTimestamp();
+      if (d.status === "cancelled") throw fail(409, "This order was cancelled.");
+      if (d.status === "reported") {
+        if (reason.length < 3) throw fail(400, "A result that has been reported can be changed only with a reason. The earlier version is kept.");
+        revision = (Number(d.revision) || 1) + 1;
+        tx.set(db.doc(`${col(businessId, "hospital_investigations")}/${snap.id}/revisions/${revision - 1}`), { result: d.result, reportedBy: d.reportedBy, reportedDay: d.reportedDay, supersededBy: req.user.uid, supersededAt: now, reason });
+      }
+      tx.update(ref, { status: "reported", result: checked.value, revision, reportedBy: req.user.uid, reportedByRole: req.ctx.hospitalRole || role, reportedDay: today, updatedAt: now });
+    });
+    await audit(db, businessId, "investigation_reported", req, role, { id: ref.id, revision });
+    res.json({ success: true, revision });
+  }));
+
+  router.post("/investigations/:id/cancel", limiter, verifyUser, guard(["hospital.consult", "hospital.void"]), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, ref = invRef(db, businessId, req.params.id), reason = clean(req.body?.reason, 200);
+    if (reason.length < 3) throw fail(400, "Enter the reason for cancelling this order.");
+    const pre = await ref.get(); if (!pre.exists) throw fail(404, "Order not found.");
+    await doctorScope(db, businessId, req, pre.data());
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref), d = snap.data(); if (!["ordered", "in_progress"].includes(d.status)) throw fail(409, d.status === "reported" ? "A reported test cannot be cancelled. Correct the result instead." : "This order is already cancelled.");
+      const cref = d.chargeId ? db.doc(`${col(businessId, "hospital_charges")}/${d.chargeId}`) : null, c = cref ? await tx.get(cref) : null, now = FieldValue.serverTimestamp();
+      if (c?.exists && !c.data().isReversed) {
+        const x = c.data();
+        tx.set(db.collection(col(businessId, "hospital_charges")).doc(), { admissionId: x.admissionId, patientId: x.patientId, tariffId: x.tariffId || "", code: x.code || "", name: `Reversal: ${x.name}`, chargeType: x.chargeType, quantity: x.quantity, ratePaise: -x.ratePaise, discountPaise: 0, gstPercent: x.gstPercent || 0, amountPaise: -x.amountPaise, dayKey: todayIST(), auto: true, reversalOf: cref.id, isReversed: false, reason, postedBy: req.user.uid, createdAt: now });
+        tx.update(cref, { isReversed: true, reversalReason: reason, updatedAt: now });
+      }
+      tx.update(ref, { status: "cancelled", cancelReason: reason, cancelledBy: req.user.uid, updatedAt: now });
+    });
+    await audit(db, businessId, "investigation_cancelled", req, role, { id: ref.id });
+    res.json({ success: true });
   }));
 
   return router;

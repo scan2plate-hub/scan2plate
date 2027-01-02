@@ -50,7 +50,8 @@ test("the hospital role matrix: each role holds only what the brief gives it", (
   assert.deepEqual(holds("receptionist"), ["hospital.view", "hospital.register", "hospital.bill", "hospital.admit"]);
   assert.deepEqual(holds("accountant"), ["hospital.view", "hospital.bill", "hospital.reports"]);
   assert.deepEqual(holds("pharmacist"), ["hospital.view", "hospital.pharmacy"]);
-  assert.deepEqual(holds("lab_technician"), ["hospital.view"]);
+  assert.deepEqual(holds("lab_technician"), ["hospital.view", "hospital.investigate"]);
+  assert.deepEqual(["receptionist", "doctor", "nurse", "accountant", "pharmacist", "hospital_manager"].map(r => hospitalCan("staff", r, "hospital.investigate")), [false, false, false, false, false, false], "only the technician records results");
   assert.equal(hospitalCan("staff", "accountant", "hospital.admit"), false, "accounts do not admit patients");
   assert.equal(hospitalCan("staff", "pharmacist", "hospital.beds"), false);
   assert.deepEqual(["receptionist", "doctor", "nurse"].map(r => hospitalCan("staff", r, "hospital.beds")), [false, false, false], "only the manager builds wards");

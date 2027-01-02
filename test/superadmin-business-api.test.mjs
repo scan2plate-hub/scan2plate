@@ -63,7 +63,7 @@ test("add a business for an owner: existing account only, any launched category,
 
 test("a demo business in every category: a sign-in per role, passwords shown once and stored nowhere, trial that ends by itself", async () => {
   begin(); stagingAll();
-  const roles = { restaurant: ["Owner", "Manager", "Cashier", "Kitchen", "Waiter"], hotel: ["Owner", "Hotel manager", "Front desk cashier", "Housekeeping"], laboratory: ["Owner", "Front desk", "Technician", "Pathologist", "Lab manager"], hospital: ["Owner", "Hospital manager", "Receptionist", "Doctor (Dr Demo Physician)", "Nurse", "Accountant", "Pharmacist"] };
+  const roles = { restaurant: ["Owner", "Manager", "Cashier", "Kitchen", "Waiter"], hotel: ["Owner", "Hotel manager", "Front desk cashier", "Housekeeping"], laboratory: ["Owner", "Front desk", "Technician", "Pathologist", "Lab manager"], hospital: ["Owner", "Hospital manager", "Receptionist", "Doctor (Dr Demo Physician)", "Nurse", "Accountant", "Pharmacist", "Laboratory technician"] };
   const seen = new Set();
   for (const p of PRODUCTS.slice(0, 10)) {
     const raw = await fetch(`${BASE}/api/superadmin/demo`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${SUPER}` }, body: JSON.stringify({ productId: p.id }) });

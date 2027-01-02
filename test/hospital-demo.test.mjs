@@ -39,7 +39,7 @@ const as = (id, token) => (method, path, body) => call(method, `/api/hospital/${
 
 test("a demo hospital: one sign-in per hospital role, a queue and a finished consultation to look at, nothing real", async () => {
   const { id, who, made } = await makeDemo();
-  assert.deepEqual(Object.keys(who).sort(), ["accountant", "doctor", "hospital", "nurse", "owner", "pharmacist", "receptionist"]);
+  assert.deepEqual(Object.keys(who).sort(), ["accountant", "doctor", "hospital", "laboratory", "nurse", "owner", "pharmacist", "receptionist"]);
   const biz = admin.store.get(`restaurants/${id}`);
   assert.deepEqual([biz.demo, biz.businessType, biz.billingState], [true, "hospital", "trial"]);
   assert.ok(made.accounts.every(a => a.email.endsWith("@example.com")), "demo sign-ins use the reserved domain");
@@ -53,6 +53,7 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   const found = await recep("GET", "/patients?q=Demo Patient");
   assert.equal(found.body.patients.length, 6);
   // the seeded data is read by the real routes: the doctor reads their own finished consultation
+  const doctorOrder = async () => (as(id, who.doctor)("POST", `/admissions/${inpatients[0].id}/investigations`, { tariffId: (await as(id, who.doctor)("GET", "/investigations/catalogue")).body.tests.find(t => t.department === "lab").id }));
   const doctor = as(id, who.doctor), done = q.body.visits.find(v => v.status === "done");
   const clin = await doctor("GET", `/visits/${done.id}/clinical`);
   assert.equal(clin.status, 200); assert.match(clin.body.consultation.diagnosis, /fictional/); assert.match(clin.body.prescriptions[0].number, /^RX\/\d{4}-\d{2}\/00001$/);
@@ -70,7 +71,7 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   // the inpatient's bill has real figures, and receipt numbering continues after the seeded deposit
   const ip = inpatients[0], b = (await recep("GET", `/admissions/${ip.id}/bill`)).body;
   assert.deepEqual([b.summary.gross, b.summary.received, b.summary.balance], [100000, 200000, 0]); assert.equal(b.summary.refundDue, 100000);
-  assert.equal((await recep("GET", "/tariffs")).body.tariffs.length, 5);
+  assert.equal((await recep("GET", "/tariffs")).body.tariffs.length, 6);
   const dep = await recep("POST", `/admissions/${ip.id}/payments`, { kind: "deposit", amount: 500, mode: "cash" });
   assert.ok(dep.body.receiptNo.endsWith("00002"));
   // the pharmacy has stock to look at: a pharmacist sees a reorder flag and an expired batch, and can dispense to the inpatient
@@ -80,6 +81,12 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   assert.equal((await pharm("POST", "/pharmacy/dispense", { drugId: tabletA, quantity: 10, admissionId: inpatients[0].id })).status, 201);
   assert.equal((await pharm("GET", `/pharmacy/drugs`)).body.drugs.find(d => d.drug.id === tabletA).usable, 450);
   assert.equal((await recep("GET", "/pharmacy/drugs")).status, 403);
+  // the laboratory technician has a waiting order and an imaging report to look at, and can enter the result
+  const lab = as(id, who.laboratory), waiting = (await lab("GET", "/investigations?status=ordered")).body.investigations;
+  assert.equal(waiting.length, 1); assert.equal(waiting[0].department, "lab");
+  assert.equal((await lab("GET", "/investigations?status=reported")).body.investigations[0].department, "radiology");
+  assert.equal((await lab("POST", `/investigations/${waiting[0].id}/result`, { rows: [{ parameter: "Demo value", value: "1" }] })).status, 200);
+  assert.equal((await doctorOrder()).status, 201, "a new order continues the numbering");
   // the doctor can carry on with the patient who is in the room
   const inRoom = q.body.visits.find(v => v.status === "in-consult");
   assert.equal((await doctor("POST", `/visits/${inRoom.id}/consultation`, { complaints: "Typed during the demo" })).status, 200);
