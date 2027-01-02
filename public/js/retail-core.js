@@ -7,8 +7,8 @@
    stock. Stock lives on the variant. GST is set per product by the owner;
    this file does not hard-code apparel slabs because they change.
 ========================================================= */
-import { toPaise, toRupees, GST_RATES } from "./billing-core.js?v=s2p-ea175122c97a";
-export * from "./billing-core.js?v=s2p-ea175122c97a";
+import { toPaise, toRupees, GST_RATES } from "./billing-core.js?v=s2p-dfb3915fadb0";
+export * from "./billing-core.js?v=s2p-dfb3915fadb0";
 
 export const MAX_VARIANTS = 60;
 export const RETURN_WINDOW_DAYS = 30;
