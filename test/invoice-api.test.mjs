@@ -34,7 +34,7 @@ function reset({ confirmed = true } = {}) {
   admin.authUsers.set(UNVERIFIED, { uid: "u-fake", email: "cafe@example.com", email_verified: false });
   admin.seed("superAdmins/u-super", { status: "active" });
   admin.seed("restaurants/RST_A", { restaurantName: "Alpha Cafe", businessType: "restaurant", adminUid: "u-owner", ownerEmail: "owner@example.com", subscriptionStatus: "active", address: "1 MG Road", city: "Patna" });
-  admin.seed("restaurants/RST_K", { restaurantName: "Karnataka Foods", businessType: "restaurant", adminUid: "u-other", billingDetails: { legalName: "Karnataka Foods Pvt Ltd", gstin: "29AABCU9603R1ZX", state: "Karnataka", address: "Bengaluru" } });
+  admin.seed("restaurants/RST_K", { restaurantName: "Karnataka Foods", businessType: "restaurant", adminUid: "u-other", billingDetails: { legalName: "Karnataka Foods Pvt Ltd", gstin: "29AABCU9603R1ZJ", state: "Karnataka", address: "Bengaluru" } });
   if (confirmed) admin.seed("platformSettings/invoice", { sac: "998314", rate: 18, prefix: "S2P", confirmed: true, version: 1 });
 }
 const webhook = (paymentId, businessSub = "sub_A", amount = 49900, eventId = `evt_${paymentId}`) => {
@@ -74,7 +74,7 @@ test("a customer in another state gets IGST, not CGST + SGST; a GSTIN is carried
   await webhook("pay_k", "sub_K");
   const i = (await call("GET", "/api/invoices/pay_k", null, OTHER)).body.invoice;
   assert.equal(i.intraState, false); assert.equal(i.igstPaise, 7612); assert.equal(i.cgstPaise + i.sgstPaise, 0);
-  assert.equal(i.placeOfSupply.name, "Karnataka"); assert.equal(i.recipient.gstin, "29AABCU9603R1ZX"); assert.equal(i.recipient.name, "Karnataka Foods Pvt Ltd");
+  assert.equal(i.placeOfSupply.name, "Karnataka"); assert.equal(i.recipient.gstin, "29AABCU9603R1ZJ"); assert.equal(i.recipient.name, "Karnataka Foods Pvt Ltd");
 });
 
 test("until the owner has confirmed the invoice settings NOTHING is issued, nothing is lost, and issuing later catches up in order", async () => {
@@ -125,14 +125,14 @@ test("billing details: owner only, validated, saved, audited, and used on the ne
   reset(); seedSub();
   const url = "/api/invoices/business/RST_A/billing-details";
   assert.equal((await call("POST", url, { gstin: "bad" }, OWNER)).status, 400);
-  assert.equal((await call("POST", url, { legalName: "X Ltd", gstin: "29AABCU9603R1ZX", state: "Bihar" }, OWNER)).status, 400, "GSTIN state must match");
-  assert.equal((await call("POST", url, { legalName: "Alpha Cafe LLP", gstin: "10AABCU9603R1ZX", state: "Bihar" }, OTHER)).status, 404, "not a member");
-  assert.equal((await call("POST", url, { legalName: "Alpha Cafe LLP", gstin: "10aabcu9603r1zx", state: "Bihar", address: "1 MG Road" }, OWNER)).status, 200);
-  assert.equal((await call("GET", url, null, OWNER)).body.billingDetails.gstin, "10AABCU9603R1ZX");
+  assert.equal((await call("POST", url, { legalName: "X Ltd", gstin: "29AABCU9603R1ZJ", state: "Bihar" }, OWNER)).status, 400, "GSTIN state must match");
+  assert.equal((await call("POST", url, { legalName: "Alpha Cafe LLP", gstin: "10AABCU9603R1Z2", state: "Bihar" }, OTHER)).status, 404, "not a member");
+  assert.equal((await call("POST", url, { legalName: "Alpha Cafe LLP", gstin: "10aabcu9603r1z2", state: "Bihar", address: "1 MG Road" }, OWNER)).status, 200);
+  assert.equal((await call("GET", url, null, OWNER)).body.billingDetails.gstin, "10AABCU9603R1Z2");
   assert.ok([...admin.store.keys()].some(k => k.startsWith("auditLogs/")), "audit entry written");
   await webhook("pay_1");
   const i = (await call("GET", "/api/invoices/pay_1", null, OWNER)).body.invoice;
-  assert.equal(i.recipient.name, "Alpha Cafe LLP"); assert.equal(i.recipient.gstin, "10AABCU9603R1ZX");
+  assert.equal(i.recipient.name, "Alpha Cafe LLP"); assert.equal(i.recipient.gstin, "10AABCU9603R1Z2");
   // an issued invoice is a record: changing details later does not rewrite it
   await call("POST", url, { legalName: "Renamed Co" }, OWNER);
   assert.equal((await call("GET", "/api/invoices/pay_1", null, OWNER)).body.invoice.recipient.name, "Alpha Cafe LLP");

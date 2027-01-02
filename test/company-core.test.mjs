@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateCompany, companyChanges } from "../public/js/company-core.js";
+import { validateCompany, companyChanges, gstinCheckChar, hasValidGstinChecksum } from "../public/js/company-core.js";
 import { readFileSync } from "node:fs";
 
 const current = JSON.parse(readFileSync(new URL("../content/company.json", import.meta.url), "utf8"));
@@ -42,4 +42,13 @@ test("markup characters are stripped so details can never inject HTML", () => {
 
 test("companyChanges names only the fields that differ", () => {
   assert.deepEqual(companyChanges(current, { ...current, phone: "+91 9000000000", email: "a@b.co" }).sort(), ["email", "phone"]);
+});
+
+test("a GSTIN's last character is checked: right ones pass, a mistyped or swapped character does not", () => {
+  for (const good of ["10ABVCS4198Q1ZC", "27AAPFU0939F1ZV", "10ABCDE1234F1ZF", "10abvcs4198q1zc"]) assert.equal(hasValidGstinChecksum(good), true, good);
+  for (const bad of ["10ABVCS4198Q1ZD", "10ABVCS4198Q1Z0", "10ABVCS4189Q1ZC", "10ABVCS4198Q1Z", "", "not a gstin"]) assert.equal(hasValidGstinChecksum(bad), false, bad);
+  assert.equal(gstinCheckChar("10ABVCS4198Q1Z"), "C");
+  const wrong = validateCompany({ ...current, gstin: "10ABVCS4198Q1ZD" });
+  assert.equal(wrong.ok, false); assert.match(wrong.errors.join(" "), /wrong last character/);
+  assert.equal(validateCompany({ ...current }).ok, true, "the real company details still pass");
 });
