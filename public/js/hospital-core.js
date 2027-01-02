@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-b3901ab35ff8";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-b3901ab35ff8";
+import { GST_RATES } from "./billing-core.js?v=s2p-2cea146cd6de";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-2cea146cd6de";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -268,4 +268,70 @@ export function validatePayment(input = {}) {
   if (["card", "upi", "netbanking", "cheque", "scheme", "insurance"].includes(mode) && !reference) errors.push("Enter the reference number (transaction, cheque, claim or authorisation) for this mode.");
   if (kind === "refund" && note.length < 3) errors.push("Enter the reason for the refund.");
   return { ok: !errors.length, errors, value: { kind, mode, amountPaise, reference, note } };
+}
+
+/* ---------- pharmacy stock (HMS slice 5) ----------
+   Stock is whole units in batches. A drug expires at the END of its stated month ("EXP 03/2026" is usable to 31 March), an
+   expired batch is never dispensed whatever the shortfall, stock goes out first-expiry-first-out, and a short allocation is
+   refused rather than half-filled. Dates are IST day keys (YYYY-MM-DD). Nothing here chooses, substitutes or doses a drug. */
+export const DRUG_FORMS = ["tablet", "capsule", "syrup", "injection", "infusion", "ointment", "drops", "inhaler", "suppository", "consumable"];
+export const STOCK_WARN_DAYS = 90;
+/** "2026-03" or "2026-03-17" to "2026-03"; anything else to "". */
+export function expiryMonth(value) {
+  const m = String(value ?? "").trim().match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+  if (!m || +m[2] < 1 || +m[2] > 12) return "";
+  if (m[3] && !isDate(`${m[1]}-${m[2]}-${m[3]}`)) return "";
+  return `${m[1]}-${m[2]}`;
+}
+const lastDayOf = month => { const [y, mo] = month.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+/** "expired" after the last day of the month, "expiring" within warnDays of it, "ok", or "unknown" when undated. */
+export function expiryState(month, today, warnDays = STOCK_WARN_DAYS) {
+  const m = expiryMonth(month); if (!m) return "unknown";
+  const left = daysBetween(today, lastDayOf(m));
+  return left < 0 ? "expired" : left <= warnDays ? "expiring" : "ok";
+}
+/** Choose batches first-expiry-first-out. Expired and empty batches are never chosen; undated stock sorts last. */
+export function allocateFefo(batches = [], quantity, today) {
+  const want = Math.max(0, Math.floor(Number(quantity) || 0));
+  const usable = batches.filter(b => (Number(b.quantity) || 0) > 0 && expiryState(b.expiryMonth, today) !== "expired")
+    .sort((a, b) => (a.expiryMonth || "9999-99").localeCompare(b.expiryMonth || "9999-99") || String(a.batchNo).localeCompare(String(b.batchNo)));
+  const picks = []; let remaining = want;
+  for (const b of usable) { if (remaining <= 0) break; const take = Math.min(remaining, Number(b.quantity) || 0); if (take > 0) { picks.push({ batchId: b.id, batchNo: b.batchNo, take, ratePaise: Number(b.ratePaise) || 0, expiryMonth: b.expiryMonth || "" }); remaining -= take; } }
+  return { picks, allocated: want - remaining, shortBy: remaining, complete: want > 0 && remaining === 0 };
+}
+export const usableStock = (batches = [], today) => batches.filter(b => expiryState(b.expiryMonth, today) !== "expired").reduce((t, b) => t + (Number(b.quantity) || 0), 0);
+export const expiredStock = (batches = [], today) => batches.filter(b => expiryState(b.expiryMonth, today) === "expired").reduce((t, b) => t + (Number(b.quantity) || 0), 0);
+/** Reorder against USABLE stock: 500 expired tablets and 10 good ones needs reordering. */
+export const needsReorder = (drug, batches = [], today) => (Number(drug?.reorderLevel) || 0) > 0 && usableStock(batches, today) <= Number(drug.reorderLevel);
+
+const wholeUnits = (v, label, errors, { min = 1, max = 1_000_000 } = {}) => { const n = Number(v); if (!Number.isInteger(n) || n < min || n > max) { errors.push(`${label} must be a whole number from ${min} to ${max.toLocaleString("en-IN")}.`); return 0; } return n; };
+export function validateDrug(input = {}) {
+  const errors = [], name = text(input.name, 100), form = String(input.form || "tablet");
+  if (name.length < 2) errors.push("Enter the drug's name.");
+  if (!DRUG_FORMS.includes(form)) errors.push("Choose a valid form.");
+  const reorderLevel = input.reorderLevel === undefined || input.reorderLevel === "" ? 0 : wholeUnits(input.reorderLevel, "The reorder level", errors, { min: 0 });
+  const gst = Number(input.gstPercent || 0); if (![0, 5, 12, 18, 28].includes(gst)) errors.push("GST must be 0, 5, 12, 18 or 28%.");
+  const value = { code: text(input.code, 20).toUpperCase(), name, genericName: text(input.genericName, 100), form, strength: text(input.strength, 30), unit: text(input.unit, 20), manufacturer: text(input.manufacturer, 80), hsn: text(input.hsn, 10), gstPercent: gst, reorderLevel, isScheduleH: input.isScheduleH === true, isNarcotic: input.isNarcotic === true, active: input.active !== false };
+  return { ok: !errors.length, errors, value };
+}
+export function validateBatchReceipt(input = {}, today) {
+  const errors = [], batchNo = text(input.batchNo, 30).toUpperCase(), month = expiryMonth(input.expiry);
+  if (!text(input.drugId, 60)) errors.push("Choose the drug.");
+  if (!batchNo) errors.push("Enter the batch number.");
+  if (!month) errors.push("Enter the expiry as YYYY-MM (for example 2027-03). Stock that cannot be dated cannot be dispensed.");
+  else if (today && expiryState(month, today) === "expired") errors.push("This batch has already expired and cannot be received into stock.");
+  const quantity = wholeUnits(input.quantity, "The quantity", errors);
+  const costPaise = input.costRate === undefined || input.costRate === "" ? 0 : paiseOf(input.costRate, "The cost rate", errors);
+  const ratePaise = paiseOf(input.rate, "The selling rate per unit", errors, { allowZero: false });
+  const mrpPaise = input.mrp === undefined || input.mrp === "" ? 0 : paiseOf(input.mrp, "The MRP", errors);
+  if (mrpPaise && ratePaise > mrpPaise) errors.push("The selling rate is above the MRP.");
+  return { ok: !errors.length, errors, value: { drugId: text(input.drugId, 60), batchNo, expiryMonth: month, quantity, costPaise, ratePaise, mrpPaise, supplier: text(input.supplier, 80), invoiceNo: text(input.invoiceNo, 40) } };
+}
+export function validateDispense(input = {}) {
+  const errors = [], quantity = wholeUnits(input.quantity, "The quantity", errors, { max: 10_000 });
+  if (!text(input.drugId, 60)) errors.push("Choose the drug.");
+  const admissionId = text(input.admissionId, 60), prescriptionId = text(input.prescriptionId, 60);
+  if (!admissionId && !prescriptionId) errors.push("A dispense belongs to an admitted patient or to an issued prescription.");
+  if (admissionId && prescriptionId) errors.push("Choose either the admission or the prescription, not both.");
+  return { ok: !errors.length, errors, value: { drugId: text(input.drugId, 60), quantity, admissionId, prescriptionId, orderNote: text(input.orderNote, 200) } };
 }

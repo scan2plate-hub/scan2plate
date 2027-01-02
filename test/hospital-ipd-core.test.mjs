@@ -87,3 +87,41 @@ test("tariff, charge and payment input is checked", () => {
   assert.equal(validatePayment({ amount: 10, kind: "refund" }).ok, false, "a refund needs a reason");
   assert.equal(validatePayment({ amount: 10, kind: "bogus" }).ok, false);
 });
+
+import { expiryMonth, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateDrug, validateBatchReceipt, validateDispense } from "../public/js/hospital-core.js";
+
+test("a drug is usable to the last day of its expiry month, warned 90 days ahead, and undated stock is unknown", () => {
+  assert.equal(expiryMonth("2026-03"), "2026-03"); assert.equal(expiryMonth("2026-03-17"), "2026-03"); assert.equal(expiryMonth("2026-13"), ""); assert.equal(expiryMonth("2026-02-30"), ""); assert.equal(expiryMonth("03/2026"), "");
+  assert.equal(expiryState("2026-03", "2026-03-31"), "expiring", "still usable on the 31st");
+  assert.equal(expiryState("2026-03", "2026-04-01"), "expired");
+  assert.equal(expiryState("2026-12", "2026-03-01"), "ok");
+  assert.equal(expiryState("2026-05", "2026-03-10"), "expiring"); assert.equal(expiryState("2026-06", "2026-03-10"), "ok", "112 days out");
+  assert.equal(expiryState("", "2026-03-10"), "unknown");
+  assert.equal(expiryState("2024-02", "2024-02-29"), "expiring", "leap day");
+});
+
+test("stock goes out first-expiry-first-out; expired and empty batches are never picked; a shortfall is reported, not hidden", () => {
+  const batches = [{ id: "late", batchNo: "L", quantity: 10, expiryMonth: "2027-01" }, { id: "soon", batchNo: "S", quantity: 5, expiryMonth: "2026-06" }, { id: "old", batchNo: "O", quantity: 99, expiryMonth: "2025-01" }, { id: "none", batchNo: "N", quantity: 7, expiryMonth: "" }, { id: "empty", batchNo: "E", quantity: 0, expiryMonth: "2026-04" }];
+  const a = allocateFefo(batches, 12, "2026-03-10");
+  assert.deepEqual(a.picks.map(p => [p.batchId, p.take]), [["soon", 5], ["late", 7]]); assert.equal(a.complete, true);
+  const b = allocateFefo(batches, 30, "2026-03-10");
+  assert.deepEqual([b.allocated, b.shortBy, b.complete], [22, 8, false]); assert.ok(!b.picks.some(p => p.batchId === "old"), "expired stock is never used to fill a shortfall");
+  assert.deepEqual(b.picks.map(p => p.batchId), ["soon", "late", "none"], "undated stock goes last");
+  assert.equal(allocateFefo(batches, 0, "2026-03-10").complete, false);
+  assert.equal(allocateFefo(batches, 2.9, "2026-03-10").allocated, 2, "whole units only");
+  assert.deepEqual([usableStock(batches, "2026-03-10"), expiredStock(batches, "2026-03-10")], [22, 99]);
+  assert.equal(needsReorder({ reorderLevel: 30 }, batches, "2026-03-10"), true, "99 expired units do not hide a shortage");
+  assert.equal(needsReorder({ reorderLevel: 0 }, [], "2026-03-10"), false);
+});
+
+test("drug, goods-received and dispense input", () => {
+  assert.equal(validateDrug({ name: "P" }).ok, false); assert.equal(validateDrug({ name: "Crocin", reorderLevel: -1 }).ok, false); assert.equal(validateDrug({ name: "Crocin", form: "powder" }).ok, false);
+  assert.equal(validateDrug({ name: "Crocin", isScheduleH: true }).value.isScheduleH, true);
+  const ok = { drugId: "d", batchNo: "ab1", expiry: "2027-03", quantity: 10, rate: 2.5, mrp: 3 };
+  assert.equal(validateBatchReceipt(ok, "2026-03-10").value.batchNo, "AB1"); assert.equal(validateBatchReceipt(ok, "2026-03-10").value.ratePaise, 250);
+  for (const bad of [{ expiry: "" }, { expiry: "2026-01" }, { quantity: 0 }, { quantity: 2.5 }, { rate: 0 }, { rate: 5 }, { batchNo: "" }, { drugId: "" }]) assert.equal(validateBatchReceipt({ ...ok, ...bad }, "2026-03-10").ok, false, JSON.stringify(bad));
+  assert.equal(validateDispense({ drugId: "d", quantity: 2 }).ok, false, "needs an admission or a prescription");
+  assert.equal(validateDispense({ drugId: "d", quantity: 2, admissionId: "a", prescriptionId: "p" }).ok, false);
+  assert.equal(validateDispense({ drugId: "d", quantity: 2, admissionId: "a" }).ok, true);
+  assert.equal(validateDispense({ drugId: "d", quantity: 0, admissionId: "a" }).ok, false);
+});

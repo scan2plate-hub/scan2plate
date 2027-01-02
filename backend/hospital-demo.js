@@ -74,5 +74,14 @@ export async function seedHospitalDemo({ db, FieldValue, businessId, doctorUid =
   await db.collection(priv("hospital_payments")).doc().set({ receiptNo: invoiceNumber("IPR", fy, 1), admissionId: aref.id, admissionNo: invoiceNumber("ADM", fy, 1), patientId: inpatient.id, uhid: inpatient.uhid, patientName: inpatient.name, kind: "deposit", mode: "cash", amountPaise: 200000, reference: "", note: "Demo deposit", date: day, demo: true, createdBy: "demo", createdAt: stamp });
   await aref.set({ receivedPaise: 200000 }, { merge: true });
   await db.doc(`restaurants/${businessId}/counters/hospital-ipd-receipt-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
+
+  // A small fictional pharmacy: one drug in good stock, one low (to show the reorder flag), one with an expired batch (never dispensed).
+  const month = n => { const d = new Date(`${day}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+  const drugs = [["Demo Tablet A (fictional)", "tablet", 20, [["DEMOA1", 14, 400, 150], ["DEMOA0", 5, 60, 150]]], ["Demo Syrup B (fictional)", "syrup", 10, [["DEMOB1", 18, 6, 4500]]], ["Demo Capsule C (fictional)", "capsule", 20, [["DEMOC0", -3, 300, 250]]]];
+  for (const [name, form, reorderLevel, batchList] of drugs) {
+    const dref = db.collection(priv("hospital_drugs")).doc();
+    await dref.set({ code: "", name, genericName: "", form, strength: "", unit: "", manufacturer: "", hsn: "", gstPercent: 0, reorderLevel, isScheduleH: false, isNarcotic: false, active: true, demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp });
+    for (const [batchNo, plus, quantity, ratePaise] of batchList) await db.doc(`${priv("hospital_batches")}/${dref.id}_${batchNo}`).set({ drugId: dref.id, drugName: name, batchNo, expiryMonth: month(plus), quantity, costPaise: 0, ratePaise, mrpPaise: 0, supplier: "Demo supplier (fictional)", receivedDay: day, demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp });
+  }
   return { doctors: docIds, patients: patients.length, visits: visits.length, beds: bedIds.length };
 }
