@@ -859,6 +859,10 @@ app.post("/api/restaurants/:restaurantId/staff", verifyAdmin, async (req, res) =
     let userRecord;
     try {
       userRecord = await auth.getUserByEmail(cleanEmail);
+      // Only a login this business created itself may have its password set here.
+      if (!(await managesLogin(getFirestore(), restaurantId, userRecord.uid))) {
+        return res.status(409).json({ ok: false, error: "That email already has a Scan2Plate login. Use a different email for this staff member.", code: "email_in_use" });
+      }
       await auth.updateUser(userRecord.uid, { password: String(password), displayName: String(name).trim(), disabled: false });
     } catch (error) {
       if (error.code !== "auth/user-not-found") throw error;
@@ -918,6 +922,14 @@ async function assertOwnerOrAdminAccess(uid, restaurantId, user = {}) {
   }
   throw accessDeniedError({ reason: "owner_or_admin_required" });
 }
+/* May this business change the LOGIN of this account (password, disable, delete), or only its own staff record?
+   An owner can edit their own staff list directly, so a uid appearing there proves nothing. restaurantStaff is written only by
+   this server, when it created the login for that business, and is closed to every browser. */
+async function managesLogin(db, restaurantId, uid) {
+  const record = await db.doc(`restaurantStaff/${uid}`).get();
+  return record.exists && String(record.data().restaurantId || "") === String(restaurantId);
+}
+
 async function findStaffDoc(db, restaurantId, uid) {
   const snap = await db.collection(`restaurants/${restaurantId}/users`).where("uid", "==", uid).limit(1).get();
   return snap.empty ? null : snap.docs[0];
@@ -938,6 +950,7 @@ app.patch("/api/restaurants/:restaurantId/staff/:uid", verifyAdmin, async (req, 
     const staffDoc = await findStaffDoc(db, restaurantId, targetUid);
     if (!staffDoc) return res.status(404).json({ ok: false, error: "Staff account not found." });
     const staffData = staffDoc.data() || {};
+    const ownLogin = await managesLogin(db, restaurantId, targetUid);
     const currentRole = String(staffData.role || "").toLowerCase();
 
     // Owner/admin accounts are managed elsewhere; this route only edits staff.
@@ -994,13 +1007,13 @@ app.patch("/api/restaurants/:restaurantId/staff/:uid", verifyAdmin, async (req, 
       // Only touch the Auth account when the status actually changes, so an
       // ordinary name/phone edit never disturbs an active login.
       if (wasInactive !== (cleanStatus === "inactive")) {
-        await getAuth().updateUser(targetUid, { disabled: cleanStatus === "inactive" });
+        if (ownLogin) await getAuth().updateUser(targetUid, { disabled: cleanStatus === "inactive" });
         update[cleanStatus === "inactive" ? "deactivatedAt" : "reactivatedAt"] = FieldValue.serverTimestamp();
         update[cleanStatus === "inactive" ? "deactivatedBy" : "reactivatedBy"] = req.user.email || req.user.uid;
       }
     }
 
-    if (update.name && update.name !== staffData.name) {
+    if (ownLogin && update.name && update.name !== staffData.name) {
       try {
         await getAuth().updateUser(targetUid, { displayName: update.name });
       } catch (error) {
@@ -1010,7 +1023,7 @@ app.patch("/api/restaurants/:restaurantId/staff/:uid", verifyAdmin, async (req, 
 
     // Both copies of the staff record stay in step, exactly as create does.
     await staffDoc.ref.set(update, { merge: true });
-    await db.doc(`restaurantStaff/${targetUid}`).set(update, { merge: true });
+    if (ownLogin) await db.doc(`restaurantStaff/${targetUid}`).set(update, { merge: true });
     await db.collection("auditLogs").add({
       restaurantId,
       action: "staff_updated",
@@ -1040,7 +1053,8 @@ app.post("/api/restaurants/:restaurantId/staff/:uid/deactivate", verifyAdmin, as
       return res.status(400).json({ ok: false, error: "Owner/admin accounts cannot be deactivated here." });
     }
 
-    await getAuth().updateUser(targetUid, { disabled: true });
+    const ownLogin = await managesLogin(db, restaurantId, targetUid);
+    if (ownLogin) await getAuth().updateUser(targetUid, { disabled: true });
     const update = {
       status: "inactive",
       isActive: false,
@@ -1049,7 +1063,7 @@ app.post("/api/restaurants/:restaurantId/staff/:uid/deactivate", verifyAdmin, as
       updatedAt: FieldValue.serverTimestamp()
     };
     await staffDoc.ref.set(update, { merge: true });
-    await db.doc(`restaurantStaff/${targetUid}`).set(update, { merge: true });
+    if (ownLogin) await db.doc(`restaurantStaff/${targetUid}`).set(update, { merge: true });
     await db.collection("auditLogs").add({
       restaurantId,
       action: "staff_deactivated",
@@ -1075,7 +1089,8 @@ app.post("/api/restaurants/:restaurantId/staff/:uid/reactivate", verifyAdmin, as
     if (!staffDoc) return res.status(404).json({ ok: false, error: "Staff account not found." });
     const staffData = staffDoc.data();
 
-    await getAuth().updateUser(targetUid, { disabled: false });
+    const ownLogin = await managesLogin(db, restaurantId, targetUid);
+    if (ownLogin) await getAuth().updateUser(targetUid, { disabled: false });
     const update = {
       status: "active",
       isActive: true,
@@ -1084,7 +1099,7 @@ app.post("/api/restaurants/:restaurantId/staff/:uid/reactivate", verifyAdmin, as
       updatedAt: FieldValue.serverTimestamp()
     };
     await staffDoc.ref.set(update, { merge: true });
-    await db.doc(`restaurantStaff/${targetUid}`).set(update, { merge: true });
+    if (ownLogin) await db.doc(`restaurantStaff/${targetUid}`).set(update, { merge: true });
     await db.collection("auditLogs").add({
       restaurantId,
       action: "staff_reactivated",
@@ -1128,10 +1143,11 @@ app.delete("/api/restaurants/:restaurantId/staff/:uid", verifyAdmin, async (req,
       });
     }
 
+    const ownLogin = await managesLogin(db, restaurantId, targetUid);
     await staffDoc.ref.delete();
-    await db.doc(`restaurantStaff/${targetUid}`).delete();
+    if (ownLogin) await db.doc(`restaurantStaff/${targetUid}`).delete();
     try {
-      await getAuth().deleteUser(targetUid);
+      if (ownLogin) await getAuth().deleteUser(targetUid);
     } catch (error) {
       if (error.code !== "auth/user-not-found") throw error;
     }
