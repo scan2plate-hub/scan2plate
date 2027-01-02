@@ -124,6 +124,7 @@ export const FieldValue = {
 
 export const failures = { collectionGroup: false };
 export const knownAuthEmails = new Map();   // email -> uid, for getUserByEmail
+export const accountChanges = [];           // what the server did to existing logins
 
 export function getAuth() {
   return {
@@ -134,8 +135,8 @@ export function getAuth() {
     },
     getUserByEmail: async email => { if (knownAuthEmails.has(email)) return { uid: knownAuthEmails.get(email), email }; const e = new Error("not found"); e.code = "auth/user-not-found"; throw e; },
     createUser: async attrs => { const uid = `uid-${attrs.email}`; knownAuthEmails.set(attrs.email, uid); return { uid, ...attrs }; },
-    updateUser: async () => ({}),
-    deleteUser: async () => ({})
+    updateUser: async (uid, change) => { accountChanges.push({ uid, change }); return {}; },
+    deleteUser: async uid => { accountChanges.push({ uid, deleted: true }); return {}; }
   };
 }
 
