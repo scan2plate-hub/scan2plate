@@ -66,5 +66,13 @@ export async function seedHospitalDemo({ db, FieldValue, businessId, doctorUid =
   await db.doc(`${priv("hospital_patients")}/${inpatient.id}`).set({ activeAdmissionId: aref.id }, { merge: true });
   await db.collection(priv("hospital_bed_events")).doc().set({ kind: "admission", admissionId: aref.id, patientId: inpatient.id, toBedId: bedIds[0], toBedNo: "G-1", by: "demo", at: stamp });
   await db.doc(`restaurants/${businessId}/counters/hospital-admission-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
+
+  // A small price list, and the inpatient's bill: today's bed charge and a deposit, so the billing screens show real figures.
+  const tariffs = [["DEMO-DRS", "Dressing (fictional price)", "procedure", 15000, {}], ["DEMO-ECG", "ECG (fictional price)", "investigation", 30000, {}], ["DEMO-XR", "Chest X-ray (fictional price)", "investigation", 50000, {}], ["DEMO-O2", "Oxygen per hour (fictional price)", "oxygen", 10000, { icu: 15000 }], ["DEMO-PHY", "Physiotherapy session (fictional price)", "procedure", 40000, { private: 60000 }]];
+  for (const [code, name, chargeType, ratePaise, rateByClass] of tariffs) await db.collection(priv("hospital_tariffs")).doc().set({ code, name, chargeType, ratePaise, rateByClass, gstPercent: 0, active: true, demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp });
+  await db.doc(`${priv("hospital_charges")}/bed_${aref.id}_${day}`).set({ admissionId: aref.id, patientId: inpatient.id, tariffId: "", code: "", name: "Bed charge - G-1", chargeType: "bed", quantity: 1, ratePaise: 100000, discountPaise: 0, gstPercent: 0, amountPaise: 100000, dayKey: day, auto: true, reversalOf: "", isReversed: false, postedBy: "demo", createdAt: stamp });
+  await db.collection(priv("hospital_payments")).doc().set({ receiptNo: invoiceNumber("IPR", fy, 1), admissionId: aref.id, admissionNo: invoiceNumber("ADM", fy, 1), patientId: inpatient.id, uhid: inpatient.uhid, patientName: inpatient.name, kind: "deposit", mode: "cash", amountPaise: 200000, reference: "", note: "Demo deposit", date: day, demo: true, createdBy: "demo", createdAt: stamp });
+  await aref.set({ receivedPaise: 200000 }, { merge: true });
+  await db.doc(`restaurants/${businessId}/counters/hospital-ipd-receipt-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
   return { doctors: docIds, patients: patients.length, visits: visits.length, beds: bedIds.length };
 }

@@ -106,7 +106,7 @@ export function stableStringify(value) {
   return JSON.stringify(value);
 }
 
-import { renderCultureHtml } from "./lab-culture-core.js?v=s2p-a1c8a71fb500";
+import { renderCultureHtml } from "./lab-culture-core.js?v=s2p-b3901ab35ff8";
 
 /* ---------- content ---------- */
 export function rangeText(range) {

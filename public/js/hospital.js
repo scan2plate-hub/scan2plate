@@ -1,14 +1,14 @@
-import { auth, db } from "./firebase.js?v=s2p-a1c8a71fb500";
+import { auth, db } from "./firebase.js?v=s2p-b3901ab35ff8";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-a1c8a71fb500";
-import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-a1c8a71fb500";
-import { initTeam } from "./hospital-team.js?v=s2p-a1c8a71fb500";
-import { initConsult } from "./hospital-consult.js?v=s2p-a1c8a71fb500";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-a1c8a71fb500";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-a1c8a71fb500";
-import { initIpd } from "./hospital-ipd.js?v=s2p-a1c8a71fb500";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-a1c8a71fb500";
+import { getBackendBaseUrl } from "./common.js?v=s2p-b3901ab35ff8";
+import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-b3901ab35ff8";
+import { initTeam } from "./hospital-team.js?v=s2p-b3901ab35ff8";
+import { initConsult } from "./hospital-consult.js?v=s2p-b3901ab35ff8";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-b3901ab35ff8";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-b3901ab35ff8";
+import { initIpd } from "./hospital-ipd.js?v=s2p-b3901ab35ff8";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-b3901ab35ff8";
 
 const state = { businessId: "", role: "", hospitalRole: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 

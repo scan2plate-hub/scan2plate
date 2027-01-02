@@ -46,7 +46,7 @@ Hospital stays `launched: false`, so the public card still says Coming Soon and 
 2. Press **Demo account** on the Hospital card. It creates a fictional hospital on a 14-day trial with one sign-in per role: Owner, Hospital manager, Receptionist, Doctor (Dr Demo Physician), Nurse, Accountant, Pharmacist. The passwords are shown once.
 3. Sign in at the normal login with a demo email, then open the hospital from My businesses. Each role sees only what its role allows, which is the point of trying several.
 
-The demo holds obviously fictional data (`Demo Patient One`, phone numbers that cannot be real, placeholder clinical wording marked fictional): six patients, two doctors, today's queue (waiting, with the doctor, done), and one finished consultation with a prescription. Its sign-ins use `example.com` addresses, which cannot receive mail. Tested against the real routes (`test/hospital-demo.test.mjs`). Only the modules built so far appear: registration, OPD queue and fees, consultation and prescription, team, and (slice 3) wards, beds and inpatients: two wards with six beds and one admitted patient.
+The demo holds obviously fictional data (`Demo Patient One`, phone numbers that cannot be real, placeholder clinical wording marked fictional): six patients, two doctors, today's queue (waiting, with the doctor, done), and one finished consultation with a prescription. Its sign-ins use `example.com` addresses, which cannot receive mail. Tested against the real routes (`test/hospital-demo.test.mjs`). Only the modules built so far appear: registration, OPD queue and fees, consultation and prescription, team, and (slice 3) wards, beds and inpatients: two wards with six beds and one admitted patient with a small bill (price list, bed charge, deposit).
 
 Going public is a separate switch (`launched: true` in `public/js/products-catalog.js` plus the website card) and stays off until the owner decides, because a paying customer would be storing real patient data in a product whose inpatient, billing, pharmacy and backup parts are not built or tested.
 
@@ -63,3 +63,22 @@ Going public is a separate switch (`launched: true` in `public/js/products-catal
 **Expired subscription:** the whole hospital locks (402), the same as patients and visits. Data is kept, not deleted. Whether read-only access should stay open after expiry is a product decision for the owner.
 
 **Not yet:** billing of the stay (slice 4), nursing notes, and a printable discharge summary. The discharge summary is text the doctor writes; nothing is calculated or interpreted.
+
+## Slice 4: inpatient billing
+
+**Ported from the old HMS:** the price list with per-room-class rates (an absent class falls back to the base rate, an explicit zero is a real price), line arithmetic (discount before tax, rounded once), the bill as a *sum of lines and receipts with no stored total*, reversal by a negative line that keeps the reason (nothing deleted), deposits/payments/refunds as separate figures, the split `balance` / `refundDue` (never a signed balance), and idempotent daily bed charges. **Changed:** money is whole paise (integers) instead of rounded rupees; every step runs server-side.
+
+**Where it lives:** `hospitalData/{id}/hospital_tariffs, _charges, _payments` (closed). Routes: `GET|POST /tariffs`, `GET /admissions/:id/bill`, `POST /admissions/:id/charges`, `/bed-charges`, `/payments`, `POST /charges/:id/reverse`; `GET /admissions?status=discharged` lists stays to settle.
+
+**Safeguards (all tested):**
+- One bed line and one nursing line per admission per day: the document id is fixed by admission and day and written only if absent, in a transaction. Three simultaneous requests post each day once.
+- Bed charges are posted on admission, before a transfer (days so far are billed at the bed being left), and before discharge; the bill screen can post missing days.
+- Reception and accounts may charge only from the price list. A hand-priced line needs a manager and a reason. A discount needs a manager and a reason and is applied before tax; a line that comes to zero is refused.
+- A wrong charge is reversed (`hospital.void`), never deleted; a reversal cannot be reversed; the pair stays on the printed bill.
+- Receipts: numbered `IPR/<FY>/00001` from a transactional counter (six simultaneous deposits get six numbers). A running `receivedPaise` on the admission is updated in the same transaction, so a refund can never exceed what was received even when two refunds race. Refunds need a manager and a reason; card/UPI/cheque/claim modes need a reference.
+- **A normal discharge waits for the bill.** Outstanding money blocks it (409, amount in the message). A manager can discharge anyway with a note and the balance stays open. Referred, left-against-advice, absconded and expired exits are never blocked. Receipts can still be taken after discharge; charges cannot.
+- Only billing roles (reception, accounts, manager, owner/admin) see bills; nurses and doctors do not. Audit logs hold ids and amounts, never names.
+
+**Tax:** the rate is before tax and GST is added on top per tariff (default 0%: most clinical services are exempt). The owner's accountant must confirm the rate for each tariff. Bills here are **not GST tax invoices**; the existing invoice features are unchanged.
+
+**Not yet / owner decisions:** insurance or scheme claim tracking and TPA approvals, package pricing, bill print header/footer wording and a bill-number prefix setting, credit notes, and whether the day-of-transfer should bill the higher bed.

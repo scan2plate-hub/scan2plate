@@ -67,6 +67,12 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   const free = board.wards.find(w => w.ward.gender === "any").beds.find(b => b.status === "available");
   const next = await recep("POST", "/admissions", { patientId: found.body.patients.find(p => p.name === "Demo Patient One").id, bedId: free.id, doctorId: q.body.visits[0].doctorId });
   assert.equal(next.status, 201); assert.ok(next.body.admissionNo.endsWith("00002"));
+  // the inpatient's bill has real figures, and receipt numbering continues after the seeded deposit
+  const ip = inpatients[0], b = (await recep("GET", `/admissions/${ip.id}/bill`)).body;
+  assert.deepEqual([b.summary.gross, b.summary.received, b.summary.balance], [100000, 200000, 0]); assert.equal(b.summary.refundDue, 100000);
+  assert.equal((await recep("GET", "/tariffs")).body.tariffs.length, 5);
+  const dep = await recep("POST", `/admissions/${ip.id}/payments`, { kind: "deposit", amount: 500, mode: "cash" });
+  assert.ok(dep.body.receiptNo.endsWith("00002"));
   // the doctor can carry on with the patient who is in the room
   const inRoom = q.body.visits.find(v => v.status === "in-consult");
   assert.equal((await doctor("POST", `/visits/${inRoom.id}/consultation`, { complaints: "Typed during the demo" })).status, 200);

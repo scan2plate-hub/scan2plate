@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-a1c8a71fb500";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-a1c8a71fb500";
+import { GST_RATES } from "./billing-core.js?v=s2p-b3901ab35ff8";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-b3901ab35ff8";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -195,4 +195,77 @@ export function validateDischargeSummary(input = {}) {
   if (input.followUpDate) { if (isDate(input.followUpDate)) value.followUpDate = String(input.followUpDate); else errors.push("Enter the follow-up date as YYYY-MM-DD."); }
   if (!value.finalDiagnosis && !value.course && !value.treatment && !value.advice) errors.push("Enter at least the final diagnosis, course, treatment or advice.");
   return { ok: !errors.length, errors, value };
+}
+
+/* ---------- inpatient billing (HMS slice 4) ----------
+   All money is whole paise (integers), so sums never drift. A bill has no stored total: it is the sum of its charge lines
+   and its receipts, so it cannot disagree with itself. A wrong charge is reversed by a negative line that keeps the reason;
+   nothing is deleted. Tax is added on top of the rate and defaults to 0% (most clinical services are exempt; the accountant
+   confirms the rate per tariff). */
+export const CHARGE_TYPES = ["bed", "nursing", "consultation", "procedure", "ot", "investigation", "pharmacy", "consumable", "oxygen", "ambulance", "registration", "other"];
+export const IPD_PAYMENT_MODES = ["cash", "card", "upi", "netbanking", "cheque", "scheme", "insurance"];
+export const PAYMENT_KINDS = ["deposit", "payment", "refund"];
+export const MAX_PAISE = 100_000_000_00;                    // ₹10 crore a line or receipt: a typing-error guard, not a business rule
+const toPaiseLocal = rupees => Math.round(Number(rupees) * 100);
+const paiseOf = (v, label, errors, { allowZero = true } = {}) => {
+  const n = v === "" || v === null || v === undefined ? NaN : Number(v);
+  if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0) || toPaiseLocal(n) > MAX_PAISE) { errors.push(`${label} must be ${allowZero ? "zero or more" : "more than zero"} and not absurdly large.`); return 0; }
+  return toPaiseLocal(n);
+};
+
+/** One line: quantity x rate, less the discount, then tax on what remains, rounded once at the end. */
+export function chargeAmountPaise({ quantity = 1, ratePaise = 0, discountPaise = 0, gstPercent = 0 } = {}) {
+  const gross = Math.round((Number(quantity) || 1) * (Number(ratePaise) || 0));
+  const net = Math.max(0, gross - (Number(discountPaise) || 0));
+  return net + Math.round(net * (Number(gstPercent) || 0) / 100);
+}
+/** A tariff's price for a room class. An absent class falls back to the base rate; an explicit zero is a real (free) price. */
+export function rateForClass(tariff, roomClass = "") {
+  if (!tariff) return 0;
+  const v = (tariff.rateByClass || {})[roomClass];
+  return v === undefined || v === null || v === "" ? Number(tariff.ratePaise) || 0 : Number(v) || 0;
+}
+/** The whole bill from its lines and receipts. Reversals are summed in (a negative line), so the evidence stays visible. */
+export function summariseBill(items = [], receipts = []) {
+  const sum = (rows, f) => rows.reduce((t, r) => t + (Number(r[f]) || 0), 0), kind = k => receipts.filter(r => r.kind === k);
+  const gross = sum(items, "amountPaise"), deposits = sum(kind("deposit"), "amountPaise"), payments = sum(kind("payment"), "amountPaise"), refunds = sum(kind("refund"), "amountPaise");
+  const received = deposits + payments - refunds, balance = gross - received, byType = {};
+  for (const i of items) byType[i.chargeType] = (byType[i.chargeType] || 0) + (Number(i.amountPaise) || 0);
+  // Split, never signed: "balance -2000" at a counter gets paid twice.
+  return { gross, deposits, payments, refunds, received, balance: Math.max(0, balance), refundDue: Math.max(0, -balance), byType };
+}
+
+export function validateTariff(input = {}) {
+  const errors = [], name = text(input.name, 100), chargeType = String(input.chargeType || "other");
+  if (name.length < 2) errors.push("Enter the charge's name.");
+  if (!CHARGE_TYPES.includes(chargeType)) errors.push("Choose a valid charge type.");
+  const ratePaise = paiseOf(input.rate, "Rate", errors);
+  const rateByClass = {};
+  for (const [k, v] of Object.entries(input.rateByClass && typeof input.rateByClass === "object" ? input.rateByClass : {})) {
+    if (!ROOM_TYPES.includes(k)) { errors.push(`"${text(k, 20)}" is not a room class.`); continue; }
+    if (v !== "" && v !== null && v !== undefined) rateByClass[k] = paiseOf(v, `The ${k} rate`, errors);
+  }
+  const gst = Number(input.gstPercent || 0);
+  if (![0, 5, 12, 18, 28].includes(gst)) errors.push("GST must be 0, 5, 12, 18 or 28%.");
+  const value = { code: text(input.code, 20).toUpperCase(), name, chargeType, ratePaise, rateByClass, gstPercent: gst, active: input.active !== false };
+  return { ok: !errors.length, errors, value };
+}
+export function validateChargeInput(input = {}) {
+  const errors = [], quantity = Number(input.quantity ?? 1);
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 10000) errors.push("Enter a quantity between 0 and 10,000.");
+  const discountPaise = input.discount === undefined || input.discount === "" ? 0 : paiseOf(input.discount, "Discount", errors);
+  const ratePaise = input.rate === undefined || input.rate === "" ? null : paiseOf(input.rate, "Rate", errors);
+  const gstPercent = Number(input.gstPercent || 0);
+  if (![0, 5, 12, 18, 28].includes(gstPercent)) errors.push("GST must be 0, 5, 12, 18 or 28%.");
+  return { ok: !errors.length, errors, value: { tariffId: text(input.tariffId, 60), quantity: Math.round(quantity * 1000) / 1000, discountPaise, note: text(input.note, 200), name: text(input.name, 100), chargeType: String(input.chargeType || "other"), ratePaise, gstPercent, reason: text(input.reason, 200) } };
+}
+export function validatePayment(input = {}) {
+  const errors = [], kind = String(input.kind || "deposit"), mode = String(input.mode || "cash");
+  if (!PAYMENT_KINDS.includes(kind)) errors.push("Choose deposit, payment or refund.");
+  if (!IPD_PAYMENT_MODES.includes(mode)) errors.push("Choose how it was paid.");
+  const amountPaise = paiseOf(input.amount, "The amount", errors, { allowZero: false });
+  const reference = text(input.reference, 60), note = text(input.note, 200);
+  if (["card", "upi", "netbanking", "cheque", "scheme", "insurance"].includes(mode) && !reference) errors.push("Enter the reference number (transaction, cheque, claim or authorisation) for this mode.");
+  if (kind === "refund" && note.length < 3) errors.push("Enter the reason for the refund.");
+  return { ok: !errors.length, errors, value: { kind, mode, amountPaise, reference, note } };
 }

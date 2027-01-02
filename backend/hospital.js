@@ -32,6 +32,13 @@
      POST /admissions/:id/discharge       discharge or other exit: bed goes to cleaning, in one transaction
      GET  /admissions, /admissions/:id    current inpatients; one admission with its bed history
      POST /admissions/:id/discharge-summary, GET /admissions/:id/clinical   the doctor's summary (consult / clinical)
+   INPATIENT BILLING (slice 4; money is whole paise, a bill is the sum of its lines, nothing is deleted):
+     GET  /tariffs, POST /tariffs          price list (hospital.bill reads, hospital.manage edits)
+     GET  /admissions/:id/bill             charges, receipts and the summary
+     POST /admissions/:id/charges          a charge from the tariff (free-text price needs hospital.manage)
+     POST /admissions/:id/bed-charges      bed and nursing for every day so far, once per day
+     POST /charges/:id/reverse             a negative line that keeps the reason (hospital.void)
+     POST /admissions/:id/payments         deposit, payment or refund (refund needs hospital.void)
    Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
    may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
    name, phone, diagnosis or medicine.
@@ -43,14 +50,14 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, BED_STATUSES, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -545,6 +552,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
       tx.update(patientRef, { activeAdmissionId: ref.id, updatedAt: now });
       event(db, businessId, tx, { kind: "admission", admissionId: ref.id, patientId: v.patientId, toBedId: v.bedId, toBedNo: bed.bedNo, toWardId: bed.wardId, by: req.user.uid });
     });
+    await postBedDays(db, businessId, ref.id, today, req.user.uid).catch(() => 0);      // a failure here is harmless: the bill screen posts missing days
     await audit(db, businessId, "patient_admitted", req, role, { id: ref.id, admissionNo: admission.admissionNo, bedId: v.bedId });
     res.status(201).json({ success: true, id: ref.id, admissionNo: admission.admissionNo });
   }));
@@ -554,6 +562,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     if (!toBedId) throw fail(400, "Choose the bed to move the patient to.");
     if (reason.length < 3) throw fail(400, "Enter the reason for the transfer.");
     const ref = admissionRef(db, businessId, req.params.id), toRef = db.doc(`${col(businessId, "hospital_beds")}/${toBedId}`);
+    await postBedDays(db, businessId, ref.id, todayIST(), req.user.uid).catch(() => 0);   // days up to today are billed at the bed being left
     await db.runTransaction(async tx => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw fail(404, "Admission not found.");
@@ -582,6 +591,19 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const { db, businessId, role } = req.ctx, checked = validateDischarge(req.body);
     if (!checked.ok) throw fail(400, checked.errors[0]);
     const ref = admissionRef(db, businessId, req.params.id), today = todayIST();
+    const pre = await ref.get();
+    if (pre.exists && pre.data().status === "admitted") {
+      await postBedDays(db, businessId, ref.id, today, req.user.uid);
+      // A normal discharge waits for the bill to be settled. A manager can let it through, with a reason that is kept. Other exits
+      // (referred, left against advice, absconded, expired) are never blocked: the balance is simply left outstanding.
+      if (checked.value.dischargeType === "discharged") {
+        const { summary } = await loadBill(db, businessId, ref.id);
+        if (summary.balance > 0) {
+          const override = req.body?.allowOutstanding === true && hospitalCan(role, req.ctx.hospitalRole, "hospital.manage") && checked.value.note.length >= 3;
+          if (!override) throw fail(409, `The bill still has ₹${(summary.balance / 100).toFixed(2)} outstanding. Collect it first, or ask a manager to discharge with the balance left open (a note is required).`);
+        }
+      }
+    }
     await db.runTransaction(async tx => {
       const snap = await tx.get(ref);
       if (!snap.exists) throw fail(404, "Admission not found.");
@@ -603,7 +625,8 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     days: stayDays(a.admittedDay, a.dischargedDay || today) });
   router.get("/admissions", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, today = todayIST();
-    const snap = await db.collection(col(businessId, "hospital_admissions")).where("status", "==", "admitted").limit(300).get();
+    const wanted = ["admitted", "discharged"].includes(req.query.status) ? req.query.status : "admitted";
+    const snap = await db.collection(col(businessId, "hospital_admissions")).where("status", "==", wanted).limit(300).get();
     if (firstLookRecently(`${businessId}:${req.user.uid}:admissions:${today}`)) await audit(db, businessId, "inpatients_viewed", req, role, { count: snap.size });
     res.json({ success: true, admissions: snap.docs.map(d => publicAdmission(d.id, d.data(), today)).sort((a, b) => String(a.bedNo).localeCompare(String(b.bedNo), undefined, { numeric: true })) });
   }));
@@ -640,6 +663,140 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const summary = await db.doc(`${col(businessId, "hospital_discharge_summaries")}/${snap.id}`).get();
     await audit(db, businessId, "clinical_read", req, role, { admissionId: snap.id });
     res.json({ success: true, admission: publicAdmission(snap.id, snap.data(), todayIST()), summary: summary.exists ? strip(summary) : null });
+  }));
+
+  /* ---------- inpatient billing (slice 4) ---------- */
+  const MAX_BED_DAYS = 200;
+  async function roomClassOf(db, businessId, bedId) {
+    const bed = (await db.doc(`${col(businessId, "hospital_beds")}/${bedId}`).get()).data() || {};
+    const room = bed.roomId ? (await db.doc(`${col(businessId, "hospital_rooms")}/${bed.roomId}`).get()).data() : null;
+    return { bed, room, roomClass: room?.roomType || "general" };
+  }
+  /* One bed line (and one nursing line) per admission per day. The line's id is fixed by admission and day, and it is written
+     in a transaction only when absent, so running this twice, or two people at once, can never charge Tuesday twice. A day
+     already posted, or reversed, is left alone. */
+  async function postBedDays(db, businessId, admissionId, uptoDay, uid) {
+    const aref = admissionRef(db, businessId, admissionId), snap = await aref.get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    const a = snap.data(), last = a.dischargedDay && a.dischargedDay < uptoDay ? a.dischargedDay : uptoDay;
+    if (!a.admittedDay || last < a.admittedDay) return 0;
+    const { bed, room } = await roomClassOf(db, businessId, a.bedId), ward = (await db.doc(`${col(businessId, "hospital_wards")}/${a.wardId}`).get()).data() || {};
+    const bedPaise = Math.round(bedCharge(bed, room, ward) * 100), nursePaise = Math.round((Number(ward.nursingChargePerDay) || 0) * 100);
+    const days = []; for (let d = a.admittedDay, n = 0; d <= last && n < MAX_BED_DAYS; n++) { days.push(d); d = new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10); }
+    let posted = 0;
+    await db.runTransaction(async tx => {
+      posted = 0; const writes = [];
+      for (const day of days) {
+        for (const [kind, ratePaise, label] of [["bed", bedPaise, `Bed charge - ${a.bedNo}`], ["nursing", nursePaise, "Nursing charge"]]) {
+          if (!(ratePaise > 0)) continue;
+          const ref = db.doc(`${col(businessId, "hospital_charges")}/${kind}_${admissionId}_${day}`);
+          if ((await tx.get(ref)).exists) continue;
+          writes.push([ref, { admissionId, patientId: a.patientId, tariffId: "", code: "", name: label, chargeType: kind, quantity: 1, ratePaise, discountPaise: 0, gstPercent: 0, amountPaise: ratePaise, dayKey: day, auto: true, reversalOf: "", isReversed: false, postedBy: uid, createdAt: FieldValue.serverTimestamp() }]);
+        }
+      }
+      for (const [ref, data] of writes) { tx.set(ref, data); posted++; }
+    });
+    return posted;
+  }
+  async function loadBill(db, businessId, admissionId) {
+    const [items, receipts] = await Promise.all([db.collection(col(businessId, "hospital_charges")).where("admissionId", "==", admissionId).get(), db.collection(col(businessId, "hospital_payments")).where("admissionId", "==", admissionId).get()]);
+    const at = d => d.dayKey || "", byTime = (a, b) => String(at(a)).localeCompare(String(at(b))) || String(a.id).localeCompare(String(b.id));
+    const charges = items.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined })).sort(byTime), pays = receipts.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined })).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.receiptNo).localeCompare(String(b.receiptNo)));
+    return { charges, receipts: pays, summary: summariseBill(charges, pays) };
+  }
+
+  router.get("/tariffs", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
+    const { db, businessId } = req.ctx, snap = await db.collection(col(businessId, "hospital_tariffs")).get();
+    res.json({ success: true, tariffs: snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined })).sort((a, b) => String(a.name).localeCompare(String(b.name))) });
+  }));
+  router.post("/tariffs", limiter, verifyUser, guard("hospital.manage"), run((req, res) => upsertMaster(req, res, "hospital_tariffs", "tariff", validateTariff, async (db, businessId, v, id) => {
+    const all = await db.collection(col(businessId, "hospital_tariffs")).get();
+    if (v.code && all.docs.some(d => d.id !== id && d.data().code === v.code)) throw fail(409, "Another tariff already has this code.");
+    return {};
+  })));
+
+  router.get("/admissions/:id/bill", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, snap = await admissionRef(db, businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    const bill = await loadBill(db, businessId, snap.id);
+    if (firstLookRecently(`${businessId}:${req.user.uid}:ipdbill:${snap.id}`)) await audit(db, businessId, "ipd_bill_viewed", req, role, { admissionId: snap.id });
+    res.json({ success: true, admission: publicAdmission(snap.id, snap.data(), todayIST()), ...bill });
+  }));
+
+  router.post("/admissions/:id/bed-charges", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, posted = await postBedDays(db, businessId, clean(req.params.id, 60), todayIST(), req.user.uid);
+    if (posted) await audit(db, businessId, "bed_charges_posted", req, role, { admissionId: req.params.id, lines: posted });
+    res.json({ success: true, posted });
+  }));
+
+  router.post("/admissions/:id/charges", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
+    const { db, businessId, role, hospitalRole } = req.ctx, checked = validateChargeInput(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const v = checked.value, manager = hospitalCan(role, hospitalRole, "hospital.manage"), snap = await admissionRef(db, businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    const a = snap.data();
+    if (a.status !== "admitted") throw fail(409, "Charges can be added only while the patient is admitted.");
+    if (v.discountPaise > 0 && !manager) throw fail(403, "Only a manager or the owner can give a discount.");
+    if (v.discountPaise > 0 && v.reason.length < 3) throw fail(400, "Enter the reason for the discount.");
+    let line;
+    if (v.tariffId) {
+      const t = await db.doc(`${col(businessId, "hospital_tariffs")}/${v.tariffId}`).get();
+      if (!t.exists || t.data().active === false) throw fail(400, "Choose a charge from the current price list.");
+      const { roomClass } = await roomClassOf(db, businessId, a.bedId), tt = t.data();
+      line = { tariffId: t.id, code: tt.code || "", name: tt.name, chargeType: tt.chargeType, ratePaise: rateForClass(tt, roomClass), gstPercent: Number(tt.gstPercent) || 0 };
+    } else {
+      if (!manager) throw fail(403, "Choose a charge from the price list. Only a manager or the owner can enter a price by hand.");
+      if (v.name.length < 2 || v.ratePaise === null) throw fail(400, "Enter the description and the price.");
+      if (v.reason.length < 3) throw fail(400, "Enter why this is not on the price list.");
+      line = { tariffId: "", code: "", name: v.name, chargeType: CHARGE_TYPES.includes(v.chargeType) ? v.chargeType : "other", ratePaise: v.ratePaise, gstPercent: v.gstPercent };
+    }
+    const amountPaise = chargeAmountPaise({ quantity: v.quantity, ratePaise: line.ratePaise, discountPaise: v.discountPaise, gstPercent: line.gstPercent });
+    if (!(amountPaise > 0)) throw fail(400, "There is nothing to charge: the amount is zero.");
+    const ref = db.collection(col(businessId, "hospital_charges")).doc();
+    await ref.set({ admissionId: snap.id, patientId: a.patientId, ...line, quantity: v.quantity, discountPaise: v.discountPaise, amountPaise, note: v.note, reason: v.reason, dayKey: todayIST(), auto: false, reversalOf: "", isReversed: false, postedBy: req.user.uid, createdAt: FieldValue.serverTimestamp() });
+    await audit(db, businessId, "charge_posted", req, role, { id: ref.id, admissionId: snap.id, amountPaise, ...(v.discountPaise ? { discountPaise: v.discountPaise } : {}) });
+    res.status(201).json({ success: true, id: ref.id, amountPaise });
+  }));
+
+  router.post("/charges/:id/reverse", limiter, verifyUser, guard("hospital.void"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, reason = clean(req.body?.reason, 200);
+    if (reason.length < 3) throw fail(400, "A cancelled charge needs a reason. It stays on the bill either way.");
+    const ref = db.doc(`${col(businessId, "hospital_charges")}/${clean(req.params.id, 120)}`), rev = db.collection(col(businessId, "hospital_charges")).doc();
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "Charge not found.");
+      const c = snap.data();
+      if (c.reversalOf) throw fail(409, "A reversal cannot itself be reversed.");
+      if (c.isReversed) throw fail(409, "This charge has already been reversed.");
+      const now = FieldValue.serverTimestamp();
+      tx.set(rev, { admissionId: c.admissionId, patientId: c.patientId, tariffId: c.tariffId || "", code: c.code || "", name: `Reversal: ${c.name}`, chargeType: c.chargeType, quantity: c.quantity, ratePaise: -c.ratePaise, discountPaise: 0, gstPercent: c.gstPercent || 0, amountPaise: -c.amountPaise, dayKey: todayIST(), auto: false, reversalOf: snap.id, isReversed: false, reason, postedBy: req.user.uid, createdAt: now });
+      tx.update(ref, { isReversed: true, reversalReason: reason, updatedAt: now });
+    });
+    await audit(db, businessId, "charge_reversed", req, role, { id: req.params.id, reversalId: rev.id });
+    res.json({ success: true, id: rev.id });
+  }));
+
+  router.post("/admissions/:id/payments", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
+    const { db, businessId, role, hospitalRole } = req.ctx;
+    if (req.body?.kind === "refund" && !hospitalCan(role, hospitalRole, "hospital.void")) throw fail(403, "Only a manager or the owner can refund.");
+    const checked = validatePayment(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const v = checked.value;
+    const today = todayIST(), fy = financialYear(today), aref = admissionRef(db, businessId, req.params.id), counterRef = db.doc(`${col(businessId, "counters")}/hospital-ipd-receipt-${fy}`), pref = db.collection(col(businessId, "hospital_payments")).doc();
+    let receiptNo = "";
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(aref), counter = await tx.get(counterRef);
+      if (!snap.exists) throw fail(404, "Admission not found.");
+      const a = snap.data(), held = Number(a.receivedPaise) || 0, delta = v.kind === "refund" ? -v.amountPaise : v.amountPaise;
+      if (v.kind === "refund" && v.amountPaise > held) throw fail(409, "A refund cannot be more than what has been received for this stay.");
+      const sequence = Number(counter.exists ? counter.data().next : 1) || 1, now = FieldValue.serverTimestamp();
+      receiptNo = invoiceNumber("IPR", fy, sequence);
+      tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
+      tx.update(aref, { receivedPaise: held + delta, updatedAt: now });
+      tx.set(pref, { receiptNo, admissionId: snap.id, admissionNo: a.admissionNo, patientId: a.patientId, uhid: a.uhid, patientName: a.patientName, ...v, date: today, createdBy: req.user.uid, createdAt: now });
+    });
+    await audit(db, businessId, `ipd_${v.kind}`, req, role, { id: pref.id, receiptNo, amountPaise: v.amountPaise, mode: v.mode });
+    res.status(201).json({ success: true, id: pref.id, receiptNo });
   }));
 
   return router;

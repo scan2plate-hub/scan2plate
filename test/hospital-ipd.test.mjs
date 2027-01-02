@@ -49,7 +49,7 @@ const USERS2 = 0;
 
 const bedOf = id => admin.store.get(`hospitalData/${A}/hospital_beds/${id}`);
 async function ward(o = {}) {
-  const w = (await x.api("POST", "/wards", { name: "General ward", gender: "any", bedChargePerDay: 1000, ...o }, "mgr")).body.id;
+  const w = (await x.api("POST", "/wards", { name: "General ward", gender: "any", bedChargePerDay: 0, ...o }, "mgr")).body.id;
   const b1 = (await x.api("POST", "/beds", { wardId: w, bedNo: "G-1" }, "mgr")).body.id;
   const b2 = (await x.api("POST", "/beds", { wardId: w, bedNo: "G-2", bedChargePerDay: 0 }, "mgr")).body.id;
   return { w, b1, b2 };
