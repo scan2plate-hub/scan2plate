@@ -1,5 +1,7 @@
 # Hospital / clinic front-office application (Phase 4)
 
+> **Kept for history.** This describes the first version, which held no clinical data. The product now includes clinical records, inpatients, pharmacy, tests, emergency, theatre and staff. Current documents: `HMS_ADMIN_GUIDE.md`, `HMS_API_DOCUMENTATION.md`, `HMS_DATABASE_SCHEMA.md`, `HMS_SECURITY.md`, `HMS_TEST_REPORT.md`, `HMS_DEPLOYMENT.md`.
+
 Status: **built and tested, not yet offered for sale.** `hospital` in
 `public/js/products-catalog.js` keeps `launched: false`. Flip it only after the
 staging checklist passes on the real Firebase project and the privacy items

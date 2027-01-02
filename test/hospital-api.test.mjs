@@ -323,6 +323,6 @@ test("erase: manager+ with a reason; personal details go, numbers and amounts st
   assert.equal((await post("/patients", { id: x.p1, ...PAT }, FRONT)).status, 409, "cannot be edited back");
   assert.equal((await visit(x, { date: ist(1) })).status, 400, "cannot book an erased patient");
   const log = admin.readAll("auditLogs").find(l => l.data.action === "patient_erased").data;
-  assert.deepEqual(Object.keys(log.details).sort(), ["bills", "id", "uhid", "visits"]);
+  assert.deepEqual(Object.keys(log.details).sort(), ["bills", "id", "otherRecords", "uhid", "visits"]);
   assert.doesNotMatch(JSON.stringify(admin.readAll("auditLogs").map(l => l.data.details)), /patient request|Sita/);
 });

@@ -1,19 +1,19 @@
-import { auth, db } from "./firebase.js?v=s2p-c861bbe30cf1";
+import { auth, db } from "./firebase.js?v=s2p-92e38ce48375";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-c861bbe30cf1";
-import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-c861bbe30cf1";
-import { initTeam } from "./hospital-team.js?v=s2p-c861bbe30cf1";
-import { initConsult } from "./hospital-consult.js?v=s2p-c861bbe30cf1";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-c861bbe30cf1";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-c861bbe30cf1";
-import { initSetup } from "./hospital-setup.js?v=s2p-c861bbe30cf1";
-import { initAdmin } from "./hospital-admin.js?v=s2p-c861bbe30cf1";
-import { initCare } from "./hospital-care.js?v=s2p-c861bbe30cf1";
-import { initTests } from "./hospital-tests.js?v=s2p-c861bbe30cf1";
-import { initPharmacy } from "./hospital-pharmacy.js?v=s2p-c861bbe30cf1";
-import { initIpd } from "./hospital-ipd.js?v=s2p-c861bbe30cf1";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-c861bbe30cf1";
+import { getBackendBaseUrl } from "./common.js?v=s2p-92e38ce48375";
+import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-92e38ce48375";
+import { initTeam } from "./hospital-team.js?v=s2p-92e38ce48375";
+import { initConsult } from "./hospital-consult.js?v=s2p-92e38ce48375";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-92e38ce48375";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-92e38ce48375";
+import { initSetup } from "./hospital-setup.js?v=s2p-92e38ce48375";
+import { initAdmin } from "./hospital-admin.js?v=s2p-92e38ce48375";
+import { initCare } from "./hospital-care.js?v=s2p-92e38ce48375";
+import { initTests } from "./hospital-tests.js?v=s2p-92e38ce48375";
+import { initPharmacy } from "./hospital-pharmacy.js?v=s2p-92e38ce48375";
+import { initIpd } from "./hospital-ipd.js?v=s2p-92e38ce48375";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-92e38ce48375";
 
 const state = { businessId: "", role: "", hospitalRole: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 
@@ -189,9 +189,9 @@ $("pRows").addEventListener("click", event => {
   });
   if (er) {
     const p = state.patients.find(x => x.id === er.dataset.erase);
-    if (!confirm(`Erase the personal details of ${p?.name || "this patient"} (${p?.uhid || ""})?\n\nTheir name, phone, address, date of birth and guardian are removed for good. Visit and receipt numbers and amounts stay, because receipts are accounting records. This cannot be undone.`)) return;
+    if (!confirm(`Erase the personal details of ${p?.name || "this patient"} (${p?.uhid || ""})?\n\nTheir name, phone, address, date of birth, guardian and attendant details are removed for good from every record. Receipt numbers and amounts stay, because receipts are accounting records. Clinical records stay too, without the name. This cannot be undone.`)) return;
     const reason = prompt("Reason for erasing (for example: patient request)?") || ""; if (!reason.trim()) return;
-    return guarded(er, async () => { const r = await api(`/patients/${encodeURIComponent(er.dataset.erase)}/erase`, { reason }); notify(`Details erased. ${r.visitsUpdated} visit(s) and ${r.receiptsUpdated} receipt(s) now show "Erased patient".`, true); });
+    return guarded(er, async () => { const r = await api(`/patients/${encodeURIComponent(er.dataset.erase)}/erase`, { reason }); notify(`Details erased. ${r.visitsUpdated} visit(s) and ${r.receiptsUpdated} receipt(s) now show "Erased patient"${r.otherRecordsUpdated ? `, and so do ${r.otherRecordsUpdated} other record(s)` : ""}.`, true); });
   }
   if (v) { const p = state.patients.find(x => x.id === v.dataset.visit); $("vForm").hidden = false; $("pForm").hidden = true; $("vPatient").value = p.id; $("vTitle").textContent = `Book OPD visit for ${p.name} (${p.uhid})`; $("vDate").value = todayIST(); $("vDate").min = todayIST(); $("vForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
   if (e) openPatient(state.patients.find(x => x.id === e.dataset.edit));

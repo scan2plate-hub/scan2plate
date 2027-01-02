@@ -1,7 +1,7 @@
 /* Prices tab: the laboratory's own price list, the master catalogue, bulk changes, a price file in and out, and price history.
    Every figure comes from the server; the server also checks who may change a price. */
-import { pricesToCsv, preparePriceRows } from "./lab-price-core.js?v=s2p-c861bbe30cf1";
-import { parseCsv } from "./lab-catalogue-core.js?v=s2p-c861bbe30cf1";
+import { pricesToCsv, preparePriceRows } from "./lab-price-core.js?v=s2p-92e38ce48375";
+import { parseCsv } from "./lab-catalogue-core.js?v=s2p-92e38ce48375";
 
 export function initPrices({ $, esc, notify, api, guarded, inr }) {
   const ui = { rows: [], edited: new Map(), page: 0, loaded: false, file: null };
