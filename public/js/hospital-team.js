@@ -1,6 +1,6 @@
 /* Team tab (owner and administrators): who works in this hospital and what each hospital role may do.
    The role table is generated from the same permission definitions the server enforces, so it cannot drift from them. */
-import { HOSPITAL_ROLES, HOSPITAL_ROLE_LABEL, HOSPITAL_PERMISSIONS, HOSPITAL_PERMISSION_LABEL, hospitalCan } from "./rbac.js?v=s2p-2efb52511716";
+import { HOSPITAL_ROLES, HOSPITAL_ROLE_LABEL, HOSPITAL_PERMISSIONS, HOSPITAL_PERMISSION_LABEL, hospitalCan } from "./rbac.js?v=s2p-ce077dfbb329";
 
 export function initTeam({ $, esc, notify, api, guarded, getBusiness, hospitalRoleName }) {
   const ui = { members: [] };

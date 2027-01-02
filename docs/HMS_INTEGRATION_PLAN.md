@@ -1,6 +1,6 @@
 # HMS integration plan
 
-Status: **Option B approved by the owner. Slice 1 (roles and permissions) built; slices 2 to 10 not started.** Phase 1 (audit) complete. Phase 2 design is in `HMS_ARCHITECTURE.md` section 4 to 6 and waits for the decisions listed there.** No HMS code has been added to the platform and the Hospital card still reads Coming Soon.
+Status: **Option B approved by the owner. Slices 1 (roles) and 2 (consultation and prescription) built; slices 3 to 10 not started.** Phase 1 (audit) complete. Phase 2 design is in `HMS_ARCHITECTURE.md` section 4 to 6 and waits for the decisions listed there.** No HMS code has been added to the platform and the Hospital card still reads Coming Soon.
 
 ## Phases
 
@@ -25,3 +25,15 @@ Existing restaurant, hotel, laboratory and the hospital front office keep workin
 - A person with no hospital role keeps exactly what they had. Team tab on the hospital page (owner and admin) adds people through the existing member route.
 - Not yet used: clinical, nursing, pharmacy and reports permissions gate nothing until slices 2 to 8 add their routes.
 - Tests: `test/hospital-roles.test.mjs` (8). Existing hospital, platform and laboratory tests pass unchanged.
+
+## Slice 2: consultation note and prescription (built)
+
+- **Where it lives:** `hospitalData/{businessId}/hospital_consultations` (one note per visit, each earlier version kept under `revisions/`) and `hospital_prescriptions`. Both are in the closed path, so no browser can read them; every access goes through `/api/hospital/:id` (`backend/hospital.js`).
+- **Who:** writing needs `hospital.consult` (doctor, owner, admin), reading needs `hospital.clinical` (doctor, nurse, owner, admin). Hospital manager, receptionist and accountant get neither. A login with the doctor role may act only on visits booked with the doctor profile linked to that login (set in the Doctors tab by the owner or an admin; the server checks the login is an active member). A doctor with no linked profile is refused.
+- **Prescriptions:** numbered per financial year (`RX/2026-27/00001`) from a transactional counter, immutable, cancelled with a reason and kept. The doctor's name and registration number are copied on at issue time. No patient name is stored on them; the print joins it from the visit.
+- **Not interpreted:** nothing flags a value, suggests a diagnosis, or checks a drug, dose or allergy. The vitals limits are typing-error guards. The screen says so.
+- **Audit:** ids only (visit, prescription number, revision). Never a diagnosis, medicine, name or phone (tested).
+- **Export and erase:** export shows only the count of clinical records, because the manager who exports may not be allowed to read them. Erase removes contact details and keeps clinical records, and says how many it kept. **How long clinical records must be kept, and what a patient may ask to have deleted from them, is a legal question for you and your adviser; it is not decided here.**
+- **Screens:** Consult button in the OPD queue, a consultation panel (vitals, note, earlier visits), a prescription table with Print and Cancel, doctor registration number and login link in the Doctors tab.
+- **Tests:** `hospital-clinical.test.mjs` (9), `hospital-consult-core.test.mjs` (3). The consultation screen was driven end to end in a browser against a mocked API (save, issue, print, cancel, escaping); it has not been used against the real server and real data.
+- **Not built:** drug or allergy checking, a medicine catalogue (free text for now; pharmacy slice links it), consent for sharing records, retention rules, attaching documents or lab results.

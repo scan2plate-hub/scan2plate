@@ -1,12 +1,13 @@
-import { auth, db } from "./firebase.js?v=s2p-2efb52511716";
+import { auth, db } from "./firebase.js?v=s2p-ce077dfbb329";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-2efb52511716";
-import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-2efb52511716";
-import { initTeam } from "./hospital-team.js?v=s2p-2efb52511716";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-2efb52511716";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-2efb52511716";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-2efb52511716";
+import { getBackendBaseUrl } from "./common.js?v=s2p-ce077dfbb329";
+import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-ce077dfbb329";
+import { initTeam } from "./hospital-team.js?v=s2p-ce077dfbb329";
+import { initConsult } from "./hospital-consult.js?v=s2p-ce077dfbb329";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-ce077dfbb329";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-ce077dfbb329";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-ce077dfbb329";
 
 const state = { businessId: "", role: "", hospitalRole: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 
@@ -80,6 +81,7 @@ async function platformApi(path, body, method) {
   if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
+const consult = initConsult({ $, esc, notify, api, guarded, getState: () => state, showTab: name => showTab(name), hospitalCan });
 const team = initTeam({ $, esc, notify, api: (path, body, method) => platformApi(path, body, method), guarded, getBusiness: () => state.business, hospitalRoleName });
 
 function showTab(name) {
@@ -100,11 +102,11 @@ function renderQueue() {
   const want = $("qDoctor").value, list = state.visits.filter(v => !want || v.doctorId === want).sort((a, b) => a.doctorName.localeCompare(b.doctorName) || a.token - b.token);
   const count = s => list.filter(v => v.status === s).length;
   $("qKpis").innerHTML = [["Waiting", count("waiting")], ["With doctor", count("in-consult")], ["Done", count("done")], ["Cancelled / no-show", count("cancelled") + count("no-show")]].map(([l, v]) => `<div class="ph-kpi"><b>${v}</b><span>${l}</span></div>`).join("");
-  const canBill = hospitalCan(state.role, state.hospitalRole, "hospital.bill");
+  const canBill = hospitalCan(state.role, state.hospitalRole, "hospital.bill"), canConsult = hospitalCan(state.role, state.hospitalRole, "hospital.consult") || hospitalCan(state.role, state.hospitalRole, "hospital.clinical");
   $("qRows").innerHTML = list.map(v => {
     const [tone, label] = TAG[v.status] || ["", v.status], btn = (act, t, ghost = true) => `<button class="ph-btn ${ghost ? "ghost " : ""}small" type="button" data-act="${act}" data-id="${esc(v.id)}">${t}</button>`;
     return `<tr><td><strong>#${esc(v.token)}</strong><br><small>Dr ${esc(v.doctorName)}</small></td><td>${esc(v.patientName)}<br><small>${esc(v.uhid)}</small></td><td><span class="ph-tag ${tone}">${label}</span></td><td>${v.billId ? `<span class="ph-tag ok">paid</span><br><small>${esc(v.receiptNo)}</small>` : inr(v.fee)}</td>
-      <td><div class="ph-actions" style="margin:0">${v.status === "waiting" ? btn("in-consult", "Call in", false) + btn("no-show", "No-show") + btn("cancelled", "Cancel") : ""}${v.status === "in-consult" ? btn("done", "Done", false) : ""}${canBill && !v.billId && !["cancelled", "no-show"].includes(v.status) && v.fee > 0 ? btn("pay", "Collect fee", false) : ""}</div></td></tr>`;
+      <td><div class="ph-actions" style="margin:0">${v.status === "waiting" ? btn("in-consult", "Call in", false) + btn("no-show", "No-show") + btn("cancelled", "Cancel") : ""}${["in-consult", "done"].includes(v.status) && canConsult ? btn("consult", "Consult", v.status === "done") : ""}${v.status === "in-consult" ? btn("done", "Done", false) : ""}${canBill && !v.billId && !["cancelled", "no-show"].includes(v.status) && v.fee > 0 ? btn("pay", "Collect fee", false) : ""}</div></td></tr>`;
   }).join("") || '<tr><td colspan="5" class="ph-muted">No visits for this day.</td></tr>';
 }
 $("qDoctor").addEventListener("change", renderQueue); $("qDate").addEventListener("change", loadVisits);
@@ -112,6 +114,7 @@ $("qRows").addEventListener("click", event => {
   const b = event.target.closest("[data-act]"); if (!b) return;
   const v = state.visits.find(x => x.id === b.dataset.id), enc = encodeURIComponent(v.id);
   if (b.dataset.act === "pay") return openPay(v);
+  if (b.dataset.act === "consult") return consult.open(v);
   let reason = "";
   if (b.dataset.act === "cancelled") { reason = prompt("Reason for cancelling this visit?") || ""; if (!reason) return; }
   guarded(b, async () => { await api(`/visits/${enc}/status`, { status: b.dataset.act, reason }); });
@@ -200,13 +203,23 @@ $("rRows").addEventListener("click", event => {
 function renderDoctors() {
   $("dRows").innerHTML = state.doctors.map(d => `<tr><td><strong>Dr ${esc(d.name)}</strong>${d.active === false ? ' <span class="ph-tag">off</span>' : ""}<br><small>${esc(d.speciality || "")}</small></td><td>${inr(d.fee)}${d.gstPercent ? ` <small>+GST ${esc(d.gstPercent)}%</small>` : ""}</td><td>${d.maxPerDay ? esc(d.maxPerDay) : "no limit"}</td><td><button class="ph-btn ghost small" type="button" data-edit="${esc(d.id)}">Edit</button></td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No doctors yet.</td></tr>';
 }
+// Only the owner and administrators can list the team, so only they can link a login to a doctor; the server checks the link again.
+async function loadLoginChoices(current) {
+  const box = $("dLinkBox"); box.hidden = !["owner", "admin"].includes(state.role);
+  if (box.hidden) return;
+  try {
+    const { members } = await platformApi("/members");
+    $("dLink").innerHTML = `<option value="">Not linked</option>${members.filter(m => m.status === "active" || m.uid === current).map(m => `<option value="${esc(m.uid)}">${esc(m.email || m.uid)}</option>`).join("")}`;
+    $("dLink").value = current;
+  } catch { box.hidden = true; }
+}
 function openDoctor(d) {
   $("dForm").hidden = false; $("dId").value = d?.id || ""; $("dFormTitle").textContent = d ? `Edit Dr ${d.name}` : "Add doctor";
-  $("dName").value = d?.name || ""; $("dSpec").value = d?.speciality || ""; $("dFee").value = d?.fee ?? ""; $("dGst").value = String(d?.gstPercent ?? 0); $("dMax").value = d?.maxPerDay || 0; $("dActive").value = d?.active === false ? "0" : "1";
+  $("dName").value = d?.name || ""; $("dSpec").value = d?.speciality || ""; $("dFee").value = d?.fee ?? ""; $("dGst").value = String(d?.gstPercent ?? 0); $("dMax").value = d?.maxPerDay || 0; $("dActive").value = d?.active === false ? "0" : "1"; $("dReg").value = d?.registrationNumber || ""; loadLoginChoices(d?.userUid || "");
 }
 $("dNew").addEventListener("click", () => openDoctor(null)); $("dCancel").addEventListener("click", () => { $("dForm").hidden = true; });
 $("dRows").addEventListener("click", event => { const b = event.target.closest("[data-edit]"); if (b) openDoctor(state.doctors.find(d => d.id === b.dataset.edit)); });
 $("dForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => {
-  await api("/doctors", { id: $("dId").value, name: $("dName").value, speciality: $("dSpec").value, fee: $("dFee").value, gstPercent: Number($("dGst").value), maxPerDay: Number($("dMax").value), active: $("dActive").value === "1" });
+  await api("/doctors", { id: $("dId").value, name: $("dName").value, speciality: $("dSpec").value, fee: $("dFee").value, gstPercent: Number($("dGst").value), maxPerDay: Number($("dMax").value), active: $("dActive").value === "1", registrationNumber: $("dReg").value, ...($("dLinkBox").hidden ? {} : { userUid: $("dLink").value }) });
   $("dForm").hidden = true; notify("Doctor saved.", true);
 }); });

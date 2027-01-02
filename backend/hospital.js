@@ -17,9 +17,15 @@
      GET  /patients/:id/export        everything held about a patient (manager+)
      POST /patients/:id/erase         remove a patient's personal details (manager+)
 
-   NO CLINICAL DATA is accepted or stored: only who, which doctor, which day,
-   queue position and the fee. Audit entries carry record ids only, never a
-   patient's name or phone.
+   CLINICAL (slice 2), written only by a consulting role, read only by a clinical role, every read audited by id:
+     GET  /visits/:id/clinical            the visit's note and prescriptions
+     POST /visits/:id/consultation        save the note (each earlier version is kept)
+     POST /visits/:id/prescriptions       issue a numbered prescription (immutable; cancel, never edit)
+     POST /prescriptions/:id/cancel       cancel with a reason (kept, marked)
+     GET  /patients/:id/clinical          this patient's earlier visits (diagnosis line only)
+   Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
+   may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
+   name, phone, diagnosis or medicine.
 ========================================================= */
 import express from "express";
 import { resolveAccess, clean } from "./access.js";
@@ -28,14 +34,14 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -89,6 +95,11 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const checked = validateDoctor(req.body);
     if (!checked.ok) throw fail(400, checked.errors[0]);
     const id = clean(req.body.id, 60), now = FieldValue.serverTimestamp();
+    // A doctor profile may be linked to a login of THIS hospital, so that the doctor sees and writes only their own patients.
+    if (checked.value.userUid) {
+      const member = await db.doc(`memberships/${checked.value.userUid}_${businessId}`).get();
+      if (!member.exists || (member.data().status || "active") !== "active") throw fail(400, "That login is not an active member of this hospital. Add them in the Team tab first.");
+    }
     if (id) {
       const ref = db.doc(`${col(businessId, "hospital_doctors")}/${id}`);
       if (!(await ref.get()).exists) throw fail(404, "Doctor not found.");
@@ -183,13 +194,15 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
     const snap = await db.doc(`${col(businessId, "hospital_patients")}/${id}`).get();
     if (!snap.exists) throw fail(404, "Patient not found.");
-    const [visits, bills] = await Promise.all([
+    const [visits, bills, notes, scripts] = await Promise.all([
       db.collection(col(businessId, "hospital_visits")).where("patientId", "==", id).get(),
-      db.collection(col(businessId, "hospital_bills")).where("patientId", "==", id).get()
+      db.collection(col(businessId, "hospital_bills")).where("patientId", "==", id).get(),
+      db.collection(col(businessId, "hospital_consultations")).where("patientId", "==", id).get(),
+      db.collection(col(businessId, "hospital_prescriptions")).where("patientId", "==", id).get()
     ]);
     const clean_ = d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined });
     await audit(db, businessId, "patient_exported", req, role, { id, visits: visits.size, bills: bills.size });
-    res.json({ success: true, export: { patient: { ...publicPatient(id, snap.data()), consent: snap.data().consent ? { given: true, version: snap.data().consent.version } : null, erasedReason: snap.data().erasedReason || "" }, visits: visits.docs.map(clean_), receipts: bills.docs.map(clean_), note: "Only the data this system holds: registration details, visit queue entries and fee receipts. It holds no clinical records." } });
+    res.json({ success: true, export: { patient: { ...publicPatient(id, snap.data()), consent: snap.data().consent ? { given: true, version: snap.data().consent.version } : null, erasedReason: snap.data().erasedReason || "" }, visits: visits.docs.map(clean_), receipts: bills.docs.map(clean_), clinicalRecords: { consultations: notes.size, prescriptions: scripts.size }, note: "Registration details, visit queue entries and fee receipts. Clinical notes and prescriptions are not included here: only the number held is shown, because the person exporting may not be allowed to read them. They are released by the treating doctor or the hospital owner." } });
   }));
 
   // Removes a patient's personal details. UHID, visit and receipt numbers and amounts stay: receipts are accounting records,
@@ -204,6 +217,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     if (visits.docs.some(d => ["waiting", "in-consult"].includes(d.data().status) && d.data().date >= today)) throw fail(409, "This patient has a visit that is still open. Finish or cancel it first.");
     const bills = await db.collection(col(businessId, "hospital_bills")).where("patientId", "==", id).get();
     const now = FieldValue.serverTimestamp();
+    const [notes, scripts] = await Promise.all([db.collection(col(businessId, "hospital_consultations")).where("patientId", "==", id).get(), db.collection(col(businessId, "hospital_prescriptions")).where("patientId", "==", id).get()]);
     const docs = [...visits.docs, ...bills.docs];
     for (let i = 0; i < docs.length; i += 400) {
       const batch = db.batch();
@@ -212,7 +226,8 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     }
     await ref.set({ name: ERASED, nameLower: "", phone: "", gender: "", dob: "", age: "", guardianName: "", address: "", erased: true, erasedAt: now, erasedBy: req.user.uid, erasedReason: reason, updatedAt: now }, { merge: true });
     await audit(db, businessId, "patient_erased", req, role, { id, uhid: snap.data().uhid, visits: visits.size, bills: bills.size });
-    res.json({ success: true, visitsUpdated: visits.size, receiptsUpdated: bills.size });
+    // Clinical records are medical records, not contact details: they stay, and how long they must be kept is a legal question for the hospital.
+    res.json({ success: true, visitsUpdated: visits.size, receiptsUpdated: bills.size, clinicalRecordsRetained: notes.size + scripts.size });
   }));
 
   /* ---------- OPD visits ---------- */
@@ -320,6 +335,101 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     });
     await audit(db, businessId, "opd_receipt_voided", req, role, { id: req.params.id, reason });
     res.json({ success: true });
+  }));
+
+  /* ---------- clinical: consultation note and prescription (slice 2) ---------- */
+  // A login with the doctor role may only work on visits booked with the doctor profile linked to that login. Owner and admin
+  // (who hold the same permissions) are not limited; a doctor with no linked profile is refused rather than trusted.
+  async function doctorScope(db, businessId, req, visit) {
+    if (req.ctx.hospitalRole !== "doctor" || ["owner", "admin"].includes(req.ctx.role)) return;
+    const doc = visit.doctorId ? await db.doc(`${col(businessId, "hospital_doctors")}/${visit.doctorId}`).get() : null;
+    if (!doc?.exists || doc.data().userUid !== req.user.uid) throw fail(403, "This patient is booked with a different doctor. Ask the hospital manager to link your login to your doctor profile if this is wrong.");
+  }
+  const visitFor = async (db, businessId, id) => {
+    const snap = await db.doc(`${col(businessId, "hospital_visits")}/${clean(id, 120)}`).get();
+    if (!snap.exists) throw fail(404, "Visit not found.");
+    return { id: snap.id, ...snap.data() };
+  };
+  const writable = visit => { if (!["in-consult", "done"].includes(visit.status)) throw fail(409, visit.status === "waiting" ? "Call the patient in before writing the consultation." : `A ${visit.status} visit has no consultation.`); };
+  const strip = d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined });
+
+  router.get("/visits/:id/clinical", limiter, verifyUser, guard("hospital.clinical"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, visit = await visitFor(db, businessId, req.params.id);
+    await doctorScope(db, businessId, req, visit);
+    const [note, rx] = await Promise.all([db.doc(`${col(businessId, "hospital_consultations")}/${visit.id}`).get(), db.collection(col(businessId, "hospital_prescriptions")).where("visitId", "==", visit.id).get()]);
+    await audit(db, businessId, "clinical_read", req, role, { visitId: visit.id });
+    res.json({ success: true, visit: { id: visit.id, patientId: visit.patientId, patientName: visit.patientName, uhid: visit.uhid, doctorName: visit.doctorName, date: visit.date, token: visit.token, status: visit.status },
+      consultation: note.exists ? strip(note) : null, prescriptions: rx.docs.map(strip).sort((a, b) => String(a.number).localeCompare(String(b.number))) });
+  }));
+
+  router.post("/visits/:id/consultation", limiter, verifyUser, guard("hospital.consult"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, visit = await visitFor(db, businessId, req.params.id);
+    writable(visit); await doctorScope(db, businessId, req, visit);
+    const checked = validateConsultation(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const ref = db.doc(`${col(businessId, "hospital_consultations")}/${visit.id}`), now = FieldValue.serverTimestamp();
+    let revision = 1;
+    await db.runTransaction(async tx => {
+      const prior = await tx.get(ref);
+      if (prior.exists) {                                        // the earlier version is kept, never overwritten
+        revision = (Number(prior.data().revision) || 1) + 1;
+        tx.set(db.doc(`${col(businessId, "hospital_consultations")}/${visit.id}/revisions/${revision - 1}`), { ...prior.data(), supersededAt: now, supersededBy: req.user.uid });
+        tx.set(ref, { ...checked.value, revision, updatedBy: req.user.uid, updatedAt: now }, { merge: true });
+      } else {
+        tx.set(ref, { ...checked.value, visitId: visit.id, patientId: visit.patientId, uhid: visit.uhid, doctorId: visit.doctorId, date: visit.date, revision, createdBy: req.user.uid, createdAt: now, updatedBy: req.user.uid, updatedAt: now });
+      }
+    });
+    await audit(db, businessId, "consultation_saved", req, role, { visitId: visit.id, revision });
+    res.json({ success: true, revision });
+  }));
+
+  router.post("/visits/:id/prescriptions", limiter, verifyUser, guard("hospital.consult"), run(async (req, res) => {
+    const { db, businessId, role, business } = req.ctx, visit = await visitFor(db, businessId, req.params.id);
+    writable(visit); await doctorScope(db, businessId, req, visit);
+    const checked = validatePrescriptionItems(req.body?.items);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const doctorSnap = visit.doctorId ? await db.doc(`${col(businessId, "hospital_doctors")}/${visit.doctorId}`).get() : null, doctor = doctorSnap?.exists ? doctorSnap.data() : {};
+    const today = todayIST(), fy = financialYear(today), counterRef = db.doc(`${col(businessId, "counters")}/hospital-rx-${fy}`), ref = db.collection(col(businessId, "hospital_prescriptions")).doc();
+    let number = "";
+    await db.runTransaction(async tx => {
+      const counter = await tx.get(counterRef), sequence = Number(counter.exists ? counter.data().next : 1) || 1, now = FieldValue.serverTimestamp();
+      number = invoiceNumber("RX", fy, sequence);
+      tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
+      // The doctor's name and registration number are copied on, so a later correction to the profile cannot rewrite an old prescription.
+      tx.set(ref, { number, status: "issued", visitId: visit.id, patientId: visit.patientId, uhid: visit.uhid, doctorId: visit.doctorId || "", doctorName: visit.doctorName || "", doctorRegistration: doctor.registrationNumber || "", date: today, items: checked.items, createdBy: req.user.uid, createdAt: now });
+    });
+    await audit(db, businessId, "prescription_issued", req, role, { id: ref.id, visitId: visit.id, number, items: checked.items.length });
+    res.status(201).json({ success: true, id: ref.id, number });
+  }));
+
+  router.post("/prescriptions/:id/cancel", limiter, verifyUser, guard("hospital.consult"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, reason = clean(req.body?.reason, 200);
+    if (reason.length < 3) throw fail(400, "Enter the reason for cancelling this prescription.");
+    const ref = db.doc(`${col(businessId, "hospital_prescriptions")}/${clean(req.params.id, 60)}`), snap = await ref.get();
+    if (!snap.exists) throw fail(404, "Prescription not found.");
+    if (snap.data().status === "cancelled") throw fail(409, "This prescription is already cancelled.");
+    await doctorScope(db, businessId, req, await visitFor(db, businessId, snap.data().visitId));
+    await ref.update({ status: "cancelled", cancelReason: reason, cancelledBy: req.user.uid, cancelledAt: FieldValue.serverTimestamp() });
+    await audit(db, businessId, "prescription_cancelled", req, role, { id: ref.id, number: snap.data().number });
+    res.json({ success: true });
+  }));
+
+  router.get("/patients/:id/clinical", limiter, verifyUser, guard("hospital.clinical"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
+    const patient = await db.doc(`${col(businessId, "hospital_patients")}/${id}`).get();
+    if (!patient.exists) throw fail(404, "Patient not found.");
+    const [visits, notes, rx] = await Promise.all(["hospital_visits", "hospital_consultations", "hospital_prescriptions"].map(c => db.collection(col(businessId, c)).where("patientId", "==", id).get()));
+    const doctorOnly = req.ctx.hospitalRole === "doctor" && !["owner", "admin"].includes(req.ctx.role);
+    let mine = null;
+    if (doctorOnly) mine = new Set((await db.collection(col(businessId, "hospital_doctors")).where("userUid", "==", req.user.uid).get()).docs.map(d => d.id));
+    const noteByVisit = new Map(notes.docs.map(d => [d.id, d.data()]));
+    const rxCount = new Map();
+    for (const d of rx.docs) if (d.data().status !== "cancelled") rxCount.set(d.data().visitId, (rxCount.get(d.data().visitId) || 0) + 1);
+    const history = visits.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => !mine || mine.has(v.doctorId))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.token || 0) - (a.token || 0)).slice(0, 20)
+      .map(v => ({ visitId: v.id, date: v.date, doctorName: v.doctorName, status: v.status, diagnosis: noteByVisit.get(v.id)?.diagnosis || "", followUpDate: noteByVisit.get(v.id)?.followUpDate || "", hasNote: noteByVisit.has(v.id), prescriptions: rxCount.get(v.id) || 0 }));
+    await audit(db, businessId, "patient_clinical_history_read", req, role, { id, visits: history.length });
+    res.json({ success: true, history });
   }));
 
   return router;
