@@ -1,7 +1,7 @@
 /* Pharmacy: stock by batch, goods received, dispensing to an inpatient or against an issued prescription. Every figure and every
    rule (first-expiry-first-out, no expired stock, no half-filled dispense) is decided by the server; this screen only shows it.
    It never suggests, substitutes or doses a medicine. */
-import { DRUG_FORMS } from "./hospital-core.js?v=s2p-ada751820c08";
+import { DRUG_FORMS } from "./hospital-core.js?v=s2p-b04cf782819b";
 
 export function initPharmacy({ $, esc, notify, api, guarded, getState, hospitalCan }) {
   const ui = { drugs: [], admissions: [], rx: null };

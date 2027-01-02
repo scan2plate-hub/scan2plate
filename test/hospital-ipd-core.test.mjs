@@ -163,3 +163,33 @@ test("emergency and theatre inputs are checked", () => {
   assert.equal(validateOtBooking({ procedure: "P", theatre: "OT-1", day: "5 Jan" }).ok, false); assert.equal(validateOtBooking({ procedure: "P", theatre: "OT-1", day: "2027-01-05", time: "25:00" }).ok, false); assert.equal(validateOtBooking({ theatre: "OT-1", day: "2027-01-05" }).ok, false);
   assert.equal(validateOtRecord({}).ok, false); assert.equal(validateOtRecord({ postOpNote: "n", consentTaken: true }).value.consentTaken, true);
 });
+
+import { validateStaff, validateAttendance, validateReportRange, summariseReport, toCsv, eachDay } from "../public/js/hospital-core.js";
+
+test("reports add up recorded figures only: voids out, refunds subtracted, days outside the range ignored", () => {
+  const r = summariseReport({
+    visits: [{ date: "2027-01-01", status: "done" }, { date: "2027-01-01", status: "cancelled" }, { date: "2027-01-02", status: "waiting" }],
+    bills: [{ date: "2027-01-01", total: 500.5, status: "paid", payment: { mode: "cash" } }, { date: "2027-01-01", total: 900, status: "void", payment: { mode: "cash" } }],
+    payments: [{ date: "2027-01-02", kind: "deposit", amountPaise: 200000, mode: "upi" }, { date: "2027-01-02", kind: "refund", amountPaise: 50000, mode: "upi" }, { date: "2026-12-31", kind: "payment", amountPaise: 99900, mode: "cash" }],
+    admissions: [{ admittedDay: "2027-01-01", dischargedDay: "2027-01-02" }, { admittedDay: "2026-12-20", dischargedDay: "2027-01-01" }],
+    dispenses: [{ day: "2027-01-02", amountPaise: 1234 }], investigations: [{ orderedDay: "2027-01-01", department: "lab", status: "ordered" }, { orderedDay: "2027-01-01", department: "radiology", status: "cancelled" }],
+    emergency: [{ arrivedDay: "2027-01-02", triage: 0 }], ot: [{ day: "2027-01-02", status: "cancelled" }, { day: "2027-01-02", status: "scheduled" }]
+  }, "2027-01-01", "2027-01-02");
+  assert.equal(r.days.length, 2); const t = r.totals;
+  assert.deepEqual([t.opdVisits, t.opdCollectedPaise, t.admissions, t.discharges, t.ipdReceivedPaise, t.ipdRefundedPaise, t.ipdNetPaise, t.pharmacyPaise, t.labOrders, t.radiologyOrders, t.emergencyCases, t.operations], [2, 50050, 1, 2, 200000, 50000, 150000, 1234, 1, 0, 1, 1]);
+  assert.deepEqual(r.collectionsByMode, { cash: 50050, upi: 150000 }); assert.deepEqual(r.emergencyByTriage, { 0: 1 });
+  assert.equal(summariseReport({}, "2027-01-01", "2027-01-01").totals.opdVisits, 0);
+});
+test("CSV cells are quoted and protected from spreadsheet formulas", () => {
+  const csv = toCsv([{ key: "a", label: "Name" }, { key: "b", label: "Amount" }], [{ a: '=HYPERLINK("x")', b: -5 }, { a: "Rao, Dr \"A\"", b: 0.5 }, { a: "+91 98", b: "" }]);
+  assert.equal(csv, 'Name,Amount\r\n"\'=HYPERLINK(""x"")",-5\r\n"Rao, Dr ""A""",0.5\r\n\'+91 98,\r\n');
+});
+test("staff, attendance and report ranges are checked", () => {
+  assert.equal(validateStaff({ name: "A" }).ok, false); assert.equal(validateStaff({ name: "Anita", department: "x" }).ok, false); assert.equal(validateStaff({ name: "Anita", phone: "123" }).ok, false);
+  const s = validateStaff({ name: " Anita ", department: "nursing", phone: "+91 98765 43210" }); assert.equal(s.ok, true); assert.equal(s.value.phone, "9876543210");
+  assert.equal(validateAttendance({ day: "2027-01-05", marks: [{ staffId: "a", status: "present" }] }, "2027-01-02").ok, false, "future");
+  assert.equal(validateAttendance({ day: "2027-01-01", marks: [{ staffId: "a", status: "late" }] }, "2027-01-02").ok, false); assert.equal(validateAttendance({ day: "2027-01-01", marks: [] }, "2027-01-02").ok, false);
+  assert.equal(validateAttendance({ day: "2027-01-01", marks: [{ staffId: "a", status: "half_day" }] }, "2027-01-02").ok, true);
+  assert.equal(validateReportRange({ from: "2027-01-01", to: "2027-01-31" }).ok, true); assert.equal(validateReportRange({ from: "2027-01-05", to: "2027-01-01" }).ok, false); assert.equal(validateReportRange({ from: "2027-01-01", to: "2027-06-30" }).ok, false); assert.equal(validateReportRange({ from: "2027-02-30", to: "2027-03-01" }).ok, false);
+  assert.deepEqual(eachDay("2027-02-27", "2027-03-02"), ["2027-02-27", "2027-02-28", "2027-03-01", "2027-03-02"]);
+});

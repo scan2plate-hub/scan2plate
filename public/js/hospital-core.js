@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-ada751820c08";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-ada751820c08";
+import { GST_RATES } from "./billing-core.js?v=s2p-b04cf782819b";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-b04cf782819b";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -442,4 +442,76 @@ export function validateOtRecord(input = {}) {
   const errors = [], value = { preOpNote: longText(input.preOpNote, MAX_NOTE), operativeNote: longText(input.operativeNote, 4000), postOpNote: longText(input.postOpNote, MAX_NOTE), consentTaken: input.consentTaken === true };
   if (!value.operativeNote && !value.preOpNote && !value.postOpNote) errors.push("Enter at least one note.");
   return { ok: !errors.length, errors, value };
+}
+
+/* ---------- staff, attendance and reports (HMS slice 8) ---------- */
+export const ATTENDANCE_STATUS = ["present", "absent", "leave", "half_day"];
+export const STAFF_DEPARTMENTS = ["administration", "nursing", "medical", "laboratory", "radiology", "pharmacy", "accounts", "reception", "housekeeping", "security", "other"];
+export const MAX_REPORT_DAYS = 93;
+export function validateStaff(input = {}) {
+  const errors = [], name = text(input.name, 100), department = String(input.department || "other");
+  if (name.length < 2) errors.push("Enter the staff member's name.");
+  if (!STAFF_DEPARTMENTS.includes(department)) errors.push("Choose a department.");
+  const phone = String(input.phone || "").replace(/\D/g, "");
+  if (phone && !/^[6-9]\d{9}$/.test(phone.slice(-10))) errors.push("Enter a valid 10-digit mobile number, or leave it blank.");
+  const joinDay = String(input.joinDay || "");
+  if (joinDay && !/^\d{4}-\d{2}-\d{2}$/.test(joinDay)) errors.push("Enter the joining date.");
+  return { ok: !errors.length, errors, value: { name, designation: text(input.designation, 80), department, qualification: text(input.qualification, 120), registrationBody: text(input.registrationBody, 80), registrationNumber: text(input.registrationNumber, 40), phone: phone ? phone.slice(-10) : "", joinDay, note: text(input.note, 200), active: input.active !== false } };
+}
+export function validateAttendance(input = {}, today = "") {
+  const errors = [], day = String(input.day || ""), marks = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) errors.push("Choose the day.");
+  else if (today && day > today) errors.push("Attendance cannot be marked for a future day.");
+  const list = Array.isArray(input.marks) ? input.marks : [];
+  if (!list.length) errors.push("Mark at least one person.");
+  if (list.length > 500) errors.push("Too many entries in one save.");
+  const seen = new Set();
+  for (const m of list.slice(0, 500)) {
+    const staffId = text(m?.staffId, 60), status = String(m?.status || "");
+    if (!staffId || !ATTENDANCE_STATUS.includes(status)) { errors.push("Each entry needs a person and present, absent, leave or half day."); break; }
+    if (seen.has(staffId)) { errors.push("A person appears twice."); break; }
+    seen.add(staffId); marks.push({ staffId, status, note: text(m?.note, 100) });
+  }
+  return { ok: !errors.length, errors, value: { day, marks } };
+}
+export function validateReportRange(input = {}) {
+  const errors = [], from = String(input.from || ""), to = String(input.to || "");
+  const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+  if (!ok(from) || !ok(to)) errors.push("Choose the start and end dates.");
+  else if (to < from) errors.push("The end date is before the start date.");
+  else if ((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1 > MAX_REPORT_DAYS) errors.push(`A report can cover at most ${MAX_REPORT_DAYS} days.`);
+  return { ok: !errors.length, errors, value: { from, to } };
+}
+export function eachDay(from, to) {
+  const days = []; for (let t = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); t <= end; t += 86_400_000) days.push(new Date(t).toISOString().slice(0, 10));
+  return days;
+}
+const inr = rupees => Math.round((Number(rupees) || 0) * 100);
+/**
+ * One row per day plus totals, from records already fetched for the range. Money is whole paise. Void receipts and cancelled
+ * orders are left out of collections; refunds are subtracted; nothing is estimated or projected.
+ */
+export function summariseReport({ visits = [], bills = [], payments = [], admissions = [], dispenses = [], investigations = [], emergency = [], ot = [] } = {}, from, to) {
+  const rows = new Map(eachDay(from, to).map(day => [day, { day, opdVisits: 0, opdCollectedPaise: 0, admissions: 0, discharges: 0, ipdReceivedPaise: 0, ipdRefundedPaise: 0, pharmacyPaise: 0, labOrders: 0, radiologyOrders: 0, emergencyCases: 0, operations: 0 }]));
+  const bump = (day, key, by = 1) => { const r = rows.get(day); if (r) r[key] += by; };
+  for (const v of visits) if (!["cancelled"].includes(v.status)) bump(v.date, "opdVisits");
+  for (const b of bills) if (b.status !== "void") bump(b.date, "opdCollectedPaise", inr(b.total));
+  for (const a of admissions) { bump(a.admittedDay, "admissions"); if (a.dischargedDay) bump(a.dischargedDay, "discharges"); }
+  for (const p of payments) bump(p.date, p.kind === "refund" ? "ipdRefundedPaise" : "ipdReceivedPaise", Number(p.amountPaise) || 0);
+  for (const d of dispenses) bump(d.day, "pharmacyPaise", Number(d.amountPaise) || 0);
+  for (const i of investigations) if (i.status !== "cancelled") bump(i.orderedDay, i.department === "radiology" ? "radiologyOrders" : "labOrders");
+  for (const e of emergency) bump(e.arrivedDay, "emergencyCases");
+  for (const o of ot) if (o.status !== "cancelled") bump(o.day, "operations");
+  const days = [...rows.values()], sum = key => days.reduce((n, r) => n + r[key], 0);
+  const totals = { day: "Total", ...Object.fromEntries(Object.keys(days[0] || {}).filter(k => k !== "day").map(k => [k, sum(k)])) };
+  totals.ipdNetPaise = totals.ipdReceivedPaise - totals.ipdRefundedPaise;
+  const byMode = {}; for (const b of bills) if (b.status !== "void" && rows.has(b.date)) { const m = b.payment?.mode || "other"; byMode[m] = (byMode[m] || 0) + inr(b.total); }
+  for (const p of payments) if (rows.has(p.date)) { const m = p.mode || "other"; byMode[m] = (byMode[m] || 0) + (p.kind === "refund" ? -1 : 1) * (Number(p.amountPaise) || 0); }
+  const triage = {}; for (const e of emergency) if (rows.has(e.arrivedDay)) triage[e.triage || 0] = (triage[e.triage || 0] || 0) + 1;
+  return { from, to, days, totals, collectionsByMode: byMode, emergencyByTriage: triage };
+}
+/** CSV safe to open in a spreadsheet: a cell that starts with = + - @ is prefixed so it is shown as text, not run as a formula. */
+export function toCsv(columns, rows) {
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return [columns.map(c => cell(c.label)).join(","), ...rows.map(r => columns.map(c => cell(typeof c.value === "function" ? c.value(r) : r[c.key])).join(","))].join("\r\n") + "\r\n";
 }

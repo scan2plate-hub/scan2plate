@@ -75,7 +75,7 @@ test("nurses record observations; stored exactly as entered, append-only, no fla
 
 test("no observations after discharge", async () => {
   const { adm } = await setup();
-  await api("POST", `/admissions/${adm}/discharge`, { type: "referred", note: "x" }, "doctor");
+  await api("POST", `/admissions/${adm}/discharge`, { dischargeType: "referred", note: "Referred to a tertiary centre" }, "doctor");
   assert.equal((await api("POST", `/admissions/${adm}/observations`, OBS, "nurse")).status, 409);
 });
 

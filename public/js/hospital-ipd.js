@@ -1,8 +1,8 @@
 /* Beds and inpatients: the bed board, admit, transfer, discharge, and the doctor's discharge summary. Everything is read and
    written through /api/hospital/:id; the bed it shows is decided by the server in one transaction, so two people cannot take
    the same bed. Nothing here calculates a bill or interprets clinical text. */
-import { DISCHARGE_TYPES, ADMISSION_TYPES, CHARGE_TYPES, IPD_PAYMENT_MODES } from "./hospital-core.js?v=s2p-ada751820c08";
-import { printIpdBill } from "./hospital-print.js?v=s2p-ada751820c08";
+import { DISCHARGE_TYPES, ADMISSION_TYPES, CHARGE_TYPES, IPD_PAYMENT_MODES } from "./hospital-core.js?v=s2p-b04cf782819b";
+import { printIpdBill } from "./hospital-print.js?v=s2p-b04cf782819b";
 
 export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan, orderTest = () => {}, openChart = () => {} }) {
   const ui = { board: null, admissions: [], picked: null, bill: null, tariffs: [], view: "admitted" };

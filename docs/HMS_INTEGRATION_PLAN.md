@@ -124,3 +124,15 @@ Going public is a separate switch (`launched: true` in `public/js/products-catal
 **Audit:** ids and counts only, never names, complaints, procedures or notes.
 
 **Not built:** early-warning scores and alerts (interpretation), medication administration record and drug rounds, care plans, handover notes, shift rosters, emergency bed holding and fast-track billing, ambulance dispatch, OT consumables and instrument counts, surgical safety checklist, anaesthesia chart, OT charges posted automatically (charges are added to the bill by hand, as for any procedure), printing of nursing or OT records, and MLC police-intimation paperwork. The medico-legal flag does not create any legal document.
+
+## Slice 8: staff, attendance, reports
+
+**Staff (manager, owner/admin):** staff records with designation, department, qualification, council registration number and mobile, as entered (nothing is verified against a council register). Deactivate rather than delete, so past attendance keeps its name. Closed path `hospital_staff`. Not a login list: giving someone access is still done in Team.
+
+**Attendance:** one mark per person per day (present, absent, leave, half day), re-marking replaces, future days refused, only people on the staff list. Month summary counts per person, exported as CSV. No shifts, overtime, leave balances or pay. Closed path `hospital_attendance`.
+
+**Reports (accountant, manager, owner/admin, platform manager):** for a range of up to 93 days, per day and in total: OPD visits (cancelled left out), OPD collected (void receipts left out), admissions, discharges, IPD money received and refunded (net shown), pharmacy sales value, lab and imaging orders (cancelled left out), emergency cases, theatre operations (cancelled left out); collections by payment mode (refunds subtracted); beds in service and occupied now. Every figure is a count or sum of recorded documents; nothing is estimated. Output: on screen, CSV (cells starting with = + - @ are prefixed so a spreadsheet shows text instead of running a formula; amounts are plain numbers in rupees) and a print view that the browser saves as PDF. An admission and discharge register (numbers, UHID, patient, doctor, dates, outcome; no diagnosis) downloads as CSV. Audit logs the report kind, range and counts only.
+
+**Limits:** a report reads at most 5,000 documents of each kind in the range; a larger hospital needs pre-computed daily totals (not built). Pharmacy is sales value, not profit or stock valuation. Reports are not a GST return, a cash book or an audited statement, and OPD and IPD receipts are not tax invoices. No revenue split by doctor or department, no outstanding-dues ageing, no insurance or scheme reports, no scheduled or emailed reports, no server-side PDF.
+
+**Medical records (MRD):** the patient export and erase already built in earlier slices stay the way to give a patient their data. The admission register above is the MRD register. A per-patient "who opened my record" view is not built: audit logs hold record ids for each read, but there is no screen to search them by patient.

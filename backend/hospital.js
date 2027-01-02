@@ -62,6 +62,11 @@
      POST /emergency/:id/triage|start|close  staff choose the level; start treatment; close with an outcome (admitted needs an admission)
      POST /ot, GET /ot?day=                  book a theatre slot for an admitted patient; clashes refused
      POST /ot/:id/status|record              scheduled -> in progress -> completed or cancelled; typed pre/operative/post-op notes
+   STAFF, ATTENDANCE, REPORTS (slice 8):
+     POST /staff, GET /staff, POST /staff/:id/active      staff records, qualifications and registration numbers (hospital.manage)
+     POST /attendance, GET /attendance?day=, /attendance/month?month=   daily marks (present, absent, leave, half day); no shifts or pay
+     GET  /reports/summary?from=&to=         per-day counts and money in whole paise, totals, collections by mode (hospital.reports)
+     GET  /reports/admissions?from=&to=      admission and discharge register: numbers, dates, doctor, outcome (no diagnosis)
    Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
    may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
    name, phone, diagnosis or medicine.
@@ -73,14 +78,14 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateObservation, validateEmergencyCase, validateEmergencyClose, validateOtBooking, validateOtRecord, TRIAGE_LEVELS, validateInvestigationOrder, validateResult, validateSendOut, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateStaff, validateAttendance, validateReportRange, summariseReport, validateObservation, validateEmergencyCase, validateEmergencyClose, validateOtBooking, validateOtRecord, TRIAGE_LEVELS, validateInvestigationOrder, validateResult, validateSendOut, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations", "hospital_nursing", "hospital_emergency", "hospital_ot"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations", "hospital_nursing", "hospital_emergency", "hospital_ot", "hospital_staff", "hospital_attendance"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -1209,6 +1214,72 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     if (!["in_progress", "completed"].includes(pre.data().status)) throw fail(409, "Notes can be written once the operation has started.");
     await ref.update({ record: { ...checked.value, updatedBy: req.user.uid, updatedDay: todayIST() }, updatedAt: FieldValue.serverTimestamp() });
     await audit(db, businessId, "ot_record_saved", req, role, { id: ref.id }); res.json({ success: true });
+  }));
+
+  /* ---------- staff and attendance (slice 8) ---------- */
+  const staffView = (id, d) => ({ id, name: d.name, designation: d.designation || "", department: d.department, qualification: d.qualification || "", registrationBody: d.registrationBody || "", registrationNumber: d.registrationNumber || "", phone: d.phone || "", joinDay: d.joinDay || "", note: d.note || "", active: d.active !== false });
+  router.post("/staff", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateStaff(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const id = clean(req.body.id, 60), now = FieldValue.serverTimestamp();
+    if (id) {
+      const ref = db.doc(`${col(businessId, "hospital_staff")}/${id}`); if (!(await ref.get()).exists) throw fail(404, "Staff member not found.");
+      await ref.set({ ...checked.value, updatedAt: now }, { merge: true }); await audit(db, businessId, "staff_updated", req, role, { id }); return res.json({ success: true, id });
+    }
+    const ref = db.collection(col(businessId, "hospital_staff")).doc();
+    await ref.set({ ...checked.value, createdBy: req.user.uid, createdAt: now, updatedAt: now });
+    await audit(db, businessId, "staff_added", req, role, { id: ref.id }); res.status(201).json({ success: true, id: ref.id });
+  }));
+  router.get("/staff", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const snap = await req.ctx.db.collection(col(req.ctx.businessId, "hospital_staff")).limit(1000).get();
+    res.json({ success: true, staff: snap.docs.map(d => staffView(d.id, d.data())).sort((a, b) => a.name.localeCompare(b.name)) });
+  }));
+  router.post("/staff/:id/active", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, ref = db.doc(`${col(businessId, "hospital_staff")}/${clean(req.params.id, 60)}`);
+    if (!(await ref.get()).exists) throw fail(404, "Staff member not found.");
+    await ref.update({ active: req.body?.active !== false, updatedAt: FieldValue.serverTimestamp() });
+    await audit(db, businessId, req.body?.active === false ? "staff_deactivated" : "staff_reactivated", req, role, { id: ref.id }); res.json({ success: true });
+  }));
+  router.post("/attendance", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateAttendance(req.body, todayIST());
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const { day, marks } = checked.value, staff = await db.collection(col(businessId, "hospital_staff")).get(), known = new Map(staff.docs.map(d => [d.id, d.data()]));
+    for (const m of marks) if (!known.has(m.staffId)) throw fail(400, "One of the people is not on the staff list.");
+    const now = FieldValue.serverTimestamp(), batch = db.batch();
+    for (const m of marks) batch.set(db.doc(`${col(businessId, "hospital_attendance")}/${day}_${m.staffId}`), { day, staffId: m.staffId, staffName: known.get(m.staffId).name, status: m.status, note: m.note, markedBy: req.user.uid, updatedAt: now }, { merge: true });
+    await batch.commit();
+    await audit(db, businessId, "attendance_marked", req, role, { day, count: marks.length }); res.json({ success: true, saved: marks.length });
+  }));
+  router.get("/attendance", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const day = isDate(req.query.day) ? req.query.day : todayIST(), snap = await req.ctx.db.collection(col(req.ctx.businessId, "hospital_attendance")).where("day", "==", day).get();
+    res.json({ success: true, day, marks: snap.docs.map(d => ({ staffId: d.data().staffId, status: d.data().status, note: d.data().note || "" })) });
+  }));
+  router.get("/attendance/month", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || "")) ? req.query.month : todayIST().slice(0, 7);
+    const snap = await req.ctx.db.collection(col(req.ctx.businessId, "hospital_attendance")).where("day", ">=", `${month}-01`).where("day", "<=", `${month}-31`).get(), per = new Map();
+    for (const d of snap.docs) { const a = d.data(), r = per.get(a.staffId) || { staffId: a.staffId, staffName: a.staffName, present: 0, absent: 0, leave: 0, halfDay: 0 }; if (a.status === "half_day") r.halfDay++; else r[a.status]++; per.set(a.staffId, r); }
+    res.json({ success: true, month, rows: [...per.values()].sort((a, b) => a.staffName.localeCompare(b.staffName)) });
+  }));
+
+  /* ---------- reports (slice 8) ---------- */
+  const inRange = (db, businessId, name, field, from, to) => db.collection(col(businessId, name)).where(field, ">=", from).where(field, "<=", to).limit(5000).get().then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  router.get("/reports/summary", limiter, verifyUser, guard("hospital.reports"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateReportRange(req.query);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const { from, to } = checked.value, r = (n, f) => inRange(db, businessId, n, f, from, to);
+    const [visits, bills, payments, adm, dis, dispenses, investigations, emergency, ot] = await Promise.all([r("hospital_visits", "date"), r("hospital_bills", "date"), r("hospital_payments", "date"), r("hospital_admissions", "admittedDay"), r("hospital_admissions", "dischargedDay"), r("hospital_dispenses", "day"), r("hospital_investigations", "orderedDay"), r("hospital_emergency", "arrivedDay"), r("hospital_ot", "day")]);
+    const admissions = [...new Map([...adm, ...dis].map(a => [a.id, a])).values()];
+    const out = summariseReport({ visits, bills, payments, admissions, dispenses, investigations, emergency, ot }, from, to);
+    const beds = await db.collection(col(businessId, "hospital_beds")).get(), live = beds.docs.map(d => d.data()).filter(b => b.active !== false);
+    out.beds = { total: live.length, occupied: live.filter(b => b.status === "occupied").length };
+    await audit(db, businessId, "report_run", req, role, { kind: "summary", from, to }); res.json({ success: true, ...out });
+  }));
+  router.get("/reports/admissions", limiter, verifyUser, guard("hospital.reports"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateReportRange(req.query);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const { from, to } = checked.value, [a, b] = await Promise.all([inRange(db, businessId, "hospital_admissions", "admittedDay", from, to), inRange(db, businessId, "hospital_admissions", "dischargedDay", from, to)]);
+    const rows = [...new Map([...a, ...b].map(x => [x.id, x])).values()].map(x => ({ admissionNo: x.admissionNo, uhid: x.uhid, patientName: x.patientName, doctorName: x.doctorName, admittedDay: x.admittedDay, dischargedDay: x.dischargedDay || "", status: x.status, dischargeType: x.dischargeType || "" })).sort((p, q) => String(p.admittedDay).localeCompare(q.admittedDay) || String(p.admissionNo).localeCompare(q.admissionNo));
+    await audit(db, businessId, "report_run", req, role, { kind: "admissions", from, to, count: rows.length }); res.json({ success: true, from, to, rows });
   }));
 
   return router;

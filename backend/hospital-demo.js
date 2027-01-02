@@ -92,6 +92,11 @@ export async function seedHospitalDemo({ db, FieldValue, businessId, doctorUid =
   await db.collection(priv("hospital_ot")).doc().set({ number: invoiceNumber("OT", fy, 1), admissionId: aref.id, admissionNo: invoiceNumber("ADM", fy, 1), patientId: inpatient.id, patientName: inpatient.name, uhid: inpatient.uhid, doctorId: docIds[0], doctorName: doctors[0].name, procedure: "Demo procedure (fictional)", theatre: "OT-1", day: tomorrow, time: "10:00", anaesthesia: "", teamNote: "", status: "scheduled", demo: true, createdAt: stamp, updatedAt: stamp });
   await db.doc(`restaurants/${businessId}/counters/hospital-ot-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
 
+  // Three fictional staff records and yesterday's attendance, so the Staff tab and the reports have something to show.
+  const staffIds = [];
+  for (const [name, designation, department] of [["Demo Staff Nurse", "Staff nurse", "nursing"], ["Demo Lab Assistant", "Laboratory assistant", "laboratory"], ["Demo Front Desk", "Receptionist", "reception"]]) { const ref = db.collection(priv("hospital_staff")).doc(); staffIds.push([ref.id, name]); await ref.set({ name, designation, department, qualification: "", registrationBody: "", registrationNumber: "", phone: "", joinDay: day, note: "Demo record (fictional)", active: true, demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp }); }
+  for (const [i, [staffId, staffName]] of staffIds.entries()) await db.doc(`${priv("hospital_attendance")}/${day}_${staffId}`).set({ day, staffId, staffName, status: i === 2 ? "leave" : "present", note: "", markedBy: "demo", updatedAt: stamp });
+
   // A small fictional pharmacy: one drug in good stock, one low (to show the reorder flag), one with an expired batch (never dispensed).
   const month = n => { const d = new Date(`${day}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
   const drugs = [["Demo Tablet A (fictional)", "tablet", 20, [["DEMOA1", 14, 400, 150], ["DEMOA0", 5, 60, 150]]], ["Demo Syrup B (fictional)", "syrup", 10, [["DEMOB1", 18, 6, 4500]]], ["Demo Capsule C (fictional)", "capsule", 20, [["DEMOC0", -3, 300, 250]]]];
