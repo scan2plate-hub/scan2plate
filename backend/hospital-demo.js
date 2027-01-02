@@ -46,5 +46,25 @@ export async function seedHospitalDemo({ db, FieldValue, businessId, doctorUid =
   await db.doc(`${priv("hospital_consultations")}/${done.id}`).set({ visitId: done.id, patientId: done.patientId, uhid: done.uhid, doctorId: done.doctorId, date: day, revision: 1, complaints: "Demo complaint (fictional text)", history: "", examination: "Demo examination note (fictional text)", diagnosis: "Demo diagnosis (fictional)", advice: "Demo advice (fictional text)", followUpDate: "", vitals: { pulse: 80, tempC: 37 }, demo: true, createdBy: "demo", createdAt: stamp, updatedBy: "demo", updatedAt: stamp });
   await db.collection(priv("hospital_prescriptions")).doc().set({ number: invoiceNumber("RX", fy, 1), status: "issued", visitId: done.id, patientId: done.patientId, uhid: done.uhid, doctorId: done.doctorId, doctorName: doctors[0].name, doctorRegistration: doctors[0].registrationNumber, date: day, items: [{ name: "Demo tablet (fictional)", strength: "", form: "tablet", dose: "1 tablet", frequency: "1-0-1", route: "", durationDays: 3, quantity: 6, instruction: "Demo instruction", isSos: false }], demo: true, createdBy: "demo", createdAt: stamp });
   await db.doc(`restaurants/${businessId}/counters/hospital-rx-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
-  return { doctors: docIds, patients: patients.length, visits: visits.length };
+
+  // Two wards, six beds, and one patient already admitted, so the bed board and inpatient list are not empty.
+  const wards = [["Demo General Ward (fictional)", "any", 1000], ["Demo Women's Ward (fictional)", "female", 1200]], bedIds = [];
+  let firstWardId = "";
+  for (const [i, [name, gender, charge]] of wards.entries()) {
+    const wref = db.collection(priv("hospital_wards")).doc();
+    await wref.set({ name, code: `DW${i + 1}`, floor: "", gender, bedChargePerDay: charge, nursingChargePerDay: 0, active: true, demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp });
+    if (!i) firstWardId = wref.id;
+    for (let n = 1; n <= 3; n++) {
+      const bref = db.collection(priv("hospital_beds")).doc();
+      await bref.set({ bedNo: `${i ? "W" : "G"}-${n}`, wardId: wref.id, roomId: "", bedChargePerDay: null, active: true, status: "available", admissionId: "", patientId: "", patientName: "", uhid: "", demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp });
+      bedIds.push(bref.id);
+    }
+  }
+  const inpatient = patients[4], aref = db.collection(priv("hospital_admissions")).doc(), bedRef = db.doc(`${priv("hospital_beds")}/${bedIds[0]}`);
+  await aref.set({ admissionNo: invoiceNumber("ADM", fy, 1), patientId: inpatient.id, uhid: inpatient.uhid, patientName: inpatient.name, doctorId: docIds[0], doctorName: doctors[0].name, wardId: firstWardId, roomId: "", bedId: bedIds[0], bedNo: "G-1", admissionType: "planned", attendantName: "Demo Attendant", attendantPhone: "", attendantRelation: "Relative", patientCategory: "General", schemeName: "", schemeCardNumber: "", status: "admitted", admittedDay: day, demo: true, createdBy: "demo", admittedAt: stamp, createdAt: stamp, updatedAt: stamp });
+  await bedRef.set({ status: "occupied", admissionId: aref.id, patientId: inpatient.id, patientName: inpatient.name, uhid: inpatient.uhid, occupiedAt: stamp }, { merge: true });
+  await db.doc(`${priv("hospital_patients")}/${inpatient.id}`).set({ activeAdmissionId: aref.id }, { merge: true });
+  await db.collection(priv("hospital_bed_events")).doc().set({ kind: "admission", admissionId: aref.id, patientId: inpatient.id, toBedId: bedIds[0], toBedNo: "G-1", by: "demo", at: stamp });
+  await db.doc(`restaurants/${businessId}/counters/hospital-admission-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
+  return { doctors: docIds, patients: patients.length, visits: visits.length, beds: bedIds.length };
 }

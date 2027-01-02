@@ -45,12 +45,16 @@ const api = (method, path, body, who) => call(method, `/api/hospital/${A}${path}
 
 test("the hospital role matrix: each role holds only what the brief gives it", () => {
   const holds = role => HOSPITAL_PERMISSIONS.filter(p => hospitalCan("staff", role, p));
-  assert.deepEqual(holds("doctor"), ["hospital.view", "hospital.clinical", "hospital.consult"]);
-  assert.deepEqual(holds("nurse"), ["hospital.view", "hospital.clinical", "hospital.nursing"]);
-  assert.deepEqual(holds("receptionist"), ["hospital.view", "hospital.register", "hospital.bill"]);
+  assert.deepEqual(holds("doctor"), ["hospital.view", "hospital.clinical", "hospital.consult", "hospital.admit"]);
+  assert.deepEqual(holds("nurse"), ["hospital.view", "hospital.clinical", "hospital.nursing", "hospital.admit"]);
+  assert.deepEqual(holds("receptionist"), ["hospital.view", "hospital.register", "hospital.bill", "hospital.admit"]);
   assert.deepEqual(holds("accountant"), ["hospital.view", "hospital.bill", "hospital.reports"]);
   assert.deepEqual(holds("pharmacist"), ["hospital.view", "hospital.pharmacy"]);
   assert.deepEqual(holds("lab_technician"), ["hospital.view"]);
+  assert.equal(hospitalCan("staff", "accountant", "hospital.admit"), false, "accounts do not admit patients");
+  assert.equal(hospitalCan("staff", "pharmacist", "hospital.beds"), false);
+  assert.deepEqual(["receptionist", "doctor", "nurse"].map(r => hospitalCan("staff", r, "hospital.beds")), [false, false, false], "only the manager builds wards");
+  assert.equal(hospitalCan("staff", "hospital_manager", "hospital.beds"), true);
   assert.equal(hospitalCan("staff", "hospital_manager", "hospital.clinical"), false, "running the hospital is not reading clinical records");
   for (const p of ["hospital.manage", "hospital.void", "hospital.reports", "hospital.register"]) assert.equal(hospitalCan("manager", "hospital_manager", p), true, p);
   for (const role of HOSPITAL_ROLES) assert.equal(hospitalCan("staff", role, "hospital.manage"), role === "hospital_manager", `${role} manage`);
