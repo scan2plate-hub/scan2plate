@@ -23,7 +23,7 @@
 ========================================================= */
 import express from "express";
 import { resolveAccess, clean } from "./access.js";
-import { can } from "../public/js/rbac.js";
+import { hospitalCan } from "../public/js/rbac.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
@@ -48,7 +48,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
 
   async function audit(db, businessId, action, req, role, details = {}) {
     try {
-      await db.collection("auditLogs").add({ restaurantId: businessId, action, performedBy: req.user.email || req.user.uid, performedByUid: req.user.uid, role, source: "hospital-api", details, createdAt: FieldValue.serverTimestamp() });
+      await db.collection("auditLogs").add({ restaurantId: businessId, action, performedBy: req.user.email || req.user.uid, performedByUid: req.user.uid, role, ...(req.ctx?.hospitalRole ? { hospitalRole: req.ctx.hospitalRole } : {}), source: "hospital-api", details, createdAt: FieldValue.serverTimestamp() });
     } catch (error) { console.warn("hospital audit log failed:", error.message); }
   }
   // A screen that refreshes would otherwise write an audit line every few seconds. One line per person, kind and day is enough.
@@ -65,7 +65,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
       const db = getFirestore();
       const access = await resolveAccess(db, req.user, req.params.businessId);
       if (!access || normalizeBusinessType(access.business.businessType) !== "hospital") return res.status(404).json({ success: false, error: "Hospital not found." });
-      if (!can(access.role, permission)) return res.status(403).json({ success: false, error: "You do not have permission to do this." });
+      if (![].concat(permission).some(p => hospitalCan(access.role, access.hospitalRole, p))) return res.status(403).json({ success: false, error: "You do not have permission to do this." });
       if (isLegacyLocked(access.business)) return res.status(402).json({ success: false, error: "This hospital's subscription is not active. Renew it to continue." });
       req.ctx = { db, ...access };
       next();
@@ -140,7 +140,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
 
 
   /* ---------- reads (limited by role, logged by id) ---------- */
-  router.get("/patients", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+  router.get("/patients", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, q = clean(req.query.q, 60);
     if (q.length < 2) throw fail(400, "Type at least 2 characters to search.");
     const coll = db.collection(col(businessId, "hospital_patients")), found = new Map();
@@ -154,7 +154,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     res.json({ success: true, patients, note: "Search matches the start of a name, a phone number or a UHID." });
   }));
 
-  router.get("/patients/:id", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+  router.get("/patients/:id", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, id = clean(req.params.id, 60);
     const snap = await db.doc(`${col(businessId, "hospital_patients")}/${id}`).get();
     if (!snap.exists) throw fail(404, "Patient not found.");
@@ -162,7 +162,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     res.json({ success: true, patient: publicPatient(id, snap.data()) });
   }));
 
-  router.get("/visits", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+  router.get("/visits", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
     const { db, businessId, role } = req.ctx, date = clean(req.query.date, 10) || todayIST();
     if (!isDate(date)) throw fail(400, "Enter a valid date.");
     const snap = await db.collection(col(businessId, "hospital_visits")).where("date", "==", date).limit(500).get();
@@ -246,7 +246,7 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     res.status(201).json({ success: true, id: visitRef.id, token: visit.token });
   }));
 
-  router.post("/visits/:id/status", limiter, verifyUser, guard("hospital.register"), run(async (req, res) => {
+  router.post("/visits/:id/status", limiter, verifyUser, guard(["hospital.register", "hospital.consult"]), run(async (req, res) => {
     const { db, businessId, role } = req.ctx;
     const to = String(req.body?.status || ""), reason = clean(req.body?.reason, 200);
     if (!["in-consult", "done", "no-show", "cancelled"].includes(to)) throw fail(400, "Choose a valid status.");
@@ -266,14 +266,14 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
 
   /* ---------- billing ---------- */
   router.post("/visits/:id/payment", limiter, verifyUser, guard("hospital.bill"), run(async (req, res) => {
-    const { db, businessId, role, business } = req.ctx;
+    const { db, businessId, role, hospitalRole, business } = req.ctx;
     const today = todayIST(), body = req.body || {};
     const mode = String(body.payment?.mode || "cash").toLowerCase();
     if (!PAYMENT_MODES.filter(m => m !== "credit").includes(mode)) throw fail(400, "Choose cash, UPI or card.");
     const discountPercent = Number(body.discountPercent || 0);
     if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) throw fail(400, "Concession must be between 0 and 100%.");
     if (discountPercent > 0) {
-      if (!can(role, "hospital.manage")) throw fail(403, "Only a manager or the owner can give a concession.");
+      if (!hospitalCan(role, hospitalRole, "hospital.manage")) throw fail(403, "Only a manager or the owner can give a concession.");
       if (clean(body.reason, 200).length < 3) throw fail(400, "Enter the reason for the concession.");
     }
     const visitRef = db.doc(`${col(businessId, "hospital_visits")}/${clean(req.params.id, 120)}`), billRef = db.collection(col(businessId, "hospital_bills")).doc();

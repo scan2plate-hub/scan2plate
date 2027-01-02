@@ -69,3 +69,53 @@ export function labCan(role, labRole, permission) {
   return can(base, permission);
 }
 export const labRoleName = (role, labRole) => LAB_ROLE_LABEL[labRole] || LAB_ROLE_LABEL[normalizeRole(role)] || normalizeRole(role);
+
+
+/* =========================================================
+   HOSPITAL ROLES (scoped to a hospital business)
+
+   Same design as the laboratory roles above: a membership of a hospital business may carry a `hospitalRole`. It adds no
+   platform role; the stored platform role stays one of HOSPITAL_BASE_ROLE, and the hospitalRole decides what the person
+   may do in the hospital screens and routes. A person with no hospitalRole keeps exactly what their platform role gives.
+   The owner and administrators always have the hospital permissions their platform role has.
+
+   Clinical permissions are deliberately NOT given to the hospital manager role: running the hospital and reading patients'
+   clinical records are different jobs. Owner and admin hold them (they are answerable for the data) and every read is audited.
+========================================================= */
+export const HOSPITAL_PERMISSIONS = ["hospital.view", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void", "hospital.clinical", "hospital.consult", "hospital.nursing", "hospital.pharmacy", "hospital.reports"];
+export const HOSPITAL_PERMISSION_LABEL = {
+  "hospital.view": "Search patients and see the queue", "hospital.register": "Register patients and book visits", "hospital.bill": "Collect fees and see receipts",
+  "hospital.manage": "Doctors, fees, team, patient export and erase", "hospital.void": "Void receipts", "hospital.clinical": "Read clinical records",
+  "hospital.consult": "Record consultations and prescriptions, move the queue", "hospital.nursing": "Record nursing care", "hospital.pharmacy": "Dispense and manage medicines",
+  "hospital.reports": "Hospital-wide reports"
+};
+export const HOSPITAL_ROLE_PERMISSIONS = {
+  receptionist:     ["hospital.view", "hospital.register", "hospital.bill"],
+  doctor:           ["hospital.view", "hospital.clinical", "hospital.consult"],
+  nurse:            ["hospital.view", "hospital.clinical", "hospital.nursing"],
+  accountant:       ["hospital.view", "hospital.bill", "hospital.reports"],
+  pharmacist:       ["hospital.view", "hospital.pharmacy"],
+  lab_technician:   ["hospital.view"],
+  hospital_manager: ["hospital.view", "hospital.register", "hospital.bill", "hospital.manage", "hospital.void", "hospital.reports"]
+};
+export const HOSPITAL_ROLES = Object.keys(HOSPITAL_ROLE_PERMISSIONS);
+export const HOSPITAL_ROLE_LABEL = {
+  receptionist: "Receptionist", doctor: "Doctor", nurse: "Nurse", accountant: "Accountant", pharmacist: "Pharmacist",
+  lab_technician: "Laboratory technician", hospital_manager: "Hospital manager", admin: "Administrator", owner: "Owner"
+};
+// The platform role stored alongside, so existing screens and rules keep recognising the person.
+export const HOSPITAL_BASE_ROLE = { receptionist: "cashier", accountant: "cashier", hospital_manager: "manager", doctor: "staff", nurse: "staff", pharmacist: "staff", lab_technician: "staff" };
+
+// The platform roles that already work in a hospital gain the new read permission, and the ones that run it gain the rest.
+for (const role of ["cashier", "staff"]) PERMISSIONS[role].push("hospital.view");
+for (const role of ["owner", "admin"]) PERMISSIONS[role].push("hospital.view", "hospital.clinical", "hospital.consult", "hospital.nursing", "hospital.pharmacy", "hospital.reports");
+PERMISSIONS.manager.push("hospital.view", "hospital.reports");
+
+/** Permission check for hospital screens and routes: a valid hospitalRole decides; otherwise the platform role does. */
+export function hospitalCan(role, hospitalRole, permission) {
+  const base = normalizeRole(role);
+  if (base === "owner" || base === "admin") return can(base, permission);
+  if (hospitalRole && HOSPITAL_ROLE_PERMISSIONS[hospitalRole]) return HOSPITAL_ROLE_PERMISSIONS[hospitalRole].includes(permission);
+  return can(base, permission);
+}
+export const hospitalRoleName = (role, hospitalRole) => HOSPITAL_ROLE_LABEL[hospitalRole] || HOSPITAL_ROLE_LABEL[normalizeRole(role)] || normalizeRole(role);

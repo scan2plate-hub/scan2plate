@@ -15,6 +15,7 @@
       <button data-tab="patients">Patients</button>
       <button data-tab="receipts" data-need="bill">Receipts</button>
       <button data-tab="doctors" data-need="manage">Doctors</button>
+      <button data-tab="team" data-need="team" hidden>Team</button>
     </nav>
     <a class="ph-link" href="./my-businesses.html">All businesses</a>
   </header>
@@ -92,9 +93,24 @@
         <div class="ph-actions"><button class="ph-btn" type="submit">Save doctor</button><button class="ph-btn ghost" type="button" id="dCancel">Cancel</button></div>
       </form>
     </section>
-  </main>
+      <section data-panel="team" hidden>
+      <form id="tmForm" class="ph-card">
+        <h2>Team</h2>
+        <p class="ph-muted">Add people who already have a Scan2Plate account (they sign up first), give each a hospital role, and change or remove them any time. The owner always has every permission. Each role sees only what it needs: a receptionist cannot read clinical records and a doctor cannot collect fees.</p>
+        <div class="ph-grid three">
+          <div><label for="tmEmail">Their account email *</label><input id="tmEmail" type="email" maxlength="120" autocomplete="off" /></div>
+          <div><label for="tmName">Name (optional)</label><input id="tmName" maxlength="80" /></div>
+          <div><label for="tmRole">Hospital role *</label><select id="tmRole"></select></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Add or change</button></div>
+      </form>
+      <div class="ph-card"><h2>People</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Email</th><th>Role</th><th></th></tr></thead><tbody id="tmRows"></tbody></table></div></div>
+      <div class="ph-card"><h2>What each role can do</h2><div class="ph-scroll" id="tmMatrix"></div></div>
+    </section>
+
+</main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-037a8dfd2954"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-2efb52511716"></script>
 </body>
 </html>
