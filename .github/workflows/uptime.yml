@@ -1,0 +1,44 @@
+name: Uptime check
+
+# Every 15 minutes, ask the live backend three questions and fail (which emails the people watching this repository) if any
+# answer is wrong:
+#   1. /api/health says the service is up and the Firebase Admin connection is ready.
+#   2. The hospital routes are deployed: a request with no login must get 401, never 404 (404 means an old build is live).
+#   3. The website itself answers.
+# Requests use a long timeout because a sleeping Render instance can take a minute to wake; the first failure is retried
+# once before it counts. The checks send no patient data and no credentials.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Backend and site
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check
+        env:
+          BACKEND: https://scan2plate.onrender.com
+          SITE: https://scan2plate.com
+        run: |
+          fail=0
+          try() { # name, expected code, url, extra check on body file
+            for attempt in 1 2; do
+              code="$(curl -s -m 90 -o body.txt -w '%{http_code}' "$3" || true)"
+              [ "$code" = "$2" ] && return 0
+              sleep "${RETRY_WAIT:-20}"
+            done
+            echo "::error title=$1::expected HTTP $2, got ${code:-none} from $3"; fail=1; return 1
+          }
+          if try "Backend health" 200 "$BACKEND/api/health"; then
+            grep -q '"firebaseAdminReady":true' body.txt || { echo "::error title=Backend health::the backend is up but Firebase Admin is not ready"; fail=1; }
+          fi
+          try "Hospital routes deployed" 401 "$BACKEND/api/hospital/uptime-check/staff"
+          try "Website" 200 "$SITE/"
+          exit $fail

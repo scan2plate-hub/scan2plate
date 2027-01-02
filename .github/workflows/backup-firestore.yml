@@ -1,0 +1,91 @@
+name: Back up Firestore
+
+# A dated export of the whole Firestore database to a Cloud Storage bucket you own. It covers every business, including the
+# closed hospital paths (hospitalData/...), because an export has no collection filter.
+#
+# SETUP (once; nothing here can be done from the repository alone)
+#   1. Cloud Storage -> create a bucket (region: pick India, e.g. asia-south1, so the data stays in India). Keep it private.
+#   2. The service account behind FIREBASE_SERVICE_ACCOUNT needs two more roles on the project:
+#        "Cloud Datastore Import Export Admin"   (runs the export)
+#        "Storage Admin" on that bucket          (lets the export write there)
+#   3. This repo -> Settings -> Secrets and variables -> Actions -> Variables -> New repository variable
+#        Name:  BACKUP_BUCKET     Value: the bucket name only, e.g. scan2plate-backups   (no gs://)
+#   4. Bucket -> Lifecycle: add a rule to delete objects older than your retention period (30 days is a common start).
+#   5. Actions -> Back up Firestore -> Run workflow, then check the bucket. Then do the restore drill in docs/HMS_BACKUP_RECOVERY.md.
+#
+# A scheduled run that finds the setup incomplete SKIPS with a warning, so an unconfigured repository is not flooded with
+# failures. A manual run fails loudly instead. Once configured, a failed scheduled run emails the people watching the repository:
+# a backup that stops working must not be silent.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 20 * * *"     # 20:40 UTC = 02:10 IST, when hospitals are quietest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export to Cloud Storage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the backup setup is complete
+        id: setup
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          missing=""
+          [ -z "$FIREBASE_SERVICE_ACCOUNT" ] && missing="$missing FIREBASE_SERVICE_ACCOUNT (secret)"
+          [ -z "$BACKUP_BUCKET" ] && missing="$missing BACKUP_BUCKET (variable)"
+          if [ -n "$missing" ]; then
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              echo "::warning title=Backups are not set up::Skipped. Missing:$missing. See the comment at the top of this workflow."
+              echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "::error title=Backups are not set up::Missing:$missing. See the comment at the top of this workflow."; exit 1
+          fi
+          case "$BACKUP_BUCKET" in gs://*|*/*|*" "*) echo "::error title=BACKUP_BUCKET is malformed::Give the bucket name only, for example scan2plate-backups."; exit 1;; esac
+          if ! printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | head -c 1 | grep -q '{'; then
+            echo "::error title=FIREBASE_SERVICE_ACCOUNT does not look like JSON::It should be the whole service-account file, starting with a {."; exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Google Cloud
+        if: steps.setup.outputs.ready == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        if: steps.setup.outputs.ready == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Export the database
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          stamp="$(date -u +%Y%m%d-%H%M%S)"
+          dest="gs://${BACKUP_BUCKET}/firestore/${stamp}"
+          echo "Exporting to ${dest}"
+          gcloud firestore export "${dest}" --project scan2serve-23bf6 --async --format='value(name)' | tee operation.txt
+          op="$(tail -n1 operation.txt)"
+          # Wait for the export to finish; an export that was merely accepted is not a backup yet.
+          for i in $(seq 1 60); do
+            state="$(gcloud firestore operations describe "${op}" --project scan2serve-23bf6 --format='value(done,error.message)' 2>/dev/null | tr '\t' ' ')"
+            case "$state" in
+              True\ *[![:space:]]*) echo "::error title=Export failed::${state#True }"; exit 1;;
+              True*) echo "Export finished."; break;;
+            esac
+            sleep 20
+          done
+          case "$state" in True*) ;; *) echo "::error title=Export did not finish in 20 minutes::Check the operation ${op} in Cloud Console."; exit 1;; esac
+          # The export writes one metadata file when it is complete. Its presence is the proof.
+          gcloud storage ls "${dest}/*.overall_export_metadata" || { echo "::error title=No export metadata found in ${dest}::The export did not complete."; exit 1; }
+          echo "::notice title=Backup complete::${dest}"
