@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-ce077dfbb329";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-ce077dfbb329";
+import { GST_RATES } from "./billing-core.js?v=s2p-a1c8a71fb500";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-a1c8a71fb500";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -154,20 +154,23 @@ export function validateWard(input = {}) {
   if (name.length < 2) errors.push("Enter the ward's name.");
   const gender = String(input.gender || "any").toLowerCase();
   if (!WARD_GENDERS.includes(gender)) errors.push("Choose any, male or female for the ward.");
-  return { ok: !errors.length, errors, value: { name, code: text(input.code, 10).toUpperCase(), floor: text(input.floor, 20), gender, bedChargePerDay: rate(input.bedChargePerDay, "Bed charge", errors), nursingChargePerDay: rate(input.nursingChargePerDay, "Nursing charge", errors), active: input.active !== false } };
+  const value = { name, code: text(input.code, 10).toUpperCase(), floor: text(input.floor, 20), gender, bedChargePerDay: rate(input.bedChargePerDay, "Bed charge", errors), nursingChargePerDay: rate(input.nursingChargePerDay, "Nursing charge", errors), active: input.active !== false };
+  return { ok: !errors.length, errors, value };
 }
 export function validateRoom(input = {}) {
   const errors = [], name = text(input.name, 40), roomType = String(input.roomType || "general");
   if (!text(input.wardId, 60)) errors.push("A room belongs to a ward.");
   if (name.length < 1) errors.push("Enter the room's name or number.");
   if (!ROOM_TYPES.includes(roomType)) errors.push("Choose a valid room type.");
-  return { ok: !errors.length, errors, value: { wardId: text(input.wardId, 60), name, roomType, bedChargePerDay: rate(input.bedChargePerDay, "Room charge", errors, { nullable: true }), hasOxygen: input.hasOxygen === true, hasAc: input.hasAc === true, active: input.active !== false } };
+  const value = { wardId: text(input.wardId, 60), name, roomType, bedChargePerDay: rate(input.bedChargePerDay, "Room charge", errors, { nullable: true }), hasOxygen: input.hasOxygen === true, hasAc: input.hasAc === true, active: input.active !== false };
+  return { ok: !errors.length, errors, value };
 }
 export function validateBed(input = {}) {
   const errors = [], bedNo = text(input.bedNo, 20);
   if (!bedNo) errors.push("Enter the bed number.");
   if (!text(input.wardId, 60)) errors.push("A bed belongs to a ward.");
-  return { ok: !errors.length, errors, value: { bedNo, wardId: text(input.wardId, 60), roomId: text(input.roomId, 60), bedChargePerDay: rate(input.bedChargePerDay, "Bed charge", errors, { nullable: true }), active: input.active !== false } };
+  const value = { bedNo, wardId: text(input.wardId, 60), roomId: text(input.roomId, 60), bedChargePerDay: rate(input.bedChargePerDay, "Bed charge", errors, { nullable: true }), active: input.active !== false };
+  return { ok: !errors.length, errors, value };
 }
 export function validateAdmission(input = {}) {
   const errors = [];
