@@ -18,12 +18,12 @@
 import {
   pricingFor, currentSubscription, watchSubscription, loadPlan, promotableOffer, loadBusiness,
   isOfferDismissed, dismissOffer, startSubscription, cancelSubscription, openRazorpayCheckout
-} from "./subscription-client.js?v=s2p-2efb52511716";
-import { businessTypeLabel } from "./business-types.js?v=s2p-2efb52511716";
+} from "./subscription-client.js?v=s2p-ce077dfbb329";
+import { businessTypeLabel } from "./business-types.js?v=s2p-ce077dfbb329";
 import {
   formatMoney, statusLabel, statusTone, toDate, isEntitled, graceEndsAt, limitLabel, planAllowsFeature,
   legacySubscriptionFrom
-} from "./subscription-core.js?v=s2p-2efb52511716";
+} from "./subscription-core.js?v=s2p-ce077dfbb329";
 
 const esc = value => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")

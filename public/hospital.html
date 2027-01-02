@@ -20,7 +20,7 @@
     <a class="ph-link" href="./my-businesses.html">All businesses</a>
   </header>
   <div id="phNotice" class="ph-notice" role="status" hidden></div>
-  <p class="ph-muted" style="margin:8px 16px">Front office only: registration, queue tokens and consultation fees. No diagnoses, prescriptions or test results are stored here.</p>
+  <p class="ph-muted" style="margin:8px 16px">Registration, queue tokens, consultation fees, and the doctor's consultation note and prescription. Clinical records are visible only to clinical roles, and every view is logged. Test results are not stored here.</p>
 
   <main>
     <section data-panel="queue">
@@ -88,7 +88,10 @@
           <div><label for="dGst">GST %</label><select id="dGst"><option selected>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div>
           <div><label for="dMax">Daily token limit (0 = none)</label><input id="dMax" type="number" min="0" max="500" step="1" value="0" /></div>
           <div><label for="dActive">Available</label><select id="dActive"><option value="1">Yes</option><option value="0">No</option></select></div>
+          <div><label for="dReg">Medical registration number</label><input id="dReg" maxlength="30" /></div>
+          <div id="dLinkBox" hidden><label for="dLink">Linked login</label><select id="dLink"><option value="">Not linked</option></select></div>
         </div>
+        <p class="ph-muted">The registration number prints on this doctor's prescriptions. Linking a login lets that person write consultations for this doctor's patients, and only theirs. Add them in the Team tab first.</p>
         <p class="ph-muted">Healthcare services by clinical establishments are generally GST-exempt, so GST defaults to 0%. Confirm with your accountant. Changing the fee does not change visits already booked.</p>
         <div class="ph-actions"><button class="ph-btn" type="submit">Save doctor</button><button class="ph-btn ghost" type="button" id="dCancel">Cancel</button></div>
       </form>
@@ -108,9 +111,36 @@
       <div class="ph-card"><h2>What each role can do</h2><div class="ph-scroll" id="tmMatrix"></div></div>
     </section>
 
+    <section data-panel="consult" hidden>
+      <form id="cnForm" class="ph-card">
+        <h2 id="cnTitle">Consultation</h2>
+        <p class="ph-muted" id="cnWho"></p>
+        <div id="cnHistory" class="ph-muted"></div>
+        <h3>Vital signs</h3>
+        <div class="ph-grid three" id="cnVitals"></div>
+        <div class="ph-grid two">
+          <div><label for="cnComplaints">Complaints</label><textarea id="cnComplaints" rows="3" maxlength="2000"></textarea></div>
+          <div><label for="cnHistoryText">History</label><textarea id="cnHistoryText" rows="3" maxlength="2000"></textarea></div>
+          <div><label for="cnExam">Examination</label><textarea id="cnExam" rows="3" maxlength="2000"></textarea></div>
+          <div><label for="cnDx">Diagnosis</label><textarea id="cnDx" rows="3" maxlength="1000"></textarea></div>
+          <div><label for="cnAdvice">Advice</label><textarea id="cnAdvice" rows="3" maxlength="2000"></textarea></div>
+          <div><label for="cnFollow">Follow-up date</label><input id="cnFollow" type="date" /></div>
+        </div>
+        <div class="ph-actions"><button class="ph-btn" type="submit" id="cnSave">Save note</button><button class="ph-btn ghost" type="button" id="cnClose">Back to queue</button></div>
+        <p class="ph-muted">Saved as you write it. Nothing here is interpreted or checked. Earlier versions are kept.</p>
+      </form>
+      <form id="rxForm" class="ph-card">
+        <h2>Prescription</h2>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Medicine *</th><th>Strength</th><th>Form</th><th>Dose</th><th>Frequency</th><th>Days</th><th>Qty</th><th>Instruction</th><th></th></tr></thead><tbody id="rxRows"></tbody></table></div>
+        <div class="ph-actions"><button class="ph-btn ghost" type="button" id="rxAdd">Add medicine</button><button class="ph-btn" type="submit">Issue prescription</button></div>
+        <p class="ph-muted">The doctor is responsible for every medicine, dose and interaction: this screen does not check them. An issued prescription cannot be edited; cancel it and issue a new one.</p>
+        <div id="rxList"></div>
+      </form>
+    </section>
+
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-2efb52511716"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-ce077dfbb329"></script>
 </body>
 </html>
