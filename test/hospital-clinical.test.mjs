@@ -147,7 +147,7 @@ test("export shows clinical counts but not content; erase keeps clinical records
   await reset(); await callIn(x.v1);
   await x.api("POST", `/visits/${x.v1}/consultation`, NOTE, "doctor"); await x.api("POST", `/visits/${x.v1}/prescriptions`, RX, "doctor");
   const ex = await x.api("GET", `/patients/${x.pid}/export`, null, "mgr");
-  assert.deepEqual(ex.body.export.clinicalRecords, { consultations: 1, prescriptions: 1 });
+  assert.deepEqual(ex.body.export.clinicalRecords, { consultations: 1, prescriptions: 1, dispenses: 0, investigations: 0, observations: 0, dischargeSummaries: 0, emergencyVisits: 0, operations: 0 });
   assert.ok(!JSON.stringify(ex.body).includes("SECRETDIAGNOSIS") && !JSON.stringify(ex.body).includes("SECRETMEDICINE"));
   await x.api("POST", `/visits/${x.v1}/status`, { status: "done" }, "doctor");
   const er = await x.api("POST", `/patients/${x.pid}/erase`, { reason: "Patient request" }, "mgr");

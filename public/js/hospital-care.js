@@ -72,7 +72,7 @@ export function initCare({ $, esc, notify, api, guarded, getState, hospitalCan, 
       $("thTitle").textContent = `${b.number} — ${b.procedure}`; $("thWho").textContent = `${b.patientName} (${b.uhid}), ${b.theatre}, ${b.day}${b.time ? ` ${b.time}` : ""}, Dr ${b.doctorName}${b.anaesthesia ? `, anaesthesia: ${b.anaesthesia}` : ""}${b.teamNote ? `. ${b.teamNote}` : ""}. Status: ${b.status.replace("_", " ")}${b.cancelReason ? ` (${b.cancelReason})` : ""}`;
       $("thPre").value = r.preOpNote || ""; $("thOpn").value = r.operativeNote || ""; $("thPost").value = r.postOpNote || ""; $("thConsent").checked = r.consentTaken === true;
       const doc = may("hospital.consult"), live = ["in_progress", "completed"].includes(b.status);
-      for (const el of $("thRec").querySelectorAll("textarea,input")) el.disabled = !doc || !live; $("thSave").hidden = !doc || !live;
+      for (const el of $("thRec").querySelectorAll("textarea,input")) el.disabled = !doc || !live; $("thSave").hidden = !doc || !live; for (const el of $("thRec").querySelectorAll(".ph-grid,.ph-check")) el.style.display = b.notesWithheld ? "none" : ""; if (b.notesWithheld) $("thWho").textContent += ". The surgeon's notes are shown to clinical staff only.";
       $("thStart").hidden = b.status !== "scheduled"; $("thDone").hidden = b.status !== "in_progress"; $("thCancel").hidden = b.status !== "scheduled";
     } catch (error) { notify(error.message); }
   }

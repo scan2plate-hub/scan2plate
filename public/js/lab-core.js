@@ -11,9 +11,9 @@
    sharing are NOT part of this module. Medical results need consent, retention
    and access-audit design this module does not claim to provide.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-c861bbe30cf1";
-import { validatePatient } from "./hospital-core.js?v=s2p-c861bbe30cf1";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-c861bbe30cf1";
+import { GST_RATES } from "./billing-core.js?v=s2p-92e38ce48375";
+import { validatePatient } from "./hospital-core.js?v=s2p-92e38ce48375";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-92e38ce48375";
 export { validatePatient };
 
 export const ORDER_STATUSES = ["registered", "collected", "processing", "ready", "delivered", "cancelled"];

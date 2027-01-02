@@ -1,4 +1,4 @@
-import { db } from './firebase.js?v=s2p-c861bbe30cf1';
+import { db } from './firebase.js?v=s2p-92e38ce48375';
 import {
   collection,
   doc,
@@ -39,7 +39,7 @@ import {
   readValidatedLocal,
   formatBillSerial,
   allocateFromCounter
-} from './common.js?v=s2p-c861bbe30cf1';
+} from './common.js?v=s2p-92e38ce48375';
 
 installAppSafety({ pageName: 'Customer Menu', stuckTimeoutMs: 16000 });
 

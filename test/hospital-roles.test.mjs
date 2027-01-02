@@ -106,7 +106,7 @@ test("the API enforces the roles on the server", async () => {
 
 test("a doctor may move a visit through the queue but may not book one", async () => {
   reset();
-  const dr = (await api("POST", "/doctors", { name: "Rao", speciality: "ENT", fee: 500 }, "mgr")).body.id;
+  const dr = (await api("POST", "/doctors", { name: "Rao", speciality: "ENT", fee: 500, userUid: "u-doctor" }, "mgr")).body.id;
   const pid = (await api("POST", "/patients", { name: "Sita Devi", phone: "9876543210", gender: "female", age: 34, consent: true }, "recep")).body.id;
   const visit = (await api("POST", "/visits", { patientId: pid, doctorId: dr }, "recep")).body;
   assert.equal((await api("POST", "/visits", { patientId: pid, doctorId: dr }, "doctor")).status, 403);
