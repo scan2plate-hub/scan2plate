@@ -82,3 +82,17 @@ Going public is a separate switch (`launched: true` in `public/js/products-catal
 **Tax:** the rate is before tax and GST is added on top per tariff (default 0%: most clinical services are exempt). The owner's accountant must confirm the rate for each tariff. Bills here are **not GST tax invoices**; the existing invoice features are unchanged.
 
 **Not yet / owner decisions:** insurance or scheme claim tracking and TPA approvals, package pricing, bill print header/footer wording and a bill-number prefix setting, credit notes, and whether the day-of-transfer should bill the higher bed.
+
+## Slice 5: pharmacy
+
+**Ported from the old HMS:** the drug master, batches with expiry, first-expiry-first-out allocation (undated stock last, expired stock never used to fill a shortfall), usable/expired stock, reorder against *usable* stock, the rule that a drug is usable to the end of its expiry month, and all-or-nothing dispensing across batches. **Changed:** stock is in whole units and money in paise; dates are IST day keys; every step runs server-side in a transaction.
+
+**Where it lives:** `hospitalData/{id}/hospital_drugs, _batches, _dispenses, _stock_events` (closed). All routes need `hospital.pharmacy` (pharmacist, owner/admin). Routes: `GET|POST /pharmacy/drugs`, `POST /pharmacy/batches` (goods received), `POST /pharmacy/batches/:id/adjust`, `POST /pharmacy/dispense`, `GET /pharmacy/prescription?number=`, `GET /pharmacy/dispenses`.
+
+**Safeguards (tested):** a batch needs a number, a real expiry and a selling rate; an already-expired batch cannot be received; a repeat of a batch number adds to it, and a different expiry under the same number is refused. A dispense re-reads every batch inside one transaction, so a shortfall, an expired batch or a race changes nothing: three simultaneous sales of 4 units from 10 leave stock exact and never negative. Dispensing to an admitted patient writes one bill line per batch into the same transaction (stock and charge cannot disagree); a discharged patient cannot be dispensed to. A count correction needs a reason and is kept as a stock event with before and after. Every receive, dispense and correction is an append-only stock event.
+
+**Prescriptions:** the pharmacist looks an issued prescription up by number and sees the medicines and the patient's name and UHID, and what has already been dispensed. The diagnosis and consultation note are not returned. A cancelled prescription cannot be dispensed against.
+
+**Controlled drugs:** a drug can be marked Schedule H or narcotic. Dispensing one needs an issued prescription, or, for an inpatient, the name of who ordered it. The dispense is flagged in the audit log. The software records this; it does not decide what the law requires, and it does not keep a statutory narcotics register.
+
+**Not built (owner decisions / later):** outpatient pharmacy *sales with payment* (an outpatient dispense is recorded with its amount but no receipt is taken), the general store and purchase orders/indents (goods received is recorded, with supplier and invoice number, but there is no purchase order workflow), returns to supplier, dispensing checks (allergy, interaction, dose: deliberately not done, clinical judgement stays with the pharmacist and doctor), matching a dispensed drug to a prescription line (the prescription names medicines as free text), and supplier invoices/GST input credit.

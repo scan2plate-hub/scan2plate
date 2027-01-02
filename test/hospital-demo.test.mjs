@@ -73,6 +73,13 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   assert.equal((await recep("GET", "/tariffs")).body.tariffs.length, 5);
   const dep = await recep("POST", `/admissions/${ip.id}/payments`, { kind: "deposit", amount: 500, mode: "cash" });
   assert.ok(dep.body.receiptNo.endsWith("00002"));
+  // the pharmacy has stock to look at: a pharmacist sees a reorder flag and an expired batch, and can dispense to the inpatient
+  const pharm = as(id, who.pharmacist), stock = (await pharm("GET", "/pharmacy/drugs")).body.drugs;
+  assert.equal(stock.length, 3); assert.deepEqual(stock.map(d => [d.reorder, d.expired > 0]).sort(), [[false, false], [true, false], [true, true]]);
+  const tabletA = stock.find(d => d.drug.name.startsWith("Demo Tablet A")).drug.id;
+  assert.equal((await pharm("POST", "/pharmacy/dispense", { drugId: tabletA, quantity: 10, admissionId: inpatients[0].id })).status, 201);
+  assert.equal((await pharm("GET", `/pharmacy/drugs`)).body.drugs.find(d => d.drug.id === tabletA).usable, 450);
+  assert.equal((await recep("GET", "/pharmacy/drugs")).status, 403);
   // the doctor can carry on with the patient who is in the room
   const inRoom = q.body.visits.find(v => v.status === "in-consult");
   assert.equal((await doctor("POST", `/visits/${inRoom.id}/consultation`, { complaints: "Typed during the demo" })).status, 200);

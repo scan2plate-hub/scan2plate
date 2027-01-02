@@ -14,6 +14,7 @@
       <button data-tab="queue" class="on">OPD queue</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="ipd">Beds &amp; IPD</button>
+      <button data-tab="pharmacy" data-need="pharmacy" hidden>Pharmacy</button>
       <button data-tab="receipts" data-need="bill">Receipts</button>
       <button data-tab="doctors" data-need="manage">Doctors</button>
       <button data-tab="team" data-need="team" hidden>Team</button>
@@ -117,6 +118,31 @@
       </div>
     </section>
 
+    <section data-panel="pharmacy" hidden>
+      <div class="ph-card"><h2>Stock</h2><p class="ph-muted">Stock is counted in whole units by batch. Expired stock is never dispensed. Medicines go out first-expiry-first-out.</p>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Drug</th><th>In date</th><th>Expired</th><th>Batches</th></tr></thead><tbody id="phmRows"></tbody></table></div></div>
+      <form id="dsForm" class="ph-card"><h2>Dispense</h2>
+        <div class="ph-grid three"><div><label for="dsMode">To</label><select id="dsMode"><option value="adm">An admitted patient (added to their bill)</option><option value="rx">Against an issued prescription</option></select></div>
+          <div id="dsAdmBox"><label for="dsAdm">Inpatient</label><select id="dsAdm"></select></div>
+          <div id="dsRxBox" hidden><label for="dsRxNo">Prescription number</label><input id="dsRxNo" maxlength="30" placeholder="RX/2026-27/00001" /><button class="ph-btn ghost small" type="button" id="dsLookup">Look up</button></div>
+          <div><label for="dsDrug">Drug</label><select id="dsDrug"></select></div><div><label for="dsQty">Units *</label><input id="dsQty" type="number" min="1" step="1" /></div>
+          <div id="dsNoteBox"><label for="dsNote">Who ordered it (required for controlled drugs without a prescription)</label><input id="dsNote" maxlength="200" /></div></div>
+        <div id="dsRxInfo" class="ph-muted"></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Dispense</button></div>
+        <p class="ph-muted">Outpatient sales are recorded here but not yet billed: taking payment for an outpatient pharmacy sale is not built.</p></form>
+      <div class="ph-card"><h2>Dispensed today</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>No.</th><th>Medicine</th><th>Patient</th><th>Amount</th></tr></thead><tbody id="dsRows"></tbody></table></div></div>
+      <form id="rcForm" class="ph-card"><h2>Goods received</h2>
+        <div class="ph-grid three"><div><label for="rcDrug">Drug</label><select id="rcDrug"></select></div><div><label for="rcBatch">Batch number *</label><input id="rcBatch" maxlength="30" /></div><div><label for="rcExpiry">Expiry (YYYY-MM) *</label><input id="rcExpiry" placeholder="2027-03" maxlength="10" /></div>
+          <div><label for="rcQty">Units received *</label><input id="rcQty" type="number" min="1" step="1" /></div><div><label for="rcRate">Selling rate per unit ₹ *</label><input id="rcRate" type="number" min="0" step="0.01" /></div><div><label for="rcMrp">MRP per unit ₹</label><input id="rcMrp" type="number" min="0" step="0.01" /></div>
+          <div><label for="rcCost">Cost per unit ₹</label><input id="rcCost" type="number" min="0" step="0.01" /></div><div><label for="rcSupplier">Supplier</label><input id="rcSupplier" maxlength="80" /></div><div><label for="rcInvoice">Supplier invoice no.</label><input id="rcInvoice" maxlength="40" /></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Receive stock</button></div></form>
+      <form id="dgForm" class="ph-card"><h2>Add a drug</h2>
+        <div class="ph-grid three"><div><label for="dgName">Name *</label><input id="dgName" maxlength="100" /></div><div><label for="dgStrength">Strength</label><input id="dgStrength" maxlength="30" /></div><div><label for="phmForm">Form</label><select id="phmForm"></select></div>
+          <div><label for="dgGst">GST %</label><select id="dgGst"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div><div><label for="dgReorder">Reorder when stock is at or below</label><input id="dgReorder" type="number" min="0" step="1" /></div>
+          <div><label><input id="dgH" type="checkbox" /> Schedule H</label> <label><input id="dgN" type="checkbox" /> Narcotic</label></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Add drug</button></div></form>
+    </section>
+
     <section data-panel="receipts" hidden>
       <div class="ph-card"><h2>Today</h2><div id="phToday" class="ph-kpis"></div></div>
       <div class="ph-card"><h2>Recent receipts</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Receipt</th><th>Date</th><th>Patient</th><th>Doctor</th><th>Mode</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody id="rRows"></tbody></table></div></div>
@@ -187,6 +213,6 @@
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-b3901ab35ff8"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-2cea146cd6de"></script>
 </body>
 </html>

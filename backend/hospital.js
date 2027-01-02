@@ -39,6 +39,14 @@
      POST /admissions/:id/bed-charges      bed and nursing for every day so far, once per day
      POST /charges/:id/reverse             a negative line that keeps the reason (hospital.void)
      POST /admissions/:id/payments         deposit, payment or refund (refund needs hospital.void)
+   PHARMACY (slice 5; hospital.pharmacy; stock in whole units, expired stock is never dispensed):
+     GET  /pharmacy/drugs                  stock position: usable, expired, expiring, reorder, batches
+     POST /pharmacy/drugs                  drug master
+     POST /pharmacy/batches                goods received (a repeat of a batch adds to it)
+     POST /pharmacy/batches/:id/adjust     count correction or write-off, with a reason
+     POST /pharmacy/dispense               first-expiry-first-out; charged to an admission's bill in the same transaction
+     GET  /pharmacy/prescription?number=   the medicines on an issued prescription, patient name and UHID only
+     GET  /pharmacy/dispenses              today's dispensing
    Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
    may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
    name, phone, diagnosis or medicine.
@@ -50,14 +58,14 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -797,6 +805,123 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     });
     await audit(db, businessId, `ipd_${v.kind}`, req, role, { id: pref.id, receiptNo, amountPaise: v.amountPaise, mode: v.mode });
     res.status(201).json({ success: true, id: pref.id, receiptNo });
+  }));
+
+  /* ---------- pharmacy (slice 5) ---------- */
+  const batchKey = (drugId, batchNo) => `${drugId}_${batchNo.replace(/[^A-Z0-9]/g, "_")}`;
+  const stockEvent = (db, businessId, tx, data) => tx.set(db.collection(col(businessId, "hospital_stock_events")).doc(), { ...data, at: FieldValue.serverTimestamp() });
+
+  router.get("/pharmacy/drugs", limiter, verifyUser, guard("hospital.pharmacy"), run(async (req, res) => {
+    const { db, businessId } = req.ctx, today = todayIST();
+    const [drugs, batches] = await Promise.all([db.collection(col(businessId, "hospital_drugs")).get(), db.collection(col(businessId, "hospital_batches")).get()]);
+    const by = new Map(); for (const b of batches.docs) { const d = b.data(); if (!by.has(d.drugId)) by.set(d.drugId, []); by.get(d.drugId).push({ id: b.id, ...d, createdAt: undefined, updatedAt: undefined }); }
+    res.json({ success: true, today, drugs: drugs.docs.map(d => { const drug = { id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined }, own = (by.get(d.id) || []).sort((a, b) => String(a.expiryMonth).localeCompare(String(b.expiryMonth))).map(b => ({ ...b, state: expiryState(b.expiryMonth, today) }));
+      return { drug, batches: own, usable: usableStock(own, today), expired: expiredStock(own, today), expiring: own.filter(b => b.state === "expiring" && b.quantity > 0).length, reorder: needsReorder(drug, own, today) }; }).sort((a, b) => String(a.drug.name).localeCompare(String(b.drug.name))) });
+  }));
+  router.post("/pharmacy/drugs", limiter, verifyUser, guard("hospital.pharmacy"), run((req, res) => upsertMaster(req, res, "hospital_drugs", "drug", validateDrug, async (db, businessId, v, id) => {
+    const all = await db.collection(col(businessId, "hospital_drugs")).get();
+    if (all.docs.some(d => d.id !== id && d.data().name.toLowerCase() === v.name.toLowerCase() && (d.data().strength || "") === v.strength && d.data().form === v.form)) throw fail(409, "This drug (same name, strength and form) is already in the list.");
+    return {};
+  })));
+
+  router.post("/pharmacy/batches", limiter, verifyUser, guard("hospital.pharmacy"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, today = todayIST(), checked = validateBatchReceipt(req.body, today);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const v = checked.value, drugRef = db.doc(`${col(businessId, "hospital_drugs")}/${v.drugId}`), ref = db.doc(`${col(businessId, "hospital_batches")}/${batchKey(v.drugId, v.batchNo)}`);
+    let total = 0;
+    await db.runTransaction(async tx => {
+      const drug = await tx.get(drugRef), cur = await tx.get(ref), now = FieldValue.serverTimestamp();
+      if (!drug.exists || drug.data().active === false) throw fail(400, "Choose a drug from the list.");
+      if (cur.exists) {
+        const c = cur.data();
+        if (c.batchNo !== v.batchNo || c.expiryMonth !== v.expiryMonth) throw fail(409, `Batch ${v.batchNo} is already in stock with expiry ${c.expiryMonth}. A different expiry means a different batch number.`);
+        total = (Number(c.quantity) || 0) + v.quantity;
+        tx.update(ref, { quantity: total, costPaise: v.costPaise, ratePaise: v.ratePaise, mrpPaise: v.mrpPaise, supplier: v.supplier || c.supplier || "", updatedAt: now });
+      } else { total = v.quantity; tx.set(ref, { drugId: v.drugId, drugName: drug.data().name, batchNo: v.batchNo, expiryMonth: v.expiryMonth, quantity: v.quantity, costPaise: v.costPaise, ratePaise: v.ratePaise, mrpPaise: v.mrpPaise, supplier: v.supplier, receivedDay: today, createdBy: req.user.uid, createdAt: now, updatedAt: now }); }
+      stockEvent(db, businessId, tx, { kind: "receive", batchId: ref.id, drugId: v.drugId, batchNo: v.batchNo, change: v.quantity, after: total, supplier: v.supplier, invoiceNo: v.invoiceNo, by: req.user.uid, day: today });
+    });
+    await audit(db, businessId, "stock_received", req, role, { batchId: ref.id, quantity: v.quantity });
+    res.status(201).json({ success: true, id: ref.id, quantity: total });
+  }));
+
+  router.post("/pharmacy/batches/:id/adjust", limiter, verifyUser, guard("hospital.pharmacy"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, target = Number(req.body?.quantity), reason = clean(req.body?.reason, 200);
+    if (!Number.isInteger(target) || target < 0 || target > 1_000_000) throw fail(400, "Enter the counted quantity as a whole number, zero or more.");
+    if (reason.length < 3) throw fail(400, "A stock adjustment needs a reason. It is the only record of why the count changed.");
+    const ref = db.doc(`${col(businessId, "hospital_batches")}/${clean(req.params.id, 120)}`); let before = 0;
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref); if (!snap.exists) throw fail(404, "Batch not found.");
+      before = Number(snap.data().quantity) || 0; const now = FieldValue.serverTimestamp();
+      tx.update(ref, { quantity: target, updatedAt: now });
+      stockEvent(db, businessId, tx, { kind: "adjust", batchId: ref.id, drugId: snap.data().drugId, batchNo: snap.data().batchNo, change: target - before, after: target, reason, by: req.user.uid, day: todayIST() });
+    });
+    await audit(db, businessId, "stock_adjusted", req, role, { batchId: ref.id, before, after: target });
+    res.json({ success: true });
+  }));
+
+  router.get("/pharmacy/prescription", limiter, verifyUser, guard("hospital.pharmacy"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, number = clean(req.query.number, 30).toUpperCase();
+    if (!/^[A-Z0-9/-]{6,30}$/.test(number)) throw fail(400, "Enter the prescription number, for example RX/2026-27/00001.");
+    const found = await db.collection(col(businessId, "hospital_prescriptions")).where("number", "==", number).limit(1).get();
+    if (found.empty) throw fail(404, "No prescription has this number.");
+    const rx = found.docs[0], d = rx.data(), patient = (await db.doc(`${col(businessId, "hospital_patients")}/${d.patientId}`).get()).data() || {};
+    const done = await db.collection(col(businessId, "hospital_dispenses")).where("prescriptionId", "==", rx.id).get();
+    await audit(db, businessId, "prescription_looked_up", req, role, { id: rx.id });
+    // Only what a pharmacist needs: who, which medicines, and what has already gone out. No diagnosis, no consultation note.
+    res.json({ success: true, prescription: { id: rx.id, number: d.number, status: d.status, date: d.date, doctorName: d.doctorName, doctorRegistration: d.doctorRegistration || "", uhid: d.uhid, patientName: patient.erased ? "" : patient.name || "", items: d.items || [] },
+      dispensed: done.docs.map(x => ({ number: x.data().number, drugName: x.data().drugName, quantity: x.data().quantity, day: x.data().day })) });
+  }));
+
+  router.post("/pharmacy/dispense", limiter, verifyUser, guard("hospital.pharmacy"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, today = todayIST(), fy = financialYear(today), checked = validateDispense(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const v = checked.value, drugSnap = await db.doc(`${col(businessId, "hospital_drugs")}/${v.drugId}`).get();
+    if (!drugSnap.exists || drugSnap.data().active === false) throw fail(400, "Choose a drug from the list.");
+    const drug = drugSnap.data(), restricted = drug.isScheduleH === true || drug.isNarcotic === true;
+    if (restricted && !v.prescriptionId && v.orderNote.length < 3) throw fail(400, `${drug.name} is a controlled drug. Dispense it against an issued prescription, or for an inpatient enter who ordered it.`);
+    const batches = (await db.collection(col(businessId, "hospital_batches")).where("drugId", "==", v.drugId).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+    const plan = allocateFefo(batches, v.quantity, today);
+    if (!plan.complete) throw fail(409, `Only ${usableStock(batches, today)} unit(s) of ${drug.name} are in date and in stock, and ${v.quantity} were asked for. Expired stock is never dispensed to make up a shortfall.`);
+    if (plan.picks.some(p => !(p.ratePaise > 0))) throw fail(409, "A batch being used has no selling rate. Correct it before dispensing.");
+    const counterRef = db.doc(`${col(businessId, "counters")}/hospital-pharmacy-${fy}`), dispRef = db.collection(col(businessId, "hospital_dispenses")).doc();
+    const aref = v.admissionId ? admissionRef(db, businessId, v.admissionId) : null, rxRef = v.prescriptionId ? db.doc(`${col(businessId, "hospital_prescriptions")}/${v.prescriptionId}`) : null;
+    let record;
+    await db.runTransaction(async tx => {
+      const refs = plan.picks.map(p => db.doc(`${col(businessId, "hospital_batches")}/${p.batchId}`)), snaps = [];
+      for (const r of refs) snaps.push(await tx.get(r));
+      const counter = await tx.get(counterRef), adm = aref ? await tx.get(aref) : null, rx = rxRef ? await tx.get(rxRef) : null;
+      let who;
+      if (adm) { if (!adm.exists) throw fail(404, "Admission not found."); if (adm.data().status !== "admitted") throw fail(409, "Medicines can be dispensed to an inpatient only while they are admitted."); who = adm.data(); }
+      else { if (!rx.exists) throw fail(404, "Prescription not found."); if (rx.data().status !== "issued") throw fail(409, "This prescription has been cancelled."); who = rx.data(); }
+      const patientSnap = await tx.get(db.doc(`${col(businessId, "hospital_patients")}/${who.patientId}`)), patient = patientSnap.data() || {};
+      if (patient.erased) throw fail(409, "This patient's details have been erased.");
+      snaps.forEach((s, i) => {
+        const pick = plan.picks[i];
+        if (!s.exists) throw fail(409, `Batch ${pick.batchNo} is no longer in stock. Try again.`);
+        if (expiryState(s.data().expiryMonth, today) === "expired") throw fail(409, `Batch ${pick.batchNo} has expired.`);
+        if ((Number(s.data().quantity) || 0) < pick.take) throw fail(409, `Batch ${pick.batchNo} had ${pick.take} unit(s) a moment ago and has ${Number(s.data().quantity) || 0} now. Someone else dispensed from it. Try again.`);
+      });
+      const sequence = Number(counter.exists ? counter.data().next : 1) || 1, now = FieldValue.serverTimestamp(), name = `${drug.name}${drug.strength ? ` ${drug.strength}` : ""}`;
+      let amount = 0;
+      snaps.forEach((s, i) => {
+        const pick = plan.picks[i], line = chargeAmountPaise({ quantity: pick.take, ratePaise: pick.ratePaise, gstPercent: drug.gstPercent }); amount += line;
+        tx.update(refs[i], { quantity: (Number(s.data().quantity) || 0) - pick.take, updatedAt: now });
+        stockEvent(db, businessId, tx, { kind: "dispense", batchId: pick.batchId, drugId: v.drugId, batchNo: pick.batchNo, change: -pick.take, after: (Number(s.data().quantity) || 0) - pick.take, dispenseId: dispRef.id, by: req.user.uid, day: today });
+        if (adm) tx.set(db.collection(col(businessId, "hospital_charges")).doc(), { admissionId: aref.id, patientId: who.patientId, tariffId: "", code: drug.code || "", name: `${name} (batch ${pick.batchNo})`, chargeType: "pharmacy", quantity: pick.take, ratePaise: pick.ratePaise, discountPaise: 0, gstPercent: Number(drug.gstPercent) || 0, amountPaise: line, dayKey: today, auto: true, dispenseId: dispRef.id, reversalOf: "", isReversed: false, postedBy: req.user.uid, createdAt: now });
+      });
+      record = { number: invoiceNumber("PH", fy, sequence), drugId: v.drugId, drugName: name, quantity: v.quantity, picks: plan.picks.map(p => ({ batchNo: p.batchNo, take: p.take, ratePaise: p.ratePaise })), amountPaise: amount, patientId: who.patientId, uhid: who.uhid, patientName: patient.name || who.patientName || "", admissionId: aref?.id || "", admissionNo: who.admissionNo || "", prescriptionId: rxRef?.id || "", prescriptionNumber: rx ? rx.data().number : "", controlled: restricted, orderNote: v.orderNote, billedToAdmission: Boolean(adm), day: today, by: req.user.uid, createdAt: now };
+      tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
+      tx.set(dispRef, record);
+    });
+    await audit(db, businessId, "medicine_dispensed", req, role, { id: dispRef.id, number: record.number, quantity: v.quantity, drugId: v.drugId, ...(record.controlled ? { controlled: true } : {}) });
+    res.status(201).json({ success: true, id: dispRef.id, number: record.number, amountPaise: record.amountPaise, billedToAdmission: record.billedToAdmission });
+  }));
+
+  router.get("/pharmacy/dispenses", limiter, verifyUser, guard("hospital.pharmacy"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, day = isDate(req.query.day) ? req.query.day : todayIST();
+    const snap = await db.collection(col(businessId, "hospital_dispenses")).where("day", "==", day).limit(300).get();
+    if (firstLookRecently(`${businessId}:${req.user.uid}:dispenses:${day}`)) await audit(db, businessId, "dispenses_viewed", req, role, { day, count: snap.size });
+    res.json({ success: true, day, dispenses: snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined })).sort((a, b) => String(b.number).localeCompare(String(a.number))) });
   }));
 
   return router;
