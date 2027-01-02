@@ -193,3 +193,18 @@ test("staff, attendance and report ranges are checked", () => {
   assert.equal(validateReportRange({ from: "2027-01-01", to: "2027-01-31" }).ok, true); assert.equal(validateReportRange({ from: "2027-01-05", to: "2027-01-01" }).ok, false); assert.equal(validateReportRange({ from: "2027-01-01", to: "2027-06-30" }).ok, false); assert.equal(validateReportRange({ from: "2027-02-30", to: "2027-03-01" }).ok, false);
   assert.deepEqual(eachDay("2027-02-27", "2027-03-02"), ["2027-02-27", "2027-02-28", "2027-03-01", "2027-03-02"]);
 });
+
+import { validateHospitalProfile, setupSteps, ESTABLISHMENT_TYPES } from "../public/js/hospital-core.js";
+
+test("hospital details are validated as typed; first-run steps decide readiness", () => {
+  const ok = { establishmentType: "clinic", registrationNumber: "CEA/2026/1", declaredBeds: "12", contactPhone: "+91 98765 43210" };
+  const r = validateHospitalProfile(ok); assert.equal(r.ok, true); assert.equal(r.value.declaredBeds, 12); assert.equal(r.value.contactPhone, "9876543210");
+  assert.equal(validateHospitalProfile({ ...ok, establishmentType: "spa" }).ok, false); assert.equal(validateHospitalProfile({ ...ok, registrationNumber: "ab" }).ok, false);
+  assert.equal(validateHospitalProfile({ ...ok, declaredBeds: "-3" }).ok, false); assert.equal(validateHospitalProfile({ ...ok, declaredBeds: "1.5" }).ok, false); assert.equal(validateHospitalProfile({ ...ok, contactPhone: "12" }).ok, false);
+  assert.equal(validateHospitalProfile({ ...ok, gstin: "BAD" }, { isGstin: () => false }).ok, false); assert.equal(validateHospitalProfile({ ...ok, gstin: "x" }, { isGstin: () => true }).value.gstin, "X", "upper-cased");
+  assert.equal(validateHospitalProfile({ ...ok, gstin: "" }, { isGstin: () => false }).ok, true, "blank GSTIN is fine");
+  assert.equal(validateHospitalProfile({ ...ok, registrationNumber: "<b>REG1</b>" }).value.registrationNumber.includes("<"), false);
+  assert.deepEqual(ESTABLISHMENT_TYPES, ["clinic", "polyclinic", "nursing_home", "hospital"]);
+  assert.equal(setupSteps({}).ready, false); assert.equal(setupSteps({ profile: true }).ready, false); assert.equal(setupSteps({ profile: true, doctors: 1 }).ready, true, "beds, team, tariffs and drugs are optional");
+  assert.equal(setupSteps({ profile: true, doctors: 1, beds: 2 }).done, 3); assert.equal(setupSteps({}).total, 6);
+});

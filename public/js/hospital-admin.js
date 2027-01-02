@@ -1,6 +1,6 @@
 /* Reports (counts and money as recorded, CSV and print) and staff with daily attendance. The server decides who may see
    what; these screens only follow it. CSV cells are protected against spreadsheet formulas in hospital-core.toCsv. */
-import { toCsv, eachDay, STAFF_DEPARTMENTS } from "./hospital-core.js?v=s2p-b04cf782819b";
+import { toCsv, eachDay, STAFF_DEPARTMENTS } from "./hospital-core.js?v=s2p-c861bbe30cf1";
 
 export function initAdmin({ $, esc, notify, api, guarded, getState, todayIST }) {
   const rupees = paise => (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

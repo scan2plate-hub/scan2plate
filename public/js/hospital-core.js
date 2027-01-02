@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-b04cf782819b";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-b04cf782819b";
+import { GST_RATES } from "./billing-core.js?v=s2p-c861bbe30cf1";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-c861bbe30cf1";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -442,6 +442,40 @@ export function validateOtRecord(input = {}) {
   const errors = [], value = { preOpNote: longText(input.preOpNote, MAX_NOTE), operativeNote: longText(input.operativeNote, 4000), postOpNote: longText(input.postOpNote, MAX_NOTE), consentTaken: input.consentTaken === true };
   if (!value.operativeNote && !value.preOpNote && !value.postOpNote) errors.push("Enter at least one note.");
   return { ok: !errors.length, errors, value };
+}
+
+/* ---------- hospital profile and first-run setup (HMS slice 10) ---------- */
+export const ESTABLISHMENT_TYPES = ["clinic", "polyclinic", "nursing_home", "hospital"];
+/**
+ * The establishment's own details, printed on its documents. The registration number and authority are typed as the
+ * hospital states them: this software does not check them against any register and does not certify the hospital.
+ * A GSTIN is optional, but one that is entered must have a correct check character.
+ */
+export function validateHospitalProfile(input = {}, { isGstin = null } = {}) {
+  const errors = [], type = String(input.establishmentType || "");
+  if (!ESTABLISHMENT_TYPES.includes(type)) errors.push("Choose clinic, polyclinic, nursing home or hospital.");
+  const registrationNumber = text(input.registrationNumber, 60);
+  if (registrationNumber.length < 3) errors.push("Enter the registration number the hospital holds (for example under the state clinical establishments rules).");
+  const authority = text(input.registrationAuthority, 100);
+  const gstin = String(input.gstin || "").trim().toUpperCase();
+  if (gstin && isGstin && !isGstin(gstin)) errors.push("That GSTIN is not valid. Check it, or leave it blank.");
+  const beds = input.declaredBeds === "" || input.declaredBeds == null ? 0 : Number(input.declaredBeds);
+  if (!Number.isInteger(beds) || beds < 0 || beds > 5000) errors.push("Enter the number of beds as a whole number, or leave it blank.");
+  const phone = String(input.contactPhone || "").replace(/\D/g, "");
+  if (phone && !/^[6-9]\d{9}$/.test(phone.slice(-10))) errors.push("Enter a valid 10-digit contact mobile number, or leave it blank.");
+  return { ok: !errors.length, errors, value: { establishmentType: type, registrationNumber, registrationAuthority: authority, gstin, declaredBeds: beds, contactName: text(input.contactName, 100), contactPhone: phone ? phone.slice(-10) : "", emergencyPhone: String(input.emergencyPhone || "").replace(/\D/g, "").slice(-12), printFooter: text(input.printFooter, 200) } };
+}
+/** Which first-run steps are done. `counts` come from the server; required steps decide `ready`. */
+export function setupSteps({ profile = false, doctors = 0, beds = 0, team = 0, tariffs = 0, drugs = 0 } = {}) {
+  const steps = [
+    { key: "profile", label: "Hospital details", required: true, done: Boolean(profile), hint: "Registration number, type and contact, printed on receipts and reports." },
+    { key: "doctors", label: "Add a doctor with a fee", required: true, done: doctors > 0, hint: "Needed before any OPD visit can be booked. Doctors tab." },
+    { key: "beds", label: "Set up wards and beds", required: false, done: beds > 0, hint: "Needed only if you admit inpatients. Beds & IPD tab." },
+    { key: "team", label: "Give your staff their own logins", required: false, done: team > 0, hint: "Each person signs in with a hospital role. Team tab." },
+    { key: "tariffs", label: "Enter the price list", required: false, done: tariffs > 0, hint: "Procedures, investigations and services billed to inpatients. Beds & IPD tab." },
+    { key: "drugs", label: "Add medicines to the pharmacy", required: false, done: drugs > 0, hint: "Only if you run an in-house pharmacy. Pharmacy tab." }
+  ];
+  return { steps, ready: steps.filter(s => s.required).every(s => s.done), done: steps.filter(s => s.done).length, total: steps.length };
 }
 
 /* ---------- staff, attendance and reports (HMS slice 8) ---------- */

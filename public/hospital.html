@@ -14,6 +14,7 @@
       <button data-tab="queue" class="on">OPD queue</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="ipd">Beds &amp; IPD</button>
+      <button data-tab="setup" data-need="manage" hidden>Setup</button>
       <button data-tab="reports" data-need="reports" hidden>Reports</button>
       <button data-tab="staff" data-need="manage" hidden>Staff</button>
       <button data-tab="emergency" data-need="emergency" hidden>Emergency</button>
@@ -128,6 +129,19 @@
         <form id="wdForm" class="ph-grid three"><div><label for="wdName">Ward name *</label><input id="wdName" maxlength="60" /></div><div><label for="wdGender">Ward for</label><select id="wdGender"><option value="any">Any</option><option value="male">Men</option><option value="female">Women</option></select></div><div><label for="wdRate">Bed charge per day ₹</label><input id="wdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add ward</button></div></form>
         <form id="bdForm" class="ph-grid three"><div><label for="bdWard">Ward</label><select id="bdWard"></select></div><div><label for="bdNo">Bed number *</label><input id="bdNo" maxlength="20" /></div><div><label for="bdRate">Own rate ₹ (blank = ward's)</label><input id="bdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add bed</button></div></form>
       </div>
+    </section>
+
+    <section data-panel="setup" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Getting your hospital ready</h2><span id="suCount" class="ph-muted"></span></div>
+        <ul id="suSteps" class="ph-muted" style="list-style:none;padding:0;margin:8px 0"></ul>
+        <p id="suReady" class="ph-muted"></p></div>
+      <form id="suForm" class="ph-card"><h2>Hospital details</h2>
+        <div class="ph-grid three"><div><label for="suType">Type *</label><select id="suType"><option value="clinic">Clinic</option><option value="polyclinic">Polyclinic</option><option value="nursing_home">Nursing home</option><option value="hospital">Hospital</option></select></div>
+        <div><label for="suReg">Registration number *</label><input id="suReg" maxlength="60" /></div><div><label for="suAuth">Registered with</label><input id="suAuth" maxlength="100" placeholder="e.g. District Health Society" /></div>
+        <div><label for="suGstin">GSTIN (optional)</label><input id="suGstin" maxlength="15" /></div><div><label for="suBeds">Number of beds</label><input id="suBeds" inputmode="numeric" maxlength="4" /></div><div><label for="suContact">Contact person</label><input id="suContact" maxlength="100" /></div>
+        <div><label for="suPhone">Contact mobile</label><input id="suPhone" inputmode="numeric" maxlength="12" /></div><div><label for="suEmerg">Emergency number</label><input id="suEmerg" inputmode="numeric" maxlength="12" /></div><div><label for="suFoot">Line at the bottom of printed documents</label><input id="suFoot" maxlength="200" /></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save details</button></div>
+        <p class="ph-muted">These are printed on receipts, prescriptions, bills and reports exactly as you type them. SCAN2PLATE does not check the registration number against any register and does not certify that the hospital is registered or compliant with any law.</p></form>
     </section>
 
     <section data-panel="reports" hidden>
@@ -283,6 +297,6 @@
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-b04cf782819b"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-c861bbe30cf1"></script>
 </body>
 </html>

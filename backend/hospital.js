@@ -67,6 +67,9 @@
      POST /attendance, GET /attendance?day=, /attendance/month?month=   daily marks (present, absent, leave, half day); no shifts or pay
      GET  /reports/summary?from=&to=         per-day counts and money in whole paise, totals, collections by mode (hospital.reports)
      GET  /reports/admissions?from=&to=      admission and discharge register: numbers, dates, doctor, outcome (no diagnosis)
+   FIRST-RUN SETUP (slice 10):
+     GET  /setup            the hospital's own details and which setup steps are done (hospital.manage)
+     POST /setup/profile    save registration number, type, contact, GSTIN (check character verified); printed on documents
    Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
    may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
    name, phone, diagnosis or medicine.
@@ -76,16 +79,17 @@ import { resolveAccess, clean } from "./access.js";
 import { hospitalCan } from "../public/js/rbac.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
+import { hasValidGstinChecksum } from "../public/js/company-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateStaff, validateAttendance, validateReportRange, summariseReport, validateObservation, validateEmergencyCase, validateEmergencyClose, validateOtBooking, validateOtRecord, TRIAGE_LEVELS, validateInvestigationOrder, validateResult, validateSendOut, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, bedCharge, BED_STATUSES, CHARGE_TYPES, validateHospitalProfile, setupSteps, validateStaff, validateAttendance, validateReportRange, summariseReport, validateObservation, validateEmergencyCase, validateEmergencyClose, validateOtBooking, validateOtRecord, TRIAGE_LEVELS, validateInvestigationOrder, validateResult, validateSendOut, validateDrug, validateBatchReceipt, validateDispense, expiryState, allocateFefo, usableStock, expiredStock, needsReorder, validateTariff, validateChargeInput, validatePayment, chargeAmountPaise, rateForClass, summariseBill, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations", "hospital_nursing", "hospital_emergency", "hospital_ot", "hospital_staff", "hospital_attendance"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries", "hospital_tariffs", "hospital_charges", "hospital_payments", "hospital_drugs", "hospital_batches", "hospital_dispenses", "hospital_stock_events", "hospital_investigations", "hospital_nursing", "hospital_emergency", "hospital_ot", "hospital_staff", "hospital_attendance", "hospital_settings"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -1280,6 +1284,31 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
     const { from, to } = checked.value, [a, b] = await Promise.all([inRange(db, businessId, "hospital_admissions", "admittedDay", from, to), inRange(db, businessId, "hospital_admissions", "dischargedDay", from, to)]);
     const rows = [...new Map([...a, ...b].map(x => [x.id, x])).values()].map(x => ({ admissionNo: x.admissionNo, uhid: x.uhid, patientName: x.patientName, doctorName: x.doctorName, admittedDay: x.admittedDay, dischargedDay: x.dischargedDay || "", status: x.status, dischargeType: x.dischargeType || "" })).sort((p, q) => String(p.admittedDay).localeCompare(q.admittedDay) || String(p.admissionNo).localeCompare(q.admissionNo));
     await audit(db, businessId, "report_run", req, role, { kind: "admissions", from, to, count: rows.length }); res.json({ success: true, from, to, rows });
+  }));
+
+  /* ---------- hospital details and first-run setup (slice 10) ---------- */
+  const profileRef = (db, businessId) => db.doc(`${col(businessId, "hospital_settings")}/profile`);
+  const profileView = d => ({ establishmentType: d.establishmentType || "", registrationNumber: d.registrationNumber || "", registrationAuthority: d.registrationAuthority || "", gstin: d.gstin || "", declaredBeds: d.declaredBeds || 0, contactName: d.contactName || "", contactPhone: d.contactPhone || "", emergencyPhone: d.emergencyPhone || "", printFooter: d.printFooter || "" });
+  // Documents are printed with the hospital's own details. Any signed-in member who can print needs them, so this is the one settings read
+  // that is open to every hospital role; it carries no patient data.
+  router.get("/profile", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
+    const snap = await profileRef(req.ctx.db, req.ctx.businessId).get();
+    res.json({ success: true, profile: snap.exists ? profileView(snap.data()) : null });
+  }));
+  router.get("/setup", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId } = req.ctx, one = async (name, where) => { let ref = db.collection(col(businessId, name)); if (where) ref = ref.where(...where); return (await ref.limit(1).get()).docs.length; };
+    const [snap, doctors, beds, tariffs, drugs, team] = await Promise.all([profileRef(db, businessId).get(),
+      db.collection(col(businessId, "hospital_doctors")).limit(200).get(), one("hospital_beds", ["active", "==", true]), one("hospital_tariffs"), one("hospital_drugs"),
+      db.collection("memberships").where("businessId", "==", businessId).limit(50).get()]);
+    const counts = { profile: snap.exists && Boolean(snap.data().registrationNumber), doctors: doctors.docs.filter(d => d.data().active !== false && Number(d.data().fee) > 0).length, beds, tariffs, drugs, team: team.docs.filter(d => d.data().hospitalRole && d.data().status !== "removed").length };
+    res.json({ success: true, profile: snap.exists ? profileView(snap.data()) : null, ...setupSteps(counts) });
+  }));
+  router.post("/setup/profile", limiter, verifyUser, guard("hospital.manage"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateHospitalProfile(req.body, { isGstin: hasValidGstinChecksum });
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    await profileRef(db, businessId).set({ ...checked.value, updatedBy: req.user.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await audit(db, businessId, "hospital_profile_saved", req, role, { hasGstin: Boolean(checked.value.gstin) });
+    res.json({ success: true });
   }));
 
   return router;
