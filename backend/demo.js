@@ -3,6 +3,8 @@
 import { createBusinessRecord } from "./business-create.js";
 import { membershipId } from "./access.js";
 import { createDemoLab, DEMO_DAYS } from "../scripts/lib/lab-seed-core.mjs";
+import { HOSPITAL_BASE_ROLE } from "../public/js/rbac.js";
+import { seedHospitalDemo } from "./hospital-demo.js";
 
 export { DEMO_DAYS };
 export const DEMO_DOMAIN = "example.com";           // reserved for documentation: these addresses cannot receive mail
@@ -14,6 +16,10 @@ const ROLE_SETS = {
   restaurant: [OWNER, { key: "manager", label: "Manager", role: "manager" }, { key: "cashier", label: "Cashier", role: "cashier" }, { key: "kitchen", label: "Kitchen", role: "kitchen" }, { key: "waiter", label: "Waiter", role: "waiter" }],
   hotel: [OWNER, { key: "manager", label: "Hotel manager", role: "manager" }, { key: "cashier", label: "Front desk cashier", role: "cashier" }, { key: "staff", label: "Housekeeping", role: "staff" }]
 };
+// A hospital demo gets a sign-in for each hospital role, so each can be tried as that person would use it.
+const hospitalStaff = (key, label, hospitalRole) => ({ key, label, role: HOSPITAL_BASE_ROLE[hospitalRole], hospitalRole });
+ROLE_SETS.hospital = [OWNER, hospitalStaff("manager", "Hospital manager", "hospital_manager"), hospitalStaff("reception", "Receptionist", "receptionist"), hospitalStaff("doctor", "Doctor (Dr Demo Physician)", "doctor"),
+  hospitalStaff("nurse", "Nurse", "nurse"), hospitalStaff("accounts", "Accountant", "accountant"), hospitalStaff("pharmacy", "Pharmacist", "pharmacist")];
 export const demoRolesFor = productId => ROLE_SETS[productId] || STANDARD;
 
 export async function createDemoBusiness({ db, auth, FieldValue, product, makePassword, suffix, now = new Date() }) {
@@ -33,8 +39,9 @@ export async function createDemoBusiness({ db, auth, FieldValue, product, makePa
   const created = await createBusinessRecord({ db, FieldValue, product, businessName: name, city: "Demo city", phone: "", owner: { uid: owner.uid, email: owner.email, name: "Demo owner" }, mode: "trial", trialEndsOn, demo: true, source: "super-admin-demo" });
   const stamp = FieldValue.serverTimestamp();
   for (const m of people.slice(1)) {
-    await db.doc(`memberships/${membershipId(m.uid, created.businessId)}`).set({ uid: m.uid, email: m.email, businessId: created.businessId, role: m.staff.role, branchIds: [], status: "active", source: "super-admin-demo", createdAt: stamp, updatedAt: stamp });
+    await db.doc(`memberships/${membershipId(m.uid, created.businessId)}`).set({ uid: m.uid, email: m.email, businessId: created.businessId, role: m.staff.role, ...(m.staff.hospitalRole ? { hospitalRole: m.staff.hospitalRole } : {}), branchIds: [], status: "active", source: "super-admin-demo", createdAt: stamp, updatedAt: stamp });
     await db.doc(`restaurants/${created.businessId}/users/${emailKey(m.email)}`).set({ uid: m.uid, name: m.staff.label, email: m.email, role: m.staff.role, restaurantId: created.businessId, status: "active", createdAt: stamp, updatedAt: stamp }, { merge: true });
   }
+  if (product.id === "hospital") await seedHospitalDemo({ db, FieldValue, businessId: created.businessId, doctorUid: people.find(m => m.staff.hospitalRole === "doctor")?.uid || "", now });
   return { id: created.businessId, name, accounts: people.map(m => ({ role: m.staff.label, email: m.email, password: m.password })) };
 }

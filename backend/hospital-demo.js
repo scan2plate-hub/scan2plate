@@ -1,0 +1,50 @@
+/* Fictional data for a demo hospital, so a person trying the portal sees a working queue instead of empty screens.
+   Everything is obviously made up ("Demo Patient ...", "(fictional)"), phone numbers are not real numbers, and clinical text is
+   placeholder wording: it is not medical advice and is not meant to look like it. Written straight to the same paths and in the
+   same shape the hospital API writes, so the real routes read it (a test drives them against it). Only ever used by the Super
+   Admin demo; the demo business runs a 14-day trial and ends by itself. */
+import { todayIST, financialYear, invoiceNumber, uhid } from "../public/js/hospital-core.js";
+
+const PATIENTS = [
+  ["Demo Patient One", "female", 34], ["Demo Patient Two", "male", 61], ["Demo Patient Three", "female", 8],
+  ["Demo Patient Four", "male", 45], ["Demo Patient Five", "female", 72], ["Demo Patient Six", "male", 29]
+];
+
+export async function seedHospitalDemo({ db, FieldValue, businessId, doctorUid = "", now = new Date() }) {
+  const day = todayIST(now), fy = financialYear(day), stamp = FieldValue.serverTimestamp();
+  const priv = name => `hospitalData/${businessId}/${name}`;
+  const doctors = [
+    { name: "Demo Physician", speciality: "General medicine (fictional)", fee: 300, gstPercent: 0, maxPerDay: 0, hsn: "999312", active: true, registrationNumber: "DEMO-0001", userUid: doctorUid },
+    { name: "Demo Paediatrician", speciality: "Children (fictional)", fee: 400, gstPercent: 0, maxPerDay: 0, hsn: "999312", active: true, registrationNumber: "DEMO-0002" }
+  ];
+  const docIds = [];
+  for (const d of doctors) {
+    const ref = db.collection(`restaurants/${businessId}/hospital_doctors`).doc();
+    await ref.set({ ...d, demo: true, createdAt: stamp, updatedAt: stamp }); docIds.push(ref.id);
+  }
+  const patients = [];
+  for (const [i, [name, gender, age]] of PATIENTS.entries()) {
+    const ref = db.collection(priv("hospital_patients")).doc();
+    const data = { name, nameLower: name.toLowerCase(), phone: `000000000${i + 1}`, gender, dob: "", age, guardianName: "", address: "Demo address (fictional)", uhid: uhid(i + 1), registeredOn: day, demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp, consent: { given: true, version: "v1", by: "demo", at: stamp } };
+    await ref.set(data); patients.push({ id: ref.id, ...data });
+  }
+  await db.doc(`restaurants/${businessId}/counters/hospital-uhid`).set({ next: PATIENTS.length + 1, updatedAt: stamp }, { merge: true });
+
+  // Today's queue: Dr Physician has three (one waiting, one with the doctor, one done); Dr Paediatrician has one waiting.
+  const plan = [[0, 0, "waiting", 1], [1, 0, "in-consult", 2], [2, 0, "done", 3], [3, 1, "waiting", 1]];
+  const visits = [];
+  for (const [p, d, status, token] of plan) {
+    const doctor = doctors[d], patient = patients[p], id = `${patient.id}_${docIds[d]}_${day}`;
+    const visit = { patientId: patient.id, uhid: patient.uhid, patientName: patient.name, doctorId: docIds[d], doctorName: doctor.name, speciality: doctor.speciality, date: day, token, status, fee: doctor.fee, gstPercent: 0, hsn: "999312", billId: "", demo: true, createdBy: "demo", createdAt: stamp, updatedAt: stamp };
+    await db.doc(`${priv("hospital_visits")}/${id}`).set(visit); visits.push({ id, ...visit });
+  }
+  await db.doc(`${priv("hospital_tokens")}/${docIds[0]}_${day}`).set({ next: 4, doctorId: docIds[0], date: day, updatedAt: stamp });
+  await db.doc(`${priv("hospital_tokens")}/${docIds[1]}_${day}`).set({ next: 2, doctorId: docIds[1], date: day, updatedAt: stamp });
+
+  // One finished consultation with a prescription, in placeholder wording, so the clinical screens have something to show.
+  const done = visits[2];
+  await db.doc(`${priv("hospital_consultations")}/${done.id}`).set({ visitId: done.id, patientId: done.patientId, uhid: done.uhid, doctorId: done.doctorId, date: day, revision: 1, complaints: "Demo complaint (fictional text)", history: "", examination: "Demo examination note (fictional text)", diagnosis: "Demo diagnosis (fictional)", advice: "Demo advice (fictional text)", followUpDate: "", vitals: { pulse: 80, tempC: 37 }, demo: true, createdBy: "demo", createdAt: stamp, updatedBy: "demo", updatedAt: stamp });
+  await db.collection(priv("hospital_prescriptions")).doc().set({ number: invoiceNumber("RX", fy, 1), status: "issued", visitId: done.id, patientId: done.patientId, uhid: done.uhid, doctorId: done.doctorId, doctorName: doctors[0].name, doctorRegistration: doctors[0].registrationNumber, date: day, items: [{ name: "Demo tablet (fictional)", strength: "", form: "tablet", dose: "1 tablet", frequency: "1-0-1", route: "", durationDays: 3, quantity: 6, instruction: "Demo instruction", isSos: false }], demo: true, createdBy: "demo", createdAt: stamp });
+  await db.doc(`restaurants/${businessId}/counters/hospital-rx-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
+  return { doctors: docIds, patients: patients.length, visits: visits.length };
+}

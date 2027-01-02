@@ -37,3 +37,15 @@ Existing restaurant, hotel, laboratory and the hospital front office keep workin
 - **Screens:** Consult button in the OPD queue, a consultation panel (vitals, note, earlier visits), a prescription table with Print and Cancel, doctor registration number and login link in the Doctors tab.
 - **Tests:** `hospital-clinical.test.mjs` (9), `hospital-consult-core.test.mjs` (3). The consultation screen was driven end to end in a browser against a mocked API (save, issue, print, cancel, escaping); it has not been used against the real server and real data.
 - **Not built:** drug or allergy checking, a medicine catalogue (free text for now; pharmacy slice links it), consent for sharing records, retention rules, attaching documents or lab results.
+
+## Demo hospital (try it before the category is launched)
+
+Hospital stays `launched: false`, so the public card still says Coming Soon and nobody can buy it. The Super Admin console already lets a not-yet-launched category be tried in staging, and the demo builds on that:
+
+1. Super Admin console, Categories (Products tab): switch staging on for Hospital.
+2. Press **Demo account** on the Hospital card. It creates a fictional hospital on a 14-day trial with one sign-in per role: Owner, Hospital manager, Receptionist, Doctor (Dr Demo Physician), Nurse, Accountant, Pharmacist. The passwords are shown once.
+3. Sign in at the normal login with a demo email, then open the hospital from My businesses. Each role sees only what its role allows, which is the point of trying several.
+
+The demo holds obviously fictional data (`Demo Patient One`, phone numbers that cannot be real, placeholder clinical wording marked fictional): six patients, two doctors, today's queue (waiting, with the doctor, done), and one finished consultation with a prescription. Its sign-ins use `example.com` addresses, which cannot receive mail. Tested against the real routes (`test/hospital-demo.test.mjs`). Only the modules built so far appear: registration, OPD queue and fees, consultation and prescription, team. Wards, beds and admissions arrive with slice 3.
+
+Going public is a separate switch (`launched: true` in `public/js/products-catalog.js` plus the website card) and stays off until the owner decides, because a paying customer would be storing real patient data in a product whose inpatient, billing, pharmacy and backup parts are not built or tested.
