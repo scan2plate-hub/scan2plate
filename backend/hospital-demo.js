@@ -83,6 +83,15 @@ export async function seedHospitalDemo({ db, FieldValue, businessId, doctorUid =
   await db.doc(`restaurants/${businessId}/counters/hospital-inv-lab-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
   await db.doc(`restaurants/${businessId}/counters/hospital-inv-radiology-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
 
+  // Nursing observations, an emergency board, and a theatre booking for tomorrow: all fictional.
+  await db.collection(priv("hospital_nursing")).doc().set({ kind: "observation", admissionId: aref.id, patientId: inpatient.id, values: { temperatureC: 37, pulse: 80, systolic: 118, diastolic: 76, respiratoryRate: 16, spo2: 98, weightKg: "", painScore: 1, intakeMl: "", outputMl: "" }, note: "Demo observation (fictional)", day, time: "08:00", recordedBy: "demo", recordedByRole: "nurse", demo: true, createdAt: stamp });
+  const er = (n, name, complaint, triage, status) => db.collection(priv("hospital_emergency")).doc().set({ number: invoiceNumber("ER", fy, n), name, patientId: "", uhid: "", age: "40", gender: "", phone: "", complaint, triage, arrivalMode: "walk_in", broughtBy: "", isMedicoLegal: false, status, arrivedDay: day, arrivedTime: "09:30", demo: true, createdAt: stamp, updatedAt: stamp });
+  await er(1, "Demo Emergency Patient A", "Demo complaint (fictional)", 2, "waiting"); await er(2, "Demo Emergency Patient B", "Demo complaint (fictional)", 0, "waiting");
+  await db.doc(`restaurants/${businessId}/counters/hospital-er-${fy}`).set({ next: 3, updatedAt: stamp }, { merge: true });
+  const tomorrow = todayIST(new Date(now.getTime() + 86_400_000));
+  await db.collection(priv("hospital_ot")).doc().set({ number: invoiceNumber("OT", fy, 1), admissionId: aref.id, admissionNo: invoiceNumber("ADM", fy, 1), patientId: inpatient.id, patientName: inpatient.name, uhid: inpatient.uhid, doctorId: docIds[0], doctorName: doctors[0].name, procedure: "Demo procedure (fictional)", theatre: "OT-1", day: tomorrow, time: "10:00", anaesthesia: "", teamNote: "", status: "scheduled", demo: true, createdAt: stamp, updatedAt: stamp });
+  await db.doc(`restaurants/${businessId}/counters/hospital-ot-${fy}`).set({ next: 2, updatedAt: stamp }, { merge: true });
+
   // A small fictional pharmacy: one drug in good stock, one low (to show the reorder flag), one with an expired batch (never dispensed).
   const month = n => { const d = new Date(`${day}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
   const drugs = [["Demo Tablet A (fictional)", "tablet", 20, [["DEMOA1", 14, 400, 150], ["DEMOA0", 5, 60, 150]]], ["Demo Syrup B (fictional)", "syrup", 10, [["DEMOB1", 18, 6, 4500]]], ["Demo Capsule C (fictional)", "capsule", 20, [["DEMOC0", -3, 300, 250]]]];

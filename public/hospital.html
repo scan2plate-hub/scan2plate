@@ -14,6 +14,8 @@
       <button data-tab="queue" class="on">OPD queue</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="ipd">Beds &amp; IPD</button>
+      <button data-tab="emergency" data-need="emergency" hidden>Emergency</button>
+      <button data-tab="theatre" data-need="theatre" hidden>Theatre</button>
       <button data-tab="tests" data-need="tests" hidden>Lab &amp; imaging</button>
       <button data-tab="pharmacy" data-need="pharmacy" hidden>Pharmacy</button>
       <button data-tab="receipts" data-need="bill">Receipts</button>
@@ -113,11 +115,42 @@
           <div><label for="tfDept">Laboratory / imaging test?</label><select id="tfDept"><option value="">No</option><option value="lab">Laboratory</option><option value="radiology">Imaging</option></select></div><div><label for="tfGst">GST % (added on top)</label><select id="tfGst"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div><div><button class="ph-btn" type="submit">Add to price list</button></div></form>
         <p class="ph-muted">Most clinical services are GST-exempt, so GST defaults to 0%. Ask your accountant before changing it. Changing a price does not change charges already on a bill.</p></div>
       <form id="otCard" class="ph-card" hidden><h2>Order a test</h2><p id="otWho" class="ph-muted"></p><div class="ph-grid three"><div><label for="otTest">Test</label><select id="otTest"></select></div><div><label for="otPri">Priority</label><select id="otPri"><option value="routine">Routine</option><option value="urgent">Urgent</option></select></div><div><label for="otNote">Clinical note</label><input id="otNote" maxlength="500" /></div></div><div class="ph-actions"><button class="ph-btn" type="submit">Order</button><button class="ph-btn ghost" type="button" id="otCancel">Cancel</button></div><p class="ph-muted">The charge is added to the inpatient bill.</p></form>
+      <div id="obCard" class="ph-card" hidden><div class="ph-head"><h2 id="obTitle">Observations</h2><button class="ph-btn ghost small" type="button" id="obClose">Close</button></div>
+        <form id="obForm" class="ph-grid three"><div><label for="obTemp">Temp °C</label><input id="obTemp" inputmode="decimal" /></div><div><label for="obPulse">Pulse</label><input id="obPulse" inputmode="numeric" /></div><div><label for="obSys">BP systolic</label><input id="obSys" inputmode="numeric" /></div><div><label for="obDia">BP diastolic</label><input id="obDia" inputmode="numeric" /></div><div><label for="obRr">Resp. rate</label><input id="obRr" inputmode="numeric" /></div><div><label for="obSpo2">SpO2 %</label><input id="obSpo2" inputmode="numeric" /></div>
+          <div><label for="obWt">Weight kg</label><input id="obWt" inputmode="decimal" /></div><div><label for="obPain">Pain 0-10</label><input id="obPain" inputmode="numeric" /></div><div><label for="obIn">Intake ml</label><input id="obIn" inputmode="numeric" /></div><div><label for="obOut">Output ml</label><input id="obOut" inputmode="numeric" /></div><div style="grid-column:1/-1"><label for="obNote">Nursing note</label><input id="obNote" maxlength="2000" /></div>
+          <div class="ph-actions"><button class="ph-btn" id="obSave" type="submit">Record</button></div></form>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>When</th><th>Temp</th><th>Pulse</th><th>BP</th><th>RR</th><th>SpO2</th><th>Pain</th><th>In/Out</th><th>Note</th><th>By</th></tr></thead><tbody id="obRows"></tbody></table></div>
+        <p class="ph-muted">Values are shown exactly as entered. The software does not flag or score them.</p></div>
       <div id="ipBoard"></div>
       <div id="bdCard" class="ph-card" hidden><h2>Set up wards and beds</h2>
         <form id="wdForm" class="ph-grid three"><div><label for="wdName">Ward name *</label><input id="wdName" maxlength="60" /></div><div><label for="wdGender">Ward for</label><select id="wdGender"><option value="any">Any</option><option value="male">Men</option><option value="female">Women</option></select></div><div><label for="wdRate">Bed charge per day ₹</label><input id="wdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add ward</button></div></form>
         <form id="bdForm" class="ph-grid three"><div><label for="bdWard">Ward</label><select id="bdWard"></select></div><div><label for="bdNo">Bed number *</label><input id="bdNo" maxlength="20" /></div><div><label for="bdRate">Own rate ₹ (blank = ward's)</label><input id="bdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add bed</button></div></form>
       </div>
+    </section>
+
+    <section data-panel="emergency" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Emergency</h2><div class="ph-inline"><label class="ph-check"><input type="checkbox" id="erClosed" /> Show closed today</label> <button class="ph-btn small" type="button" id="erNew">+ New arrival</button></div></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Level</th><th>Case</th><th>Patient</th><th>Complaint</th><th>Arrived</th><th></th></tr></thead><tbody id="erRows"></tbody></table></div>
+        <p class="ph-muted">The triage level is chosen by the nurse or doctor. The software does not decide it. Cases are listed by the level chosen, then by arrival time.</p></div>
+      <form id="erForm" class="ph-card" hidden><h2>New emergency arrival</h2>
+        <div class="ph-grid three"><div><label for="erName">Name (or "Unknown" and a short description)</label><input id="erName" maxlength="100" /></div><div><label for="erUhid">UHID, if already registered</label><input id="erUhid" maxlength="20" placeholder="P000123" /></div><div><label for="erAge">Age</label><input id="erAge" maxlength="10" /></div>
+        <div><label for="erGender">Gender</label><select id="erGender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div><div><label for="erComplaint">Presenting complaint *</label><input id="erComplaint" maxlength="300" /></div><div><label for="erMode">Arrived</label><select id="erMode"><option value="walk_in">Walk-in</option><option value="ambulance">Ambulance</option><option value="police">Brought by police</option><option value="referred">Referred</option></select></div>
+        <div><label for="erTriage">Triage level (nurse or doctor)</label><select id="erTriage"><option value="">Not yet</option><option value="1">1 Immediate</option><option value="2">2 Very urgent</option><option value="3">3 Urgent</option><option value="4">4 Standard</option><option value="5">5 Non-urgent</option></select></div><div><label for="erBy">Brought by</label><input id="erBy" maxlength="100" /></div><div><label class="ph-check"><input type="checkbox" id="erMlc" /> Medico-legal case</label></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Register</button> <button class="ph-btn ghost" type="button" id="erCancelNew">Cancel</button></div></form>
+    </section>
+
+    <section data-panel="theatre" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Operation theatre</h2><div class="ph-inline"><input type="date" id="thDay" aria-label="Day" /> <button class="ph-btn small" type="button" id="thNew">+ Book</button></div></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Time</th><th>Theatre</th><th>Procedure</th><th>Patient</th><th>Surgeon</th><th>Status</th><th></th></tr></thead><tbody id="thRows"></tbody></table></div></div>
+      <form id="thForm" class="ph-card" hidden><h2>Book a theatre slot</h2>
+        <div class="ph-grid three"><div><label for="thAdm">Admitted patient</label><select id="thAdm"></select></div><div><label for="thProc">Procedure *</label><input id="thProc" maxlength="200" /></div><div><label for="thTheatre">Theatre *</label><input id="thTheatre" maxlength="60" placeholder="OT-1" /></div>
+        <div><label for="thDate">Date *</label><input type="date" id="thDate" /></div><div><label for="thTime">Time</label><input type="time" id="thTime" /></div><div><label for="thSurgeon">Surgeon</label><select id="thSurgeon"></select></div>
+        <div><label for="thAn">Anaesthesia</label><input id="thAn" maxlength="60" /></div><div><label for="thTeam">Team note</label><input id="thTeam" maxlength="500" /></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Book</button> <button class="ph-btn ghost" type="button" id="thCancelNew">Cancel</button></div></form>
+      <div id="thCard" class="ph-card" hidden><div class="ph-head"><h2 id="thTitle">Booking</h2><button class="ph-btn ghost small" type="button" id="thClose">Close</button></div><p id="thWho" class="ph-muted"></p>
+        <form id="thRec"><div class="ph-grid three"><div><label for="thPre">Pre-operative note</label><textarea id="thPre" maxlength="2000"></textarea></div><div><label for="thOp">Operative note</label><textarea id="thOpn" maxlength="4000"></textarea></div><div><label for="thPost">Post-operative note</label><textarea id="thPost" maxlength="2000"></textarea></div></div>
+          <label class="ph-check"><input type="checkbox" id="thConsent" /> Consent for the procedure was taken</label>
+          <div class="ph-actions"><button class="ph-btn" id="thSave" type="submit">Save notes</button> <button class="ph-btn ghost" type="button" id="thStart">Start</button> <button class="ph-btn ghost" type="button" id="thDone">Mark completed</button> <button class="ph-btn ghost" type="button" id="thCancel">Cancel booking</button></div></form></div>
     </section>
 
     <section data-panel="tests" hidden>
@@ -227,6 +260,6 @@
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-8ac43fbf4b29"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-ada751820c08"></script>
 </body>
 </html>

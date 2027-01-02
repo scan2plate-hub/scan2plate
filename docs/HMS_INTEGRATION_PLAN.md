@@ -110,3 +110,17 @@ Going public is a separate switch (`launched: true` in `public/js/products-catal
 **Roles:** new permission `hospital.investigate` (laboratory technician, owner/admin): worklist, results. Doctors order and read (only their own patients); nurses can mark a sample taken and read; reception, accounts, pharmacy and the manager cannot read results. Closed data path `hospital_investigations`; audit logs hold ids only, never names or values.
 
 **Not built:** the cross-business lab link above, DICOM/PACS image storage, image or file attachments (no storage is set up), radiology appointments and machine scheduling, critical-value alerts (would be interpretation), outpatient investigation billing, panels/profiles of several tests, and sample barcode labels.
+
+## Slice 7: nursing observations, emergency, operation theatre
+
+**Principle kept from earlier slices:** everything is typed by a person and shown as typed. No early-warning score, no abnormal flag, no alert, no automatic triage level. The number ranges on observations only catch typing slips (a misplaced decimal); they are not clinical limits, and a pulse of 150 is stored like any other value.
+
+**Nursing:** a nurse (or owner/admin) records temperature, pulse, blood pressure, respiratory rate, SpO2, weight, pain score, intake/output and a note against an admitted patient. Entries are append-only: no edit or delete route exists. Doctors read the chart for their own patients only. Closed data path `hospital_nursing`.
+
+**Emergency:** reception, a nurse or a doctor registers an arrival (an unregistered patient can be entered as "Unknown" with a description, or linked by UHID). The triage level 1 to 5 is chosen by a nurse or doctor; the board lists by the level chosen, then arrival time; untriaged cases last. Only a doctor closes a case (admitted, discharged, referred, left against advice, expired); the last three need a note; "admitted" needs a real admission of the same patient. Medico-legal is a flag only. Numbers `ER/<FY>/00001`. Closed path `hospital_emergency`.
+
+**Operation theatre:** a doctor (or the manager) books a slot for an admitted patient: procedure, theatre, date and time, surgeon, anaesthesia, team note. A second booking in the same theatre at the same time is refused (case-insensitive); cancelling frees the slot and needs a reason. Scheduled, in progress, completed or cancelled. Pre-operative, operative and post-operative notes and a "consent taken" tick are written by a doctor once the operation has started. Numbers `OT/<FY>/00001`. Closed path `hospital_ot`. Doctors see only their own bookings.
+
+**Audit:** ids and counts only, never names, complaints, procedures or notes.
+
+**Not built:** early-warning scores and alerts (interpretation), medication administration record and drug rounds, care plans, handover notes, shift rosters, emergency bed holding and fast-track billing, ambulance dispatch, OT consumables and instrument counts, surgical safety checklist, anaesthesia chart, OT charges posted automatically (charges are added to the bill by hand, as for any procedure), printing of nursing or OT records, and MLC police-intimation paperwork. The medico-legal flag does not create any legal document.

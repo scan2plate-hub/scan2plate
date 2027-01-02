@@ -81,6 +81,12 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   assert.equal((await pharm("POST", "/pharmacy/dispense", { drugId: tabletA, quantity: 10, admissionId: inpatients[0].id })).status, 201);
   assert.equal((await pharm("GET", `/pharmacy/drugs`)).body.drugs.find(d => d.drug.id === tabletA).usable, 450);
   assert.equal((await recep("GET", "/pharmacy/drugs")).status, 403);
+  // nursing chart, emergency board and a theatre booking exist, and the roles see what they should
+  const nurse = as(id, who.nurse), anyAdm = inpatients[0].id;
+  assert.equal((await nurse("GET", `/admissions/${anyAdm}/observations`)).body.observations.length, 1);
+  assert.deepEqual((await as(id, who.receptionist)("GET", "/emergency")).body.cases.map(c => c.triage), [2, 0]);
+  const tomorrow = new Date(Date.now() + 330 * 60_000 + 86_400_000).toISOString().slice(0, 10);
+  assert.equal((await as(id, who.doctor)("GET", `/ot?day=${tomorrow}`)).body.bookings.length, 1);
   // the laboratory technician has a waiting order and an imaging report to look at, and can enter the result
   const lab = as(id, who.laboratory), waiting = (await lab("GET", "/investigations?status=ordered")).body.investigations;
   assert.equal(waiting.length, 1); assert.equal(waiting[0].department, "lab");
