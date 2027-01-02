@@ -14,6 +14,8 @@
       <button data-tab="queue" class="on">OPD queue</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="ipd">Beds &amp; IPD</button>
+      <button data-tab="reports" data-need="reports" hidden>Reports</button>
+      <button data-tab="staff" data-need="manage" hidden>Staff</button>
       <button data-tab="emergency" data-need="emergency" hidden>Emergency</button>
       <button data-tab="theatre" data-need="theatre" hidden>Theatre</button>
       <button data-tab="tests" data-need="tests" hidden>Lab &amp; imaging</button>
@@ -126,6 +128,27 @@
         <form id="wdForm" class="ph-grid three"><div><label for="wdName">Ward name *</label><input id="wdName" maxlength="60" /></div><div><label for="wdGender">Ward for</label><select id="wdGender"><option value="any">Any</option><option value="male">Men</option><option value="female">Women</option></select></div><div><label for="wdRate">Bed charge per day ₹</label><input id="wdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add ward</button></div></form>
         <form id="bdForm" class="ph-grid three"><div><label for="bdWard">Ward</label><select id="bdWard"></select></div><div><label for="bdNo">Bed number *</label><input id="bdNo" maxlength="20" /></div><div><label for="bdRate">Own rate ₹ (blank = ward's)</label><input id="bdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add bed</button></div></form>
       </div>
+    </section>
+
+    <section data-panel="reports" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Reports</h2><div class="ph-inline"><label for="rpFrom">From</label><input type="date" id="rpFrom" /> <label for="rpTo">To</label><input type="date" id="rpTo" /> <button class="ph-btn small" type="button" id="rpRun">Show</button></div></div>
+        <div id="rpBeds" class="ph-muted"></div>
+        <div class="ph-scroll"><table class="ph-table" id="rpTable"><thead><tr><th>Day</th><th>OPD visits</th><th>OPD collected</th><th>Admissions</th><th>Discharges</th><th>IPD received</th><th>IPD refunded</th><th>Pharmacy</th><th>Lab</th><th>Imaging</th><th>Emergency</th><th>Operations</th></tr></thead><tbody id="rpRows"></tbody></table></div>
+        <p id="rpModes" class="ph-muted"></p>
+        <div class="ph-actions"><button class="ph-btn ghost small" type="button" id="rpCsv">Download CSV</button> <button class="ph-btn ghost small" type="button" id="rpPrint">Print / save as PDF</button> <button class="ph-btn ghost small" type="button" id="rpReg">Admission register (CSV)</button></div>
+        <p class="ph-muted">Amounts are in rupees. Only receipts that were not voided are counted, and refunds are subtracted. The figures are counts and totals of what was recorded, not estimates. Pharmacy amounts are sales value, not profit. Bills here are not GST tax invoices.</p></div>
+    </section>
+
+    <section data-panel="staff" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Staff</h2><button class="ph-btn small" type="button" id="sfNew">+ Add staff</button></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Name</th><th>Role</th><th>Registration</th><th>Phone</th><th>Attendance</th><th></th></tr></thead><tbody id="sfRows"></tbody></table></div>
+        <div class="ph-inline"><label for="sfDay">Attendance for</label><input type="date" id="sfDay" /> <button class="ph-btn small" type="button" id="sfSave">Save attendance</button> <button class="ph-btn ghost small" type="button" id="sfMonth">Month summary (CSV)</button></div>
+        <p class="ph-muted">Staff records hold qualifications and council registration numbers as entered; the software does not verify them. Shifts and pay are not handled here.</p></div>
+      <form id="sfForm" class="ph-card" hidden><h2 id="sfTitle">Staff member</h2>
+        <div class="ph-grid three"><div><label for="sfName">Name *</label><input id="sfName" maxlength="100" /></div><div><label for="sfDesig">Designation</label><input id="sfDesig" maxlength="80" /></div><div><label for="sfDept">Department</label><select id="sfDept"></select></div>
+        <div><label for="sfQual">Qualification</label><input id="sfQual" maxlength="120" /></div><div><label for="sfBody">Registration council</label><input id="sfBody" maxlength="80" /></div><div><label for="sfReg">Registration number</label><input id="sfReg" maxlength="40" /></div>
+        <div><label for="sfPhone">Mobile</label><input id="sfPhone" inputmode="numeric" maxlength="12" /></div><div><label for="sfJoin">Joined on</label><input type="date" id="sfJoin" /></div><div><label for="sfNote">Note</label><input id="sfNote" maxlength="200" /></div></div>
+        <div class="ph-actions"><button class="ph-btn" type="submit">Save</button> <button class="ph-btn ghost" type="button" id="sfCancel">Cancel</button></div></form>
     </section>
 
     <section data-panel="emergency" hidden>
@@ -260,6 +283,6 @@
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-ada751820c08"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-b04cf782819b"></script>
 </body>
 </html>

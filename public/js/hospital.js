@@ -1,17 +1,18 @@
-import { auth, db } from "./firebase.js?v=s2p-ada751820c08";
+import { auth, db } from "./firebase.js?v=s2p-b04cf782819b";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-ada751820c08";
-import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-ada751820c08";
-import { initTeam } from "./hospital-team.js?v=s2p-ada751820c08";
-import { initConsult } from "./hospital-consult.js?v=s2p-ada751820c08";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-ada751820c08";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-ada751820c08";
-import { initCare } from "./hospital-care.js?v=s2p-ada751820c08";
-import { initTests } from "./hospital-tests.js?v=s2p-ada751820c08";
-import { initPharmacy } from "./hospital-pharmacy.js?v=s2p-ada751820c08";
-import { initIpd } from "./hospital-ipd.js?v=s2p-ada751820c08";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-ada751820c08";
+import { getBackendBaseUrl } from "./common.js?v=s2p-b04cf782819b";
+import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-b04cf782819b";
+import { initTeam } from "./hospital-team.js?v=s2p-b04cf782819b";
+import { initConsult } from "./hospital-consult.js?v=s2p-b04cf782819b";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-b04cf782819b";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-b04cf782819b";
+import { initAdmin } from "./hospital-admin.js?v=s2p-b04cf782819b";
+import { initCare } from "./hospital-care.js?v=s2p-b04cf782819b";
+import { initTests } from "./hospital-tests.js?v=s2p-b04cf782819b";
+import { initPharmacy } from "./hospital-pharmacy.js?v=s2p-b04cf782819b";
+import { initIpd } from "./hospital-ipd.js?v=s2p-b04cf782819b";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-b04cf782819b";
 
 const state = { businessId: "", role: "", hospitalRole: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 
@@ -49,6 +50,7 @@ onAuthStateChanged(auth, async user => {
     document.querySelectorAll('[data-need="team"]').forEach(el => { el.hidden = !["owner", "admin"].includes(mine.role); });
     document.querySelectorAll('[data-need="tests"]').forEach(el => { el.hidden = !(hospitalCan(mine.role, mine.hospitalRole, "hospital.investigate") || hospitalCan(mine.role, mine.hospitalRole, "hospital.clinical")); });
     const can = p => hospitalCan(mine.role, mine.hospitalRole, p);
+    document.querySelectorAll('[data-need="reports"]').forEach(el => { el.hidden = !can("hospital.reports"); });
     document.querySelectorAll('[data-need="emergency"]').forEach(el => { el.hidden = !(can("hospital.register") || can("hospital.nursing") || can("hospital.clinical")); });
     document.querySelectorAll('[data-need="theatre"]').forEach(el => { el.hidden = !(can("hospital.clinical") || can("hospital.manage")); });
     $("qDate").value = todayIST(); $("qDate").min = todayIST();
@@ -91,6 +93,7 @@ async function platformApi(path, body, method) {
 }
 const tests = initTests({ $, esc, notify, api, guarded, getState: () => state, hospitalCan });
 const pharmacy = initPharmacy({ $, esc, notify, api, guarded, getState: () => state, hospitalCan });
+const admin = initAdmin({ $, esc, notify, api, guarded, getState: () => state, todayIST });
 const care = initCare({ $, esc, notify, api, guarded, getState: () => state, hospitalCan, todayIST });
 const ipd = initIpd({ $, esc, notify, api, guarded, getState: () => state, hospitalCan, orderTest: a => tests.startOrder(a), openChart: a => care.openChart(a) });
 const consult = initConsult({ $, esc, notify, api, guarded, getState: () => state, showTab: name => showTab(name), hospitalCan });
@@ -100,6 +103,8 @@ function showTab(name) {
   if (name === "team" && state.businessId) team.load();
   if (name === "pharmacy" && state.businessId) pharmacy.load();
   if (name === "tests" && state.businessId) tests.load();
+  if (name === "reports" && state.businessId) admin.initReports();
+  if (name === "staff" && state.businessId) admin.loadStaff();
   if (name === "emergency" && state.businessId) care.loadEr();
   if (name === "theatre" && state.businessId) care.loadOt();
   if (name === "ipd" && state.businessId) { ipd.applyAccess(); ipd.load(); }

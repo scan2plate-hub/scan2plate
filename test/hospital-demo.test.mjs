@@ -87,6 +87,11 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   assert.deepEqual((await as(id, who.receptionist)("GET", "/emergency")).body.cases.map(c => c.triage), [2, 0]);
   const tomorrow = new Date(Date.now() + 330 * 60_000 + 86_400_000).toISOString().slice(0, 10);
   assert.equal((await as(id, who.doctor)("GET", `/ot?day=${tomorrow}`)).body.bookings.length, 1);
+  // staff records and attendance exist for the manager; the accountant can run a report
+  assert.equal((await as(id, who.hospital)("GET", "/staff")).body.staff.length, 3);
+  assert.equal((await as(id, who.hospital)("GET", `/attendance?day=${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}`)).body.marks.length, 3);
+  const td = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), rep = await as(id, who.accountant)("GET", `/reports/summary?from=${td}&to=${td}`);
+  assert.equal(rep.status, 200); assert.ok(rep.body.totals.opdVisits >= 1 && rep.body.totals.admissions >= 1);
   // the laboratory technician has a waiting order and an imaging report to look at, and can enter the result
   const lab = as(id, who.laboratory), waiting = (await lab("GET", "/investigations?status=ordered")).body.investigations;
   assert.equal(waiting.length, 1); assert.equal(waiting[0].department, "lab");
