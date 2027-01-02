@@ -32,3 +32,28 @@ export function printPrescription(data) {
   if (w) { w.addEventListener("load", () => { w.print(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }); }
   return Boolean(w);
 }
+
+/* Printable inpatient bill or receipt. Pure. Money arrives as whole paise and is shown as rupees with two decimals.
+   A reversed charge is printed with its reversal (struck through), never hidden. */
+const inr = paise => `₹${((Number(paise) || 0) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function renderIpdBillHtml({ hospital = {}, admission = {}, charges = [], receipts = [], summary = {} } = {}) {
+  const kindLabel = { deposit: "Deposit", payment: "Payment", refund: "Refund" };
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Bill ${esc(admission.admissionNo)}</title><style>
+    body{font:13px/1.45 system-ui,Arial,sans-serif;margin:0;padding:24px;color:#111}.top{border-bottom:2px solid #f39a2b;padding-bottom:8px;margin-bottom:12px}.top h1{margin:0;font-size:20px}.muted{color:#555}
+    table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #ddd}td.n,th.n{text-align:right}.rev{text-decoration:line-through;color:#777}
+    .tot td{font-weight:700;border-top:2px solid #111}@media print{body{padding:0}}</style></head><body>
+    <div class="top"><h1>${esc(hospital.name || "Hospital")}</h1>${hospital.address ? `<div class="muted">${esc(hospital.address)}</div>` : ""}${hospital.gstin ? `<div class="muted">GSTIN: ${esc(hospital.gstin)}</div>` : ""}</div>
+    <div><b>Inpatient bill</b> &nbsp; Admission ${esc(admission.admissionNo)} &nbsp; Admitted: ${esc(dmy(admission.admittedDay))}${admission.dischargedDay ? ` &nbsp; Left: ${esc(dmy(admission.dischargedDay))}` : ""}</div>
+    <div>Patient: <b>${esc(admission.patientName)}</b> &nbsp; UHID: ${esc(admission.uhid)}</div>
+    <table><thead><tr><th>Date</th><th>Description</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>${charges.map(c => `<tr class="${c.isReversed ? "rev" : ""}"><td>${esc(dmy(c.dayKey))}</td><td>${esc(c.name)}${c.reason && c.reversalOf ? ` <small>(${esc(c.reason)})</small>` : ""}</td><td class="n">${esc(c.quantity)}</td><td class="n">${esc(inr(c.ratePaise))}</td><td class="n">${esc(inr(c.amountPaise))}</td></tr>`).join("") || '<tr><td colspan="5">No charges.</td></tr>'}
+    <tr class="tot"><td colspan="4">Total charges</td><td class="n">${esc(inr(summary.gross))}</td></tr></tbody></table>
+    <table><thead><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Mode</th><th class="n">Amount</th></tr></thead><tbody>${receipts.map(r => `<tr><td>${esc(r.receiptNo)}</td><td>${esc(dmy(r.date))}</td><td>${esc(kindLabel[r.kind] || r.kind)}</td><td>${esc(r.mode)}${r.reference ? ` (${esc(r.reference)})` : ""}</td><td class="n">${esc(r.kind === "refund" ? "-" : "")}${esc(inr(r.amountPaise))}</td></tr>`).join("") || '<tr><td colspan="5">No receipts.</td></tr>'}
+    <tr class="tot"><td colspan="4">Received</td><td class="n">${esc(inr(summary.received))}</td></tr></tbody></table>
+    <p><b>${summary.refundDue > 0 ? `Refund due to patient: ${esc(inr(summary.refundDue))}` : `Balance to pay: ${esc(inr(summary.balance))}`}</b></p>
+    <p class="muted">Rates are before tax; each amount includes any tax on that item (most clinical services carry none). This is a computer-generated bill.</p></body></html>`;
+}
+export function printIpdBill(data) {
+  const blob = new Blob([renderIpdBillHtml(data)], { type: "text/html" }), url = URL.createObjectURL(blob), w = window.open(url, "_blank");
+  if (w) { w.addEventListener("load", () => { w.print(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }); }
+  return Boolean(w);
+}

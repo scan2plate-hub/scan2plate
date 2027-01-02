@@ -52,3 +52,38 @@ test("admission, discharge and summary input", () => {
   assert.equal(validateDischargeSummary({ advice: "Rest", followUpDate: "31/12" }).ok, false);
   assert.equal(validateDischargeSummary({ advice: "Rest", followUpDate: "2026-12-31" }).ok, true);
 });
+
+import { chargeAmountPaise, rateForClass, summariseBill, validateTariff, validateChargeInput, validatePayment } from "../public/js/hospital-core.js";
+
+test("a line discounts before tax and rounds once; an absent quantity is one, and a zero class rate is a real price", () => {
+  assert.equal(chargeAmountPaise({ quantity: 2, ratePaise: 50000, discountPaise: 10000, gstPercent: 5 }), 94500);
+  assert.equal(chargeAmountPaise({ ratePaise: 333, gstPercent: 18 }), 393, "one round at the end, not per component");
+  assert.equal(chargeAmountPaise({ ratePaise: 1000, discountPaise: 99999 }), 0, "a discount larger than the line cannot go negative");
+  const t = { ratePaise: 10000, rateByClass: { private: 25000, icu: 0 } };
+  assert.deepEqual(["general", "private", "icu"].map(c => rateForClass(t, c)), [10000, 25000, 0]);
+  assert.equal(rateForClass(null, "icu"), 0);
+});
+
+test("the bill is the sum of lines and receipts; reversals net out; balance and refund due are never negative", () => {
+  const items = [{ chargeType: "bed", amountPaise: 100000 }, { chargeType: "ot", amountPaise: 500000 }, { chargeType: "ot", amountPaise: -500000 }];
+  const s = summariseBill(items, [{ kind: "deposit", amountPaise: 30000 }, { kind: "payment", amountPaise: 90000 }, { kind: "refund", amountPaise: 5000 }]);
+  assert.deepEqual([s.gross, s.received, s.balance, s.refundDue, s.byType.ot], [100000, 115000, 0, 15000, 0]);
+  const owe = summariseBill([{ chargeType: "bed", amountPaise: 100000 }], [{ kind: "deposit", amountPaise: 40000 }]);
+  assert.deepEqual([owe.balance, owe.refundDue, owe.deposits], [60000, 0, 40000]);
+  assert.deepEqual(summariseBill(), { gross: 0, deposits: 0, payments: 0, refunds: 0, received: 0, balance: 0, refundDue: 0, byType: {} });
+});
+
+test("tariff, charge and payment input is checked", () => {
+  assert.equal(validateTariff({ name: "X" }).ok, false);
+  assert.equal(validateTariff({ name: "Scan", rate: 100, gstPercent: 7 }).ok, false);
+  assert.equal(validateTariff({ name: "Scan", rate: 100, rateByClass: { palace: 5 } }).ok, false);
+  assert.equal(validateTariff({ name: "Scan", rate: 99999999999 }).ok, false, "absurd amounts are refused");
+  assert.equal(validateTariff({ name: "Scan", rate: "12.34" }).value.ratePaise, 1234, "rupees in, whole paise stored");
+  assert.equal(validateChargeInput({ tariffId: "t", quantity: 0 }).ok, false);
+  assert.equal(validateChargeInput({ tariffId: "t", quantity: 2, discount: -1 }).ok, false);
+  assert.equal(validatePayment({ amount: 0 }).ok, false);
+  assert.equal(validatePayment({ amount: 10, mode: "upi" }).ok, false, "a reference is needed");
+  assert.equal(validatePayment({ amount: 10, mode: "upi", reference: "R1" }).value.amountPaise, 1000);
+  assert.equal(validatePayment({ amount: 10, kind: "refund" }).ok, false, "a refund needs a reason");
+  assert.equal(validatePayment({ amount: 10, kind: "bogus" }).ok, false);
+});

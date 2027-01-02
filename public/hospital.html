@@ -74,7 +74,7 @@
 
     <section data-panel="ipd" hidden>
       <div class="ph-card"><h2>Beds and inpatients</h2><div id="ipKpis" class="ph-kpis"></div></div>
-      <div class="ph-card"><h2>Inpatients</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Bed</th><th>Patient</th><th>Consultant</th><th>Admitted</th><th></th></tr></thead><tbody id="ipRows"></tbody></table></div></div>
+      <div class="ph-card"><div class="ph-head"><h2>Inpatients</h2><select id="ipView" aria-label="Show"><option value="admitted">Admitted now</option><option value="discharged">Discharged (to settle bills)</option></select></div><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Bed</th><th>Patient</th><th>Consultant</th><th>Admitted</th><th></th></tr></thead><tbody id="ipRows"></tbody></table></div></div>
       <form id="adForm" class="ph-card"><h2>Admit a patient</h2>
         <div class="ph-grid three">
           <div><label for="adFind">Find patient (name, phone or UHID) *</label><input id="adFind" maxlength="60" autocomplete="off" /><select id="adPick" aria-label="Matching patients"></select></div>
@@ -93,6 +93,23 @@
       <div id="smCard" class="ph-card" hidden><h2>Discharge summary</h2><p id="smWho" class="ph-muted"></p>
         <form id="smForm"><div class="ph-grid three"><div><label for="smDx">Final diagnosis</label><textarea id="smDx" maxlength="1000"></textarea></div><div><label for="smCourse">Course in hospital</label><textarea id="smCourse" maxlength="3000"></textarea></div><div><label for="smTreat">Treatment given</label><textarea id="smTreat" maxlength="3000"></textarea></div><div><label for="smCond">Condition at discharge</label><textarea id="smCond" maxlength="500"></textarea></div><div><label for="smAdvice">Advice</label><textarea id="smAdvice" maxlength="3000"></textarea></div><div><label for="smFollow">Follow-up date</label><input id="smFollow" type="date" /></div></div>
         <div class="ph-actions"><button class="ph-btn" id="smSave" type="submit">Save summary</button><button class="ph-btn ghost" type="button" id="smClose">Close</button></div></form></div>
+      <div id="blCard" class="ph-card" hidden><div class="ph-head"><h2>Bill</h2><div><button class="ph-btn ghost small" type="button" id="blPrint">Print</button> <button class="ph-btn ghost small" type="button" id="blClose">Close</button></div></div>
+        <p id="blWho" class="ph-muted"></p><div id="blKpis" class="ph-kpis"></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Date</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th></th></tr></thead><tbody id="blRows"></tbody></table></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Mode</th><th>Amount</th></tr></thead><tbody id="blPays"></tbody></table></div>
+        <form id="chForm" class="ph-grid three"><div><label for="chTariff">Add a charge</label><select id="chTariff"></select></div><div><label for="chQty">Quantity</label><input id="chQty" type="number" min="0.001" step="any" value="1" /></div>
+          <div data-mgr><label for="chDisc">Discount ₹ (manager)</label><input id="chDisc" type="number" min="0" step="0.01" /></div><div data-mgr><label for="chReason">Reason for discount</label><input id="chReason" maxlength="200" /></div>
+          <div><button class="ph-btn" type="submit">Add charge</button> <button class="ph-btn ghost" type="button" id="chBed">Post bed charges</button></div></form>
+        <form id="pyForm" class="ph-grid three"><div><label for="pyKind">Receipt type</label><select id="pyKind"><option value="deposit">Deposit (advance)</option><option value="payment">Payment</option><option value="refund" data-mgr>Refund (manager)</option></select></div>
+          <div><label for="pyAmount">Amount ₹ *</label><input id="pyAmount" type="number" min="0.01" step="0.01" /></div><div><label for="pyMode">Mode</label><select id="pyMode"></select></div>
+          <div><label for="pyRef">Reference (cards, UPI, cheque, claims)</label><input id="pyRef" maxlength="60" /></div><div><label for="pyNote">Note (required for a refund)</label><input id="pyNote" maxlength="200" /></div>
+          <div><button class="ph-btn" type="submit">Save receipt</button></div></form>
+      </div>
+      <div id="tfCard" class="ph-card" hidden><h2>Price list</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Code</th><th>Charge</th><th>Type</th><th>Rate ₹</th><th>GST</th></tr></thead><tbody id="tfRows"></tbody></table></div>
+        <form id="tfForm" class="ph-grid three"><div><label for="tfCode">Code</label><input id="tfCode" maxlength="20" /></div><div><label for="tfName">Charge name *</label><input id="tfName" maxlength="100" /></div><div><label for="tfType">Type</label><select id="tfType"></select></div>
+          <div><label for="tfRate">Base rate ₹ *</label><input id="tfRate" type="number" min="0" step="0.01" /></div><div><label for="tfPrivate">Private room rate ₹ (blank = base)</label><input id="tfPrivate" type="number" min="0" step="0.01" /></div><div><label for="tfIcu">ICU rate ₹ (blank = base)</label><input id="tfIcu" type="number" min="0" step="0.01" /></div>
+          <div><label for="tfGst">GST % (added on top)</label><select id="tfGst"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div><div><button class="ph-btn" type="submit">Add to price list</button></div></form>
+        <p class="ph-muted">Most clinical services are GST-exempt, so GST defaults to 0%. Ask your accountant before changing it. Changing a price does not change charges already on a bill.</p></div>
       <div id="ipBoard"></div>
       <div id="bdCard" class="ph-card" hidden><h2>Set up wards and beds</h2>
         <form id="wdForm" class="ph-grid three"><div><label for="wdName">Ward name *</label><input id="wdName" maxlength="60" /></div><div><label for="wdGender">Ward for</label><select id="wdGender"><option value="any">Any</option><option value="male">Men</option><option value="female">Women</option></select></div><div><label for="wdRate">Bed charge per day ₹</label><input id="wdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add ward</button></div></form>
@@ -170,6 +187,6 @@
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-a1c8a71fb500"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-b3901ab35ff8"></script>
 </body>
 </html>
