@@ -92,6 +92,8 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   assert.equal((await as(id, who.hospital)("GET", `/attendance?day=${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}`)).body.marks.length, 3);
   const td = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), rep = await as(id, who.accountant)("GET", `/reports/summary?from=${td}&to=${td}`);
   assert.equal(rep.status, 200); assert.ok(rep.body.totals.opdVisits >= 1 && rep.body.totals.admissions >= 1);
+  const setupState = (await as(id, who.hospital)("GET", "/setup")).body;
+  assert.equal(setupState.ready, true, "a demo hospital arrives set up"); assert.match(setupState.profile.registrationNumber, /fictional/);
   // the laboratory technician has a waiting order and an imaging report to look at, and can enter the result
   const lab = as(id, who.laboratory), waiting = (await lab("GET", "/investigations?status=ordered")).body.investigations;
   assert.equal(waiting.length, 1); assert.equal(waiting[0].department, "lab");

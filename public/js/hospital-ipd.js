@@ -1,8 +1,8 @@
 /* Beds and inpatients: the bed board, admit, transfer, discharge, and the doctor's discharge summary. Everything is read and
    written through /api/hospital/:id; the bed it shows is decided by the server in one transaction, so two people cannot take
    the same bed. Nothing here calculates a bill or interprets clinical text. */
-import { DISCHARGE_TYPES, ADMISSION_TYPES, CHARGE_TYPES, IPD_PAYMENT_MODES } from "./hospital-core.js?v=s2p-b04cf782819b";
-import { printIpdBill } from "./hospital-print.js?v=s2p-b04cf782819b";
+import { DISCHARGE_TYPES, ADMISSION_TYPES, CHARGE_TYPES, IPD_PAYMENT_MODES } from "./hospital-core.js?v=s2p-c861bbe30cf1";
+import { printIpdBill } from "./hospital-print.js?v=s2p-c861bbe30cf1";
 
 export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan, orderTest = () => {}, openChart = () => {} }) {
   const ui = { board: null, admissions: [], picked: null, bill: null, tariffs: [], view: "admitted" };
@@ -126,7 +126,7 @@ export function initIpd({ $, esc, notify, api, guarded, getState, hospitalCan, o
   }
   const reloadBill = async () => { ui.bill = await api(`/admissions/${encodeURIComponent(ui.picked)}/bill`); drawBill(); };
   $("blClose").addEventListener("click", () => { $("blCard").hidden = true; });
-  $("blPrint").addEventListener("click", () => { const biz = getState().business || {}; if (!printIpdBill({ hospital: { name: biz.name, address: biz.address, gstin: biz.gstNumber || biz.gstin }, ...ui.bill })) notify("Allow pop-ups to print the bill."); });
+  $("blPrint").addEventListener("click", () => { const biz = getState().business || {}; if (!printIpdBill({ hospital: { name: biz.name, address: biz.address, gstin: getState().profile?.gstin || biz.gstNumber || biz.gstin, registration: getState().profile?.registrationNumber, footer: getState().profile?.printFooter }, ...ui.bill })) notify("Allow pop-ups to print the bill."); });
   $("chForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { await api(`/admissions/${encodeURIComponent(ui.picked)}/charges`, { tariffId: $("chTariff").value, quantity: $("chQty").value, discount: $("chDisc").value, reason: $("chReason").value }); $("chDisc").value = ""; $("chReason").value = ""; $("chQty").value = "1"; await reloadBill(); }); });
   $("chBed").addEventListener("click", event => guarded(event.currentTarget, async () => { const r = await api(`/admissions/${encodeURIComponent(ui.picked)}/bed-charges`, {}); notify(r.posted ? `${r.posted} bed and nursing line(s) added.` : "Bed charges are already up to date."); await reloadBill(); }));
   $("pyForm").addEventListener("submit", event => { event.preventDefault(); guarded(event.submitter, async () => { const r = await api(`/admissions/${encodeURIComponent(ui.picked)}/payments`, { kind: $("pyKind").value, amount: $("pyAmount").value, mode: $("pyMode").value, reference: $("pyRef").value, note: $("pyNote").value }); $("pyAmount").value = ""; $("pyRef").value = ""; $("pyNote").value = ""; notify(`Receipt ${r.receiptNo} saved.`); await reloadBill(); }); });

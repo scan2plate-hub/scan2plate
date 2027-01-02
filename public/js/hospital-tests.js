@@ -1,6 +1,6 @@
 /* Laboratory and imaging orders: the worklist, the result the technician or doctor types, and the print. Results are shown exactly
    as typed: nothing is flagged, compared with a range or interpreted. What a role may do is decided by the server. */
-import { printInvestigation } from "./hospital-print.js?v=s2p-b04cf782819b";
+import { printInvestigation } from "./hospital-print.js?v=s2p-c861bbe30cf1";
 
 export function initTests({ $, esc, notify, api, guarded, getState, hospitalCan }) {
   const ui = { list: [], open: null };
@@ -45,7 +45,7 @@ export function initTests({ $, esc, notify, api, guarded, getState, hospitalCan 
     guarded(e.currentTarget, async () => { await api(`/investigations/${encodeURIComponent(ui.open.id)}/send-out`, { labName, consent: true }); await load(); await open(ui.open.id); });
   });
   $("tsCancel").addEventListener("click", e => { const reason = prompt("Why is this order being cancelled? The charge is reversed and the reason kept.") || ""; if (reason.length < 3) return; guarded(e.currentTarget, async () => { await api(`/investigations/${encodeURIComponent(ui.open.id)}/cancel`, { reason }); $("tsCard").hidden = true; await load(); }); });
-  $("tsPrint").addEventListener("click", () => { const b = getState().business || {}; if (!printInvestigation({ hospital: { name: b.name, address: b.address }, investigation: ui.open })) notify("Allow pop-ups to print."); });
+  $("tsPrint").addEventListener("click", () => { const b = getState().business || {}; if (!printInvestigation({ hospital: { name: b.name, address: b.address, registration: getState().profile?.registrationNumber, footer: getState().profile?.printFooter }, investigation: ui.open })) notify("Allow pop-ups to print."); });
 
   /* ordering, from an inpatient's row */
   let catalogue = [], target = null;

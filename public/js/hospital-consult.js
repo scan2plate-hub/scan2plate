@@ -1,8 +1,8 @@
 /* The doctor's consultation screen: vital signs, the note, and the prescription for one visit. Opened from the queue.
    Everything is read and written through /api/hospital/:id (the browser holds no clinical data of its own). What is
    shown follows the server's permissions: a nurse can read but the form is locked; a receptionist never reaches it. */
-import { VITAL_LIMITS, VITAL_LABEL } from "./hospital-core.js?v=s2p-b04cf782819b";
-import { printPrescription } from "./hospital-print.js?v=s2p-b04cf782819b";
+import { VITAL_LIMITS, VITAL_LABEL } from "./hospital-core.js?v=s2p-c861bbe30cf1";
+import { printPrescription } from "./hospital-print.js?v=s2p-c861bbe30cf1";
 
 export function initConsult({ $, esc, notify, api, guarded, getState, showTab, hospitalCan }) {
   const ui = { visit: null, consultation: null, prescriptions: [] };
@@ -57,7 +57,7 @@ export function initConsult({ $, esc, notify, api, guarded, getState, showTab, h
     const print = event.target.closest("[data-print]"), cancel = event.target.closest("[data-cancel]");
     if (print) {
       const p = ui.prescriptions.find(x => x.id === print.dataset.print), b = getState().business || {};
-      if (!printPrescription({ hospital: { name: b.name, address: b.address, phone: b.phone }, patient: { name: ui.visit.patientName, uhid: ui.visit.uhid }, prescription: p, consultation: ui.consultation })) notify("Allow pop-ups for this site to print.");
+      if (!printPrescription({ hospital: { name: b.name, address: b.address, phone: b.phone, ...(getState().profile ? { registration: getState().profile.registrationNumber, footer: getState().profile.printFooter } : {}) }, patient: { name: ui.visit.patientName, uhid: ui.visit.uhid }, prescription: p, consultation: ui.consultation })) notify("Allow pop-ups for this site to print.");
     }
     if (cancel) { const reason = prompt("Reason for cancelling this prescription?") || ""; if (reason.length < 3) return; guarded(cancel, async () => { await api(`/prescriptions/${encodeURIComponent(cancel.dataset.cancel)}/cancel`, { reason }); ui.prescriptions = (await api(`/visits/${encodeURIComponent(ui.visit.id)}/clinical`)).prescriptions; draw(); }); }
   });
