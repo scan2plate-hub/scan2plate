@@ -1,13 +1,14 @@
-import { auth, db } from "./firebase.js?v=s2p-ce077dfbb329";
+import { auth, db } from "./firebase.js?v=s2p-a1c8a71fb500";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-ce077dfbb329";
-import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-ce077dfbb329";
-import { initTeam } from "./hospital-team.js?v=s2p-ce077dfbb329";
-import { initConsult } from "./hospital-consult.js?v=s2p-ce077dfbb329";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-ce077dfbb329";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-ce077dfbb329";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-ce077dfbb329";
+import { getBackendBaseUrl } from "./common.js?v=s2p-a1c8a71fb500";
+import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-a1c8a71fb500";
+import { initTeam } from "./hospital-team.js?v=s2p-a1c8a71fb500";
+import { initConsult } from "./hospital-consult.js?v=s2p-a1c8a71fb500";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-a1c8a71fb500";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-a1c8a71fb500";
+import { initIpd } from "./hospital-ipd.js?v=s2p-a1c8a71fb500";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-a1c8a71fb500";
 
 const state = { businessId: "", role: "", hospitalRole: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 
@@ -81,11 +82,13 @@ async function platformApi(path, body, method) {
   if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
 }
+const ipd = initIpd({ $, esc, notify, api, guarded, getState: () => state, hospitalCan });
 const consult = initConsult({ $, esc, notify, api, guarded, getState: () => state, showTab: name => showTab(name), hospitalCan });
 const team = initTeam({ $, esc, notify, api: (path, body, method) => platformApi(path, body, method), guarded, getBusiness: () => state.business, hospitalRoleName });
 
 function showTab(name) {
   if (name === "team" && state.businessId) team.load();
+  if (name === "ipd" && state.businessId) { ipd.applyAccess(); ipd.load(); }
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
 }

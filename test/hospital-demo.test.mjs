@@ -59,6 +59,14 @@ test("a demo hospital: one sign-in per hospital role, a queue and a finished con
   // ...and is linked to Dr Demo Physician only, not the paediatrician
   const paed = q.body.visits.find(v => v.doctorName === "Demo Paediatrician");
   assert.equal((await doctor("GET", `/visits/${paed.id}/clinical`)).status, 403);
+  // the bed board and inpatient list have something in them, and admissions continue the seeded numbering
+  const board = (await recep("GET", "/beds/board")).body;
+  assert.deepEqual([board.wards.length, board.totals.total, board.totals.occupied], [2, 6, 1]);
+  const inpatients = (await recep("GET", "/admissions")).body.admissions;
+  assert.equal(inpatients.length, 1); assert.equal(inpatients[0].patientName, "Demo Patient Five");
+  const free = board.wards.find(w => w.ward.gender === "any").beds.find(b => b.status === "available");
+  const next = await recep("POST", "/admissions", { patientId: found.body.patients.find(p => p.name === "Demo Patient One").id, bedId: free.id, doctorId: q.body.visits[0].doctorId });
+  assert.equal(next.status, 201); assert.ok(next.body.admissionNo.endsWith("00002"));
   // the doctor can carry on with the patient who is in the room
   const inRoom = q.body.visits.find(v => v.status === "in-consult");
   assert.equal((await doctor("POST", `/visits/${inRoom.id}/consultation`, { complaints: "Typed during the demo" })).status, 200);

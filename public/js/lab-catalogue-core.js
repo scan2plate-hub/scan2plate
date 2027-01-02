@@ -13,9 +13,9 @@
    1 year = 365 days when entered in those units: an approximation the lab
    chooses its bands around).
 ========================================================= */
-import { validateTest } from "./lab-core.js?v=s2p-ce077dfbb329";
-import { GST_RATES } from "./billing-core.js?v=s2p-ce077dfbb329";
-import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-ce077dfbb329";
+import { validateTest } from "./lab-core.js?v=s2p-a1c8a71fb500";
+import { GST_RATES } from "./billing-core.js?v=s2p-a1c8a71fb500";
+import { refOf, checkFormulas, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-a1c8a71fb500";
 
 export const PARAM_KINDS = ["number", "text", "choice"];
 export const SEXES = ["any", "male", "female"];

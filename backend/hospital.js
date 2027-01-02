@@ -23,6 +23,15 @@
      POST /visits/:id/prescriptions       issue a numbered prescription (immutable; cancel, never edit)
      POST /prescriptions/:id/cancel       cancel with a reason (kept, marked)
      GET  /patients/:id/clinical          this patient's earlier visits (diagnosis line only)
+   WARDS, BEDS AND INPATIENTS (slice 3; the bed board shows patient names, so wards, rooms and beds are in the closed path too):
+     GET  /beds/board                     wards with rooms and beds, counts and occupancy
+     POST /wards, /rooms, /beds           set up (hospital.beds); a bed's status and patient never change here
+     POST /beds/:id/status                available, cleaning or blocked (never an occupied bed)
+     POST /admissions                     admit: bed, patient and admission number in ONE transaction
+     POST /admissions/:id/transfer        move bed: both beds and the admission in one transaction
+     POST /admissions/:id/discharge       discharge or other exit: bed goes to cleaning, in one transaction
+     GET  /admissions, /admissions/:id    current inpatients; one admission with its bed history
+     POST /admissions/:id/discharge-summary, GET /admissions/:id/clinical   the doctor's summary (consult / clinical)
    Clinical text is stored as written. Nothing here interprets it, flags it or checks a drug. A doctor who logs in
    may write only for the doctor profile their login is linked to. Audit entries carry record ids only: never a
    name, phone, diagnosis or medicine.
@@ -34,14 +43,14 @@ import { normalizeBusinessType } from "../public/js/business-types.js";
 import { isLegacyLocked } from "../public/js/subscription-core.js";
 import {
   PAYMENT_MODES, todayIST, financialYear, invoiceNumber, computeBill,
-  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
+  validateDoctor, validatePatient, validateConsultation, validatePrescriptionItems, validateWard, validateRoom, validateBed, validateAdmission, validateDischarge, validateDischargeSummary, countBeds, stayDays, BED_STATUSES, canMove, uhid, tokenDocId, isDate, daysBetween, BOOK_AHEAD_DAYS
 } from "../public/js/hospital-core.js";
 
 // Patients, visits, receipts and token counters hold personal data. They live OUTSIDE restaurants/{id}/, because the
 // rules give a business's owner access to everything under that path and a deny cannot cancel a grant. Under
 // hospitalData/ the rules allow no browser at all, so every read has to come through this API, where it is limited
 // by role and logged. Doctors and counters hold no personal data and stay where they were.
-const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions"]);
+const PRIVATE = new Set(["hospital_patients", "hospital_visits", "hospital_bills", "hospital_tokens", "hospital_consultations", "hospital_prescriptions", "hospital_wards", "hospital_rooms", "hospital_beds", "hospital_admissions", "hospital_bed_events", "hospital_discharge_summaries"]);
 const col = (id, name) => (PRIVATE.has(name) ? `hospitalData/${id}/${name}` : `restaurants/${id}/${name}`);
 const ERASED = "Erased patient";
 const CONSENT_VERSION = "v1";
@@ -430,6 +439,207 @@ export function createHospitalRouter({ getFirestore, FieldValue, verifyUser, lim
       .map(v => ({ visitId: v.id, date: v.date, doctorName: v.doctorName, status: v.status, diagnosis: noteByVisit.get(v.id)?.diagnosis || "", followUpDate: noteByVisit.get(v.id)?.followUpDate || "", hasNote: noteByVisit.has(v.id), prescriptions: rxCount.get(v.id) || 0 }));
     await audit(db, businessId, "patient_clinical_history_read", req, role, { id, visits: history.length });
     res.json({ success: true, history });
+  }));
+
+  /* ---------- wards, rooms and beds (slice 3) ---------- */
+  const MAX_BEDS = 2000;
+  const keep = (v, extra = {}) => ({ ...v, ...extra });
+  async function upsertMaster(req, res, name, audited, validate, prepare) {
+    const { db, businessId, role } = req.ctx;
+    const checked = validate(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const id = clean(req.body.id, 60), now = FieldValue.serverTimestamp(), coll = col(businessId, name);
+    const extra = await prepare(db, businessId, checked.value, id);
+    if (id) {
+      const ref = db.doc(`${coll}/${id}`);
+      if (!(await ref.get()).exists) throw fail(404, "Not found.");
+      await ref.set(keep(checked.value, { ...extra, updatedAt: now }), { merge: true });
+      await audit(db, businessId, `${audited}_updated`, req, role, { id });
+      return res.json({ success: true, id });
+    }
+    const ref = db.collection(coll).doc();
+    await ref.set(keep(checked.value, { ...extra, createdBy: req.user.uid, createdAt: now, updatedAt: now }));
+    await audit(db, businessId, `${audited}_created`, req, role, { id: ref.id });
+    res.status(201).json({ success: true, id: ref.id });
+  }
+  router.post("/wards", limiter, verifyUser, guard("hospital.beds"), run((req, res) => upsertMaster(req, res, "hospital_wards", "ward", validateWard, async () => ({}))));
+  router.post("/rooms", limiter, verifyUser, guard("hospital.beds"), run((req, res) => upsertMaster(req, res, "hospital_rooms", "room", validateRoom, async (db, businessId, v) => {
+    if (!(await db.doc(`${col(businessId, "hospital_wards")}/${v.wardId}`).get()).exists) throw fail(400, "That ward does not exist.");
+    return {};
+  })));
+  router.post("/beds", limiter, verifyUser, guard("hospital.beds"), run((req, res) => upsertMaster(req, res, "hospital_beds", "bed", validateBed, async (db, businessId, v, id) => {
+    if (!(await db.doc(`${col(businessId, "hospital_wards")}/${v.wardId}`).get()).exists) throw fail(400, "That ward does not exist.");
+    if (v.roomId) { const room = await db.doc(`${col(businessId, "hospital_rooms")}/${v.roomId}`).get(); if (!room.exists || room.data().wardId !== v.wardId) throw fail(400, "That room is not in this ward."); }
+    const all = await db.collection(col(businessId, "hospital_beds")).get();
+    if (!id && all.size >= MAX_BEDS) throw fail(409, `A hospital can hold at most ${MAX_BEDS} beds here.`);
+    if (all.docs.some(d => d.id !== id && d.data().wardId === v.wardId && String(d.data().bedNo).toLowerCase() === v.bedNo.toLowerCase())) throw fail(409, "This ward already has a bed with that number.");
+    if (id) { const cur = all.docs.find(d => d.id === id); if (cur && cur.data().status === "occupied" && (v.active === false || cur.data().wardId !== v.wardId)) throw fail(409, "This bed is occupied. Discharge or transfer the patient first."); }
+    return id ? {} : { status: "available", admissionId: "", patientId: "", patientName: "", uhid: "" };
+  })));
+
+  router.post("/beds/:id/status", limiter, verifyUser, guard("hospital.admit"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, status = String(req.body?.status || ""), reason = clean(req.body?.reason, 200);
+    if (!["available", "cleaning", "blocked"].includes(status)) throw fail(400, "A bed can be set to available, cleaning or blocked. It becomes occupied only by admitting a patient.");
+    if (status === "blocked" && reason.length < 3) throw fail(400, "Enter the reason for blocking this bed.");
+    const ref = db.doc(`${col(businessId, "hospital_beds")}/${clean(req.params.id, 60)}`);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "Bed not found.");
+      if (snap.data().status === "occupied") throw fail(409, `Bed ${snap.data().bedNo} is occupied. Discharge or transfer the patient first.`);
+      const now = FieldValue.serverTimestamp();
+      tx.update(ref, { status, blockedReason: status === "blocked" ? reason : "", updatedAt: now });
+      tx.set(db.collection(col(businessId, "hospital_bed_events")).doc(), { kind: "bed_status", bedId: ref.id, bedNo: snap.data().bedNo, status, reason: status === "blocked" ? reason : "", by: req.user.uid, at: now });
+    });
+    await audit(db, businessId, "bed_status_set", req, role, { id: ref.id, status });
+    res.json({ success: true });
+  }));
+
+  router.get("/beds/board", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx;
+    const [wards, rooms, beds] = await Promise.all(["hospital_wards", "hospital_rooms", "hospital_beds"].map(c => db.collection(col(businessId, c)).get()));
+    const rows = c => c.docs.map(d => ({ id: d.id, ...d.data(), createdAt: undefined, updatedAt: undefined, occupiedAt: undefined }));
+    const allBeds = rows(beds), allRooms = rows(rooms);
+    const board = rows(wards).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(ward => {
+      const wardBeds = allBeds.filter(b => b.wardId === ward.id).sort((a, b) => String(a.bedNo).localeCompare(String(b.bedNo), undefined, { numeric: true }));
+      return { ward, rooms: allRooms.filter(r => r.wardId === ward.id), beds: wardBeds, counts: countBeds(wardBeds) };
+    });
+    if (firstLookRecently(`${businessId}:${req.user.uid}:board:${todayIST()}`)) await audit(db, businessId, "bed_board_viewed", req, role, {});
+    res.json({ success: true, wards: board, totals: countBeds(allBeds) });
+  }));
+
+  /* ---------- admissions: admit, transfer, discharge (slice 3) ---------- */
+  const wardAllows = (ward, patient) => !ward || !ward.gender || ward.gender === "any" || ward.gender === patient.gender;
+  const event = (db, businessId, tx, data) => tx.set(db.collection(col(businessId, "hospital_bed_events")).doc(), { ...data, by: data.by, at: FieldValue.serverTimestamp() });
+  const admissionRef = (db, businessId, id) => db.doc(`${col(businessId, "hospital_admissions")}/${clean(id, 60)}`);
+
+  router.post("/admissions", limiter, verifyUser, guard("hospital.admit"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateAdmission(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const v = checked.value, today = todayIST(), fy = financialYear(today);
+    const patientRef = db.doc(`${col(businessId, "hospital_patients")}/${v.patientId}`), doctorRef = db.doc(`${col(businessId, "hospital_doctors")}/${v.doctorId}`), bedRef = db.doc(`${col(businessId, "hospital_beds")}/${v.bedId}`);
+    const counterRef = db.doc(`${col(businessId, "counters")}/hospital-admission-${fy}`), ref = db.collection(col(businessId, "hospital_admissions")).doc();
+    let admission;
+    await db.runTransaction(async tx => {
+      const patientSnap = await tx.get(patientRef), doctorSnap = await tx.get(doctorRef), bedSnap = await tx.get(bedRef), counter = await tx.get(counterRef);
+      if (!patientSnap.exists) throw fail(400, "Patient not found.");
+      const patient = patientSnap.data();
+      if (patient.erased) throw fail(400, "This patient's details have been erased. Register them again before admitting.");
+      if (patient.activeAdmissionId) throw fail(409, "This patient is already admitted. Discharge or transfer them instead.");
+      if (!doctorSnap.exists || doctorSnap.data().active === false) throw fail(400, "Choose a consultant who is currently available.");
+      if (!bedSnap.exists) throw fail(400, "That bed does not exist.");
+      const bed = bedSnap.data();
+      if (bed.active === false) throw fail(409, `Bed ${bed.bedNo} is not in service.`);
+      if (bed.status === "occupied") throw fail(409, `Bed ${bed.bedNo} was taken a moment ago. Refresh the bed board and pick another.`);
+      if (bed.status === "blocked") throw fail(409, `Bed ${bed.bedNo} is blocked${bed.blockedReason ? `: ${bed.blockedReason}` : ""}.`);
+      if (bed.status !== "available") throw fail(409, `Bed ${bed.bedNo} is being cleaned. Mark it available first.`);
+      const wardSnap = await tx.get(db.doc(`${col(businessId, "hospital_wards")}/${bed.wardId}`));
+      if (!wardSnap.exists || wardSnap.data().active === false) throw fail(409, "This bed's ward is not in service.");
+      if (!wardAllows(wardSnap.data(), patient)) throw fail(409, `${wardSnap.data().name} is a ${wardSnap.data().gender} ward.`);
+      const sequence = Number(counter.exists ? counter.data().next : 1) || 1, now = FieldValue.serverTimestamp(), doctor = doctorSnap.data();
+      admission = { admissionNo: invoiceNumber("ADM", fy, sequence), patientId: v.patientId, uhid: patient.uhid, patientName: patient.name, doctorId: v.doctorId, doctorName: doctor.name, wardId: bed.wardId, roomId: bed.roomId || "", bedId: v.bedId, bedNo: bed.bedNo,
+        admissionType: v.admissionType, attendantName: v.attendantName, attendantPhone: v.attendantPhone, attendantRelation: v.attendantRelation, patientCategory: v.patientCategory, schemeName: v.schemeName, schemeCardNumber: v.schemeCardNumber,
+        status: "admitted", admittedDay: today, admittedAt: now, createdBy: req.user.uid, createdAt: now, updatedAt: now };
+      tx.set(counterRef, { next: sequence + 1, updatedAt: now }, { merge: true });
+      tx.set(ref, admission);
+      tx.update(bedRef, { status: "occupied", admissionId: ref.id, patientId: v.patientId, patientName: patient.name, uhid: patient.uhid, occupiedAt: now, blockedReason: "", updatedAt: now });
+      tx.update(patientRef, { activeAdmissionId: ref.id, updatedAt: now });
+      event(db, businessId, tx, { kind: "admission", admissionId: ref.id, patientId: v.patientId, toBedId: v.bedId, toBedNo: bed.bedNo, toWardId: bed.wardId, by: req.user.uid });
+    });
+    await audit(db, businessId, "patient_admitted", req, role, { id: ref.id, admissionNo: admission.admissionNo, bedId: v.bedId });
+    res.status(201).json({ success: true, id: ref.id, admissionNo: admission.admissionNo });
+  }));
+
+  router.post("/admissions/:id/transfer", limiter, verifyUser, guard("hospital.admit"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, toBedId = clean(req.body?.toBedId, 60), reason = clean(req.body?.reason, 200);
+    if (!toBedId) throw fail(400, "Choose the bed to move the patient to.");
+    if (reason.length < 3) throw fail(400, "Enter the reason for the transfer.");
+    const ref = admissionRef(db, businessId, req.params.id), toRef = db.doc(`${col(businessId, "hospital_beds")}/${toBedId}`);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "Admission not found.");
+      const a = snap.data();
+      if (a.status !== "admitted") throw fail(409, "Only an admitted patient can be transferred.");
+      if (a.bedId === toBedId) throw fail(409, "The patient is already in that bed.");
+      const toSnap = await tx.get(toRef), fromRef = db.doc(`${col(businessId, "hospital_beds")}/${a.bedId}`), fromSnap = await tx.get(fromRef), patientSnap = await tx.get(db.doc(`${col(businessId, "hospital_patients")}/${a.patientId}`));
+      if (!toSnap.exists) throw fail(400, "That bed does not exist.");
+      const to = toSnap.data();
+      if (to.active === false) throw fail(409, `Bed ${to.bedNo} is not in service.`);
+      if (to.status !== "available") throw fail(409, to.status === "occupied" ? `Bed ${to.bedNo} was taken a moment ago. Refresh the bed board and pick another.` : `Bed ${to.bedNo} is ${to.status}.`);
+      const wardSnap = await tx.get(db.doc(`${col(businessId, "hospital_wards")}/${to.wardId}`));
+      if (!wardSnap.exists || wardSnap.data().active === false) throw fail(409, "That bed's ward is not in service.");
+      if (!wardAllows(wardSnap.data(), patientSnap.data() || {})) throw fail(409, `${wardSnap.data().name} is a ${wardSnap.data().gender} ward.`);
+      const now = FieldValue.serverTimestamp();
+      tx.update(toRef, { status: "occupied", admissionId: ref.id, patientId: a.patientId, patientName: a.patientName, uhid: a.uhid, occupiedAt: now, blockedReason: "", updatedAt: now });
+      if (fromSnap.exists) tx.update(fromRef, { status: "cleaning", admissionId: "", patientId: "", patientName: "", uhid: "", occupiedAt: null, updatedAt: now });
+      tx.update(ref, { bedId: toBedId, bedNo: to.bedNo, wardId: to.wardId, roomId: to.roomId || "", updatedAt: now });
+      event(db, businessId, tx, { kind: "transfer", admissionId: ref.id, patientId: a.patientId, fromBedId: a.bedId, fromBedNo: a.bedNo, fromWardId: a.wardId, toBedId, toBedNo: to.bedNo, toWardId: to.wardId, reason, by: req.user.uid });
+    });
+    await audit(db, businessId, "patient_transferred", req, role, { id: ref.id, toBedId });
+    res.json({ success: true });
+  }));
+
+  router.post("/admissions/:id/discharge", limiter, verifyUser, guard("hospital.admit"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, checked = validateDischarge(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const ref = admissionRef(db, businessId, req.params.id), today = todayIST();
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw fail(404, "Admission not found.");
+      const a = snap.data();
+      if (a.status !== "admitted") throw fail(409, "This patient has already left.");
+      const bedRef = db.doc(`${col(businessId, "hospital_beds")}/${a.bedId}`), bedSnap = await tx.get(bedRef), patientRef = db.doc(`${col(businessId, "hospital_patients")}/${a.patientId}`), patientSnap = await tx.get(patientRef);
+      const now = FieldValue.serverTimestamp();
+      tx.update(ref, { status: checked.value.dischargeType, dischargeNote: checked.value.note, dischargedDay: today, dischargedAt: now, dischargedBy: req.user.uid, updatedAt: now });
+      if (bedSnap.exists && bedSnap.data().admissionId === ref.id) tx.update(bedRef, { status: "cleaning", admissionId: "", patientId: "", patientName: "", uhid: "", occupiedAt: null, updatedAt: now });
+      if (patientSnap.exists && patientSnap.data().activeAdmissionId === ref.id) tx.update(patientRef, { activeAdmissionId: "", updatedAt: now });
+      event(db, businessId, tx, { kind: "discharge", admissionId: ref.id, patientId: a.patientId, fromBedId: a.bedId, fromBedNo: a.bedNo, fromWardId: a.wardId, reason: checked.value.dischargeType, by: req.user.uid });
+    });
+    await audit(db, businessId, "patient_discharged", req, role, { id: ref.id, type: checked.value.dischargeType });
+    res.json({ success: true });
+  }));
+
+  const publicAdmission = (id, a, today) => ({ id, admissionNo: a.admissionNo, patientId: a.patientId, uhid: a.uhid, patientName: a.patientName, doctorId: a.doctorId, doctorName: a.doctorName, wardId: a.wardId, bedId: a.bedId, bedNo: a.bedNo, admissionType: a.admissionType,
+    attendantName: a.attendantName || "", attendantPhone: a.attendantPhone || "", attendantRelation: a.attendantRelation || "", patientCategory: a.patientCategory || "", schemeName: a.schemeName || "", status: a.status, admittedDay: a.admittedDay, dischargedDay: a.dischargedDay || "", dischargeNote: a.dischargeNote || "",
+    days: stayDays(a.admittedDay, a.dischargedDay || today) });
+  router.get("/admissions", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, today = todayIST();
+    const snap = await db.collection(col(businessId, "hospital_admissions")).where("status", "==", "admitted").limit(300).get();
+    if (firstLookRecently(`${businessId}:${req.user.uid}:admissions:${today}`)) await audit(db, businessId, "inpatients_viewed", req, role, { count: snap.size });
+    res.json({ success: true, admissions: snap.docs.map(d => publicAdmission(d.id, d.data(), today)).sort((a, b) => String(a.bedNo).localeCompare(String(b.bedNo), undefined, { numeric: true })) });
+  }));
+  router.get("/admissions/:id", limiter, verifyUser, guard("hospital.view"), run(async (req, res) => {
+    const { db, businessId } = req.ctx, snap = await admissionRef(db, businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    const events = await db.collection(col(businessId, "hospital_bed_events")).where("admissionId", "==", snap.id).get();
+    res.json({ success: true, admission: publicAdmission(snap.id, snap.data(), todayIST()), events: events.docs.map(d => d.data()).sort((a, b) => (a.at?.toMillis?.() ?? 0) - (b.at?.toMillis?.() ?? 0)).map(e => ({ ...e, at: undefined })) });
+  }));
+
+  router.post("/admissions/:id/discharge-summary", limiter, verifyUser, guard("hospital.consult"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, snap = await admissionRef(db, businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    const a = snap.data(); await doctorScope(db, businessId, req, a);
+    const checked = validateDischargeSummary(req.body);
+    if (!checked.ok) throw fail(400, checked.errors[0]);
+    const ref = db.doc(`${col(businessId, "hospital_discharge_summaries")}/${snap.id}`), now = FieldValue.serverTimestamp();
+    let revision = 1;
+    await db.runTransaction(async tx => {
+      const prior = await tx.get(ref);
+      if (prior.exists) {
+        revision = (Number(prior.data().revision) || 1) + 1;
+        tx.set(db.doc(`${col(businessId, "hospital_discharge_summaries")}/${snap.id}/revisions/${revision - 1}`), { ...prior.data(), supersededAt: now, supersededBy: req.user.uid });
+        tx.set(ref, { ...checked.value, revision, updatedBy: req.user.uid, updatedAt: now }, { merge: true });
+      } else tx.set(ref, { ...checked.value, admissionId: snap.id, patientId: a.patientId, uhid: a.uhid, doctorId: a.doctorId, revision, createdBy: req.user.uid, createdAt: now, updatedBy: req.user.uid, updatedAt: now });
+    });
+    await audit(db, businessId, "discharge_summary_saved", req, role, { admissionId: snap.id, revision });
+    res.json({ success: true, revision });
+  }));
+  router.get("/admissions/:id/clinical", limiter, verifyUser, guard("hospital.clinical"), run(async (req, res) => {
+    const { db, businessId, role } = req.ctx, snap = await admissionRef(db, businessId, req.params.id).get();
+    if (!snap.exists) throw fail(404, "Admission not found.");
+    await doctorScope(db, businessId, req, snap.data());
+    const summary = await db.doc(`${col(businessId, "hospital_discharge_summaries")}/${snap.id}`).get();
+    await audit(db, businessId, "clinical_read", req, role, { admissionId: snap.id });
+    res.json({ success: true, admission: publicAdmission(snap.id, snap.data(), todayIST()), summary: summary.exists ? strip(summary) : null });
   }));
 
   return router;

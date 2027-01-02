@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-ce077dfbb329";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-ce077dfbb329";
+import { GST_RATES } from "./billing-core.js?v=s2p-a1c8a71fb500";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-a1c8a71fb500";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -109,4 +109,90 @@ export function validatePrescriptionItems(items) {
   });
   if (!out.length) errors.push("A prescription needs at least one medicine with a name.");
   return { ok: !errors.length, errors, items: out };
+}
+
+
+/* ---------- wards, beds and inpatient admission (HMS slice 3) ---------- */
+export const BED_STATUS = Object.freeze({ AVAILABLE: "available", OCCUPIED: "occupied", BLOCKED: "blocked", CLEANING: "cleaning" });
+export const BED_STATUSES = Object.freeze(Object.values(BED_STATUS));
+export const ROOM_TYPES = ["general", "semi_private", "private", "icu", "isolation"];
+export const WARD_GENDERS = ["any", "male", "female"];
+export const ADMISSION_TYPES = ["planned", "emergency", "transfer-in"];
+export const DISCHARGE_TYPES = [
+  { value: "discharged", label: "Discharged" }, { value: "referred", label: "Referred to another hospital" },
+  { value: "lama", label: "Left against medical advice" }, { value: "absconded", label: "Absconded" }, { value: "expired", label: "Expired" }
+];
+
+/** Occupancy is measured against beds that could be used: a ward with half its beds blocked for repair and the rest full is full, not 50%. */
+export function countBeds(beds = []) {
+  const count = status => beds.filter(b => b.status === status).length;
+  const total = beds.length, occupied = count("occupied"), blocked = count("blocked"), usable = total - blocked;
+  return { total, occupied, blocked, cleaning: count("cleaning"), available: count("available"), usable, occupancyPercent: usable > 0 ? Math.round(occupied / usable * 100) : 0 };
+}
+
+/** A bed's daily charge: the bed's own rate, else the room's, else the ward's. Unset (null) is not zero: zero is a real, free rate. */
+export function bedCharge(bed, room, ward) {
+  const set = v => v !== null && v !== undefined && v !== "";
+  if (bed && set(bed.bedChargePerDay)) return Number(bed.bedChargePerDay) || 0;
+  if (room && set(room.bedChargePerDay)) return Number(room.bedChargePerDay) || 0;
+  return ward ? Number(ward.bedChargePerDay) || 0 : 0;
+}
+
+/** Days billed for a stay: the calendar days crossed, both ends counted, never fewer than one. Takes IST day keys (YYYY-MM-DD). */
+export function stayDays(fromDay, toDay) {
+  if (!isDate(fromDay)) return 1;
+  return Math.max(1, daysBetween(fromDay, isDate(toDay) ? toDay : fromDay) + 1);
+}
+
+const rate = (v, label, errors, { nullable = false } = {}) => {
+  if (v === undefined || v === null || v === "") return nullable ? null : 0;
+  const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 1_000_000) { errors.push(`${label} must be a number from 0 to 10,00,000.`); return nullable ? null : 0; }
+  return Math.round(n * 100) / 100;
+};
+export function validateWard(input = {}) {
+  const errors = [], name = text(input.name, 60);
+  if (name.length < 2) errors.push("Enter the ward's name.");
+  const gender = String(input.gender || "any").toLowerCase();
+  if (!WARD_GENDERS.includes(gender)) errors.push("Choose any, male or female for the ward.");
+  const value = { name, code: text(input.code, 10).toUpperCase(), floor: text(input.floor, 20), gender, bedChargePerDay: rate(input.bedChargePerDay, "Bed charge", errors), nursingChargePerDay: rate(input.nursingChargePerDay, "Nursing charge", errors), active: input.active !== false };
+  return { ok: !errors.length, errors, value };
+}
+export function validateRoom(input = {}) {
+  const errors = [], name = text(input.name, 40), roomType = String(input.roomType || "general");
+  if (!text(input.wardId, 60)) errors.push("A room belongs to a ward.");
+  if (name.length < 1) errors.push("Enter the room's name or number.");
+  if (!ROOM_TYPES.includes(roomType)) errors.push("Choose a valid room type.");
+  const value = { wardId: text(input.wardId, 60), name, roomType, bedChargePerDay: rate(input.bedChargePerDay, "Room charge", errors, { nullable: true }), hasOxygen: input.hasOxygen === true, hasAc: input.hasAc === true, active: input.active !== false };
+  return { ok: !errors.length, errors, value };
+}
+export function validateBed(input = {}) {
+  const errors = [], bedNo = text(input.bedNo, 20);
+  if (!bedNo) errors.push("Enter the bed number.");
+  if (!text(input.wardId, 60)) errors.push("A bed belongs to a ward.");
+  const value = { bedNo, wardId: text(input.wardId, 60), roomId: text(input.roomId, 60), bedChargePerDay: rate(input.bedChargePerDay, "Bed charge", errors, { nullable: true }), active: input.active !== false };
+  return { ok: !errors.length, errors, value };
+}
+export function validateAdmission(input = {}) {
+  const errors = [];
+  for (const [key, label] of [["patientId", "patient"], ["bedId", "bed"], ["doctorId", "consultant"]]) if (!text(input[key], 60)) errors.push(`Choose the ${label}.`);
+  const admissionType = String(input.admissionType || "planned");
+  if (!ADMISSION_TYPES.includes(admissionType)) errors.push("Choose a valid admission type.");
+  const phone = String(input.attendantPhone || "").replace(/\D/g, "").slice(-10);
+  if (input.attendantPhone && phone.length !== 10) errors.push("Enter the attendant's 10-digit phone number, or leave it blank.");
+  return { ok: !errors.length, errors, value: { patientId: text(input.patientId, 60), bedId: text(input.bedId, 60), doctorId: text(input.doctorId, 60), admissionType, attendantName: text(input.attendantName, 100), attendantPhone: phone, attendantRelation: text(input.attendantRelation, 40), patientCategory: text(input.patientCategory, 30) || "General", schemeName: text(input.schemeName, 60), schemeCardNumber: text(input.schemeCardNumber, 40) } };
+}
+export function validateDischarge(input = {}) {
+  const errors = [], dischargeType = String(input.dischargeType || "discharged");
+  if (!DISCHARGE_TYPES.some(t => t.value === dischargeType)) errors.push("Choose how the patient left.");
+  const note = text(input.note, 300);
+  if (dischargeType !== "discharged" && note.length < 3) errors.push("Enter a note for this kind of discharge (who was told, what was said).");
+  return { ok: !errors.length, errors, value: { dischargeType, note } };
+}
+export function validateDischargeSummary(input = {}) {
+  const errors = [];
+  const f = k => longText(input[k], 3000);
+  const value = { finalDiagnosis: longText(input.finalDiagnosis, 1000), course: f("course"), treatment: f("treatment"), conditionAtDischarge: longText(input.conditionAtDischarge, 500), advice: f("advice"), followUpDate: "" };
+  if (input.followUpDate) { if (isDate(input.followUpDate)) value.followUpDate = String(input.followUpDate); else errors.push("Enter the follow-up date as YYYY-MM-DD."); }
+  if (!value.finalDiagnosis && !value.course && !value.treatment && !value.advice) errors.push("Enter at least the final diagnosis, course, treatment or advice.");
+  return { ok: !errors.length, errors, value };
 }

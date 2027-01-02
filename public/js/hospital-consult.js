@@ -1,8 +1,8 @@
 /* The doctor's consultation screen: vital signs, the note, and the prescription for one visit. Opened from the queue.
    Everything is read and written through /api/hospital/:id (the browser holds no clinical data of its own). What is
    shown follows the server's permissions: a nurse can read but the form is locked; a receptionist never reaches it. */
-import { VITAL_LIMITS, VITAL_LABEL } from "./hospital-core.js?v=s2p-ce077dfbb329";
-import { printPrescription } from "./hospital-print.js?v=s2p-ce077dfbb329";
+import { VITAL_LIMITS, VITAL_LABEL } from "./hospital-core.js?v=s2p-a1c8a71fb500";
+import { printPrescription } from "./hospital-print.js?v=s2p-a1c8a71fb500";
 
 export function initConsult({ $, esc, notify, api, guarded, getState, showTab, hospitalCan }) {
   const ui = { visit: null, consultation: null, prescriptions: [] };
