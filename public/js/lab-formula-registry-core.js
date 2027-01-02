@@ -10,7 +10,7 @@
      retired          no longer to be applied
    Nothing here is clinical content: every expression, unit and example comes from whoever registers it.
 ========================================================= */
-import { parseFormula, refsIn, usesContext, evaluate, roundTo, CONTEXT_NAMES, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-2cea146cd6de";
+import { parseFormula, refsIn, usesContext, evaluate, roundTo, CONTEXT_NAMES, MAX_FORMULA_LENGTH } from "./lab-formula.js?v=s2p-8ac43fbf4b29";
 
 export const FORMULA_STATUSES = ["draft", "source_verified", "validated", "retired"];
 export const MAX_INPUTS = 12, MAX_EXAMPLES = 20;

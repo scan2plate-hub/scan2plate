@@ -125,3 +125,19 @@ test("drug, goods-received and dispense input", () => {
   assert.equal(validateDispense({ drugId: "d", quantity: 2, admissionId: "a" }).ok, true);
   assert.equal(validateDispense({ drugId: "d", quantity: 0, admissionId: "a" }).ok, false);
 });
+
+import { validateInvestigationOrder, validateResult, validateSendOut } from "../public/js/hospital-core.js";
+
+test("investigation orders, results and send-outs are checked; blank result lines are dropped, nothing is computed", () => {
+  assert.equal(validateInvestigationOrder({}).ok, false); assert.equal(validateInvestigationOrder({ tariffId: "t", priority: "asap" }).ok, false);
+  assert.equal(validateInvestigationOrder({ tariffId: "t" }).value.priority, "routine");
+  const ok = validateResult({ rows: [{ parameter: " Hb ", value: "11.2", unit: "g/dL", referenceRange: "12-16" }, { parameter: "", value: "" }] }, "lab");
+  assert.equal(ok.ok, true); assert.deepEqual(ok.value.rows, [{ parameter: "Hb", value: "11.2", unit: "g/dL", referenceRange: "12-16" }]);
+  assert.deepEqual(Object.keys(ok.value.rows[0]).sort(), ["parameter", "referenceRange", "unit", "value"], "no flag or interpretation field exists");
+  assert.equal(validateResult({ rows: [] }, "lab").ok, false); assert.equal(validateResult({ rows: [{ parameter: "Hb" }] }, "lab").ok, false);
+  assert.equal(validateResult({ rows: Array.from({ length: 61 }, (_, i) => ({ parameter: `p${i}`, value: "1" })) }, "lab").ok, false);
+  assert.equal(validateResult({}, "radiology").ok, false); assert.equal(validateResult({ impression: "Typed" }, "radiology").ok, true);
+  assert.equal(validateResult({ rows: [{ parameter: "<b>x</b>", value: "1" }] }, "lab").value.rows[0].parameter.includes("<"), false);
+  assert.equal(validateSendOut({ labName: "City Lab" }).ok, false, "consent is required"); assert.equal(validateSendOut({ consent: true }).ok, false);
+  assert.equal(validateSendOut({ labName: "City Lab", consent: true }).ok, true); assert.equal(validateSendOut({ labName: "City Lab", consent: "yes" }).ok, false, "only a real yes");
+});

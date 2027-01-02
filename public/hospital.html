@@ -14,6 +14,7 @@
       <button data-tab="queue" class="on">OPD queue</button>
       <button data-tab="patients">Patients</button>
       <button data-tab="ipd">Beds &amp; IPD</button>
+      <button data-tab="tests" data-need="tests" hidden>Lab &amp; imaging</button>
       <button data-tab="pharmacy" data-need="pharmacy" hidden>Pharmacy</button>
       <button data-tab="receipts" data-need="bill">Receipts</button>
       <button data-tab="doctors" data-need="manage">Doctors</button>
@@ -109,13 +110,26 @@
       <div id="tfCard" class="ph-card" hidden><h2>Price list</h2><div class="ph-scroll"><table class="ph-table"><thead><tr><th>Code</th><th>Charge</th><th>Type</th><th>Rate ₹</th><th>GST</th></tr></thead><tbody id="tfRows"></tbody></table></div>
         <form id="tfForm" class="ph-grid three"><div><label for="tfCode">Code</label><input id="tfCode" maxlength="20" /></div><div><label for="tfName">Charge name *</label><input id="tfName" maxlength="100" /></div><div><label for="tfType">Type</label><select id="tfType"></select></div>
           <div><label for="tfRate">Base rate ₹ *</label><input id="tfRate" type="number" min="0" step="0.01" /></div><div><label for="tfPrivate">Private room rate ₹ (blank = base)</label><input id="tfPrivate" type="number" min="0" step="0.01" /></div><div><label for="tfIcu">ICU rate ₹ (blank = base)</label><input id="tfIcu" type="number" min="0" step="0.01" /></div>
-          <div><label for="tfGst">GST % (added on top)</label><select id="tfGst"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div><div><button class="ph-btn" type="submit">Add to price list</button></div></form>
+          <div><label for="tfDept">Laboratory / imaging test?</label><select id="tfDept"><option value="">No</option><option value="lab">Laboratory</option><option value="radiology">Imaging</option></select></div><div><label for="tfGst">GST % (added on top)</label><select id="tfGst"><option>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div><div><button class="ph-btn" type="submit">Add to price list</button></div></form>
         <p class="ph-muted">Most clinical services are GST-exempt, so GST defaults to 0%. Ask your accountant before changing it. Changing a price does not change charges already on a bill.</p></div>
+      <form id="otCard" class="ph-card" hidden><h2>Order a test</h2><p id="otWho" class="ph-muted"></p><div class="ph-grid three"><div><label for="otTest">Test</label><select id="otTest"></select></div><div><label for="otPri">Priority</label><select id="otPri"><option value="routine">Routine</option><option value="urgent">Urgent</option></select></div><div><label for="otNote">Clinical note</label><input id="otNote" maxlength="500" /></div></div><div class="ph-actions"><button class="ph-btn" type="submit">Order</button><button class="ph-btn ghost" type="button" id="otCancel">Cancel</button></div><p class="ph-muted">The charge is added to the inpatient bill.</p></form>
       <div id="ipBoard"></div>
       <div id="bdCard" class="ph-card" hidden><h2>Set up wards and beds</h2>
         <form id="wdForm" class="ph-grid three"><div><label for="wdName">Ward name *</label><input id="wdName" maxlength="60" /></div><div><label for="wdGender">Ward for</label><select id="wdGender"><option value="any">Any</option><option value="male">Men</option><option value="female">Women</option></select></div><div><label for="wdRate">Bed charge per day ₹</label><input id="wdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add ward</button></div></form>
         <form id="bdForm" class="ph-grid three"><div><label for="bdWard">Ward</label><select id="bdWard"></select></div><div><label for="bdNo">Bed number *</label><input id="bdNo" maxlength="20" /></div><div><label for="bdRate">Own rate ₹ (blank = ward's)</label><input id="bdRate" type="number" min="0" step="0.01" /></div><div><button class="ph-btn" type="submit">Add bed</button></div></form>
       </div>
+    </section>
+
+    <section data-panel="tests" hidden>
+      <div class="ph-card"><div class="ph-head"><h2>Laboratory and imaging orders</h2><div class="ph-inline"><select id="tsStatus" aria-label="Status"><option value="ordered">Waiting</option><option value="in_progress">In progress</option><option value="reported">Reported</option><option value="cancelled">Cancelled</option></select><select id="tsDept" aria-label="Department"><option value="">Lab and imaging</option><option value="lab">Laboratory</option><option value="radiology">Imaging</option></select></div></div>
+        <div class="ph-scroll"><table class="ph-table"><thead><tr><th>Order</th><th>Test</th><th>Patient</th><th>Ordered</th><th></th></tr></thead><tbody id="tsRows"></tbody></table></div>
+        <p class="ph-muted">Results are typed by the person who did the test and shown exactly as typed. The software does not flag, compare or interpret values.</p></div>
+      <div id="tsCard" class="ph-card" hidden><div class="ph-head"><h2 id="tsTitle">Order</h2><div><button class="ph-btn ghost small" type="button" id="tsPrint">Print</button> <button class="ph-btn ghost small" type="button" id="tsClose">Close</button></div></div>
+        <p id="tsWho" class="ph-muted"></p><p id="tsNote"></p>
+        <form id="tsForm"><div id="tsLab"><table class="ph-table"><thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Reference range</th><th></th></tr></thead><tbody id="tsRes"></tbody></table><button class="ph-btn ghost small" type="button" id="tsAdd">+ Add line</button></div>
+          <div id="tsRad" class="ph-grid three"><div><label for="tsFind">Findings</label><textarea id="tsFind" maxlength="4000"></textarea></div><div><label for="tsImpr">Impression</label><textarea id="tsImpr" maxlength="1500"></textarea></div></div>
+          <div class="ph-grid three"><div><label for="tsRemark">Remark</label><input id="tsRemark" maxlength="500" /></div><div id="tsReasonBox" hidden><label for="tsReason">Reason for changing a reported result *</label><input id="tsReason" maxlength="200" /></div></div>
+          <div class="ph-actions"><button class="ph-btn" id="tsSave" type="submit">Save result</button> <button class="ph-btn ghost" type="button" id="tsStart">Sample taken / in progress</button> <button class="ph-btn ghost" type="button" id="tsSend">Sent to an outside laboratory</button> <button class="ph-btn ghost" type="button" id="tsCancel">Cancel order</button></div></form></div>
     </section>
 
     <section data-panel="pharmacy" hidden>
@@ -213,6 +227,6 @@
 </main>
 
   <div id="phInvoice" class="ph-invoice" hidden></div>
-  <script type="module" src="./js/hospital.js?v=s2p-2cea146cd6de"></script>
+  <script type="module" src="./js/hospital.js?v=s2p-8ac43fbf4b29"></script>
 </body>
 </html>

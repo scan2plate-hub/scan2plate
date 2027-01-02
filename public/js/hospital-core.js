@@ -13,8 +13,8 @@
    A visit moves   waiting -> in-consult -> done   (or no-show / cancelled).
    Tokens are numbered per doctor per day, starting at 1.
 ========================================================= */
-import { GST_RATES } from "./billing-core.js?v=s2p-2cea146cd6de";
-export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-2cea146cd6de";
+import { GST_RATES } from "./billing-core.js?v=s2p-8ac43fbf4b29";
+export { toPaise, toRupees, todayIST, financialYear, invoiceNumber, computeBill, PAYMENT_MODES } from "./billing-core.js?v=s2p-8ac43fbf4b29";
 
 export const VISIT_STATUSES = ["waiting", "in-consult", "done", "no-show", "cancelled"];
 const NEXT = { waiting: ["in-consult", "no-show", "cancelled"], "in-consult": ["done"], done: [], "no-show": [], cancelled: [] };
@@ -247,7 +247,10 @@ export function validateTariff(input = {}) {
   }
   const gst = Number(input.gstPercent || 0);
   if (![0, 5, 12, 18, 28].includes(gst)) errors.push("GST must be 0, 5, 12, 18 or 28%.");
-  const value = { code: text(input.code, 20).toUpperCase(), name, chargeType, ratePaise, rateByClass, gstPercent: gst, active: input.active !== false };
+  const department = String(input.department || "");
+  if (!["", "lab", "radiology"].includes(department)) errors.push("Choose laboratory, radiology or neither.");
+  else if (department && chargeType !== "investigation") errors.push("A laboratory or radiology test must have the charge type 'investigation'.");
+  const value = { code: text(input.code, 20).toUpperCase(), name, chargeType, department, ratePaise, rateByClass, gstPercent: gst, active: input.active !== false };
   return { ok: !errors.length, errors, value };
 }
 export function validateChargeInput(input = {}) {
@@ -334,4 +337,40 @@ export function validateDispense(input = {}) {
   if (!admissionId && !prescriptionId) errors.push("A dispense belongs to an admitted patient or to an issued prescription.");
   if (admissionId && prescriptionId) errors.push("Choose either the admission or the prescription, not both.");
   return { ok: !errors.length, errors, value: { drugId: text(input.drugId, 60), quantity, admissionId, prescriptionId, orderNote: text(input.orderNote, 200) } };
+}
+
+
+/* ---------- laboratory and radiology orders (HMS slice 6) ----------
+   A hospital-side record of an order, who did it, and what the person who did it typed. Results are typed by people:
+   nothing here calculates, flags, compares with a range or interprets a value. Sending a sample to an outside laboratory
+   records that the patient agreed and which laboratory; no patient data is transferred to another business by software. */
+export const INVESTIGATION_DEPARTMENTS = ["lab", "radiology"];
+export const INVESTIGATION_STATUS = ["ordered", "in_progress", "reported", "cancelled"];
+export const MAX_RESULT_ROWS = 60;
+export function validateInvestigationOrder(input = {}) {
+  const errors = [], priority = String(input.priority || "routine");
+  if (!text(input.tariffId, 60)) errors.push("Choose the test from the price list.");
+  if (!["routine", "urgent"].includes(priority)) errors.push("Choose routine or urgent.");
+  return { ok: !errors.length, errors, value: { tariffId: text(input.tariffId, 60), priority, clinicalNote: longText(input.clinicalNote, 500) } };
+}
+export function validateResult(input = {}, department = "lab") {
+  const errors = [], rows = [];
+  const list = Array.isArray(input.rows) ? input.rows : [];
+  if (list.length > MAX_RESULT_ROWS) errors.push(`A result can have at most ${MAX_RESULT_ROWS} lines.`);
+  for (const r of list.slice(0, MAX_RESULT_ROWS)) {
+    const parameter = text(r?.parameter, 80), value = text(r?.value, 80);
+    if (!parameter && !value) continue;
+    if (!parameter || !value) { errors.push("Each result line needs both the test name and its value."); break; }
+    rows.push({ parameter, value, unit: text(r?.unit, 20), referenceRange: text(r?.referenceRange, 60) });
+  }
+  const value = { rows, findings: longText(input.findings, 4000), impression: longText(input.impression, 1500), note: longText(input.note, 500) };
+  if (department === "radiology" && !value.findings && !value.impression) errors.push("Enter the findings or the impression.");
+  if (department !== "radiology" && !rows.length) errors.push("Enter at least one result line.");
+  return { ok: !errors.length, errors, value };
+}
+export function validateSendOut(input = {}) {
+  const errors = [], labName = text(input.labName, 100);
+  if (labName.length < 2) errors.push("Enter the name of the outside laboratory.");
+  if (input.consent !== true) errors.push("Confirm that the patient (or guardian) has agreed to the sample and the details needed for the test being shared with that laboratory.");
+  return { ok: !errors.length, errors, value: { labName } };
 }
