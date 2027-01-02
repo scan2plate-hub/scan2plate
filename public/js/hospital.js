@@ -1,13 +1,14 @@
-import { auth, db } from "./firebase.js?v=s2p-ea175122c97a";
+import { auth, db } from "./firebase.js?v=s2p-dfb3915fadb0";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getBackendBaseUrl } from "./common.js?v=s2p-ea175122c97a";
-import { can } from "./rbac.js?v=s2p-ea175122c97a";
-import { normalizeBusinessType } from "./business-types.js?v=s2p-ea175122c97a";
-import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-ea175122c97a";
-import { todayIST, computeBill } from "./hospital-core.js?v=s2p-ea175122c97a";
+import { getBackendBaseUrl } from "./common.js?v=s2p-dfb3915fadb0";
+import { hospitalCan, hospitalRoleName } from "./rbac.js?v=s2p-dfb3915fadb0";
+import { initTeam } from "./hospital-team.js?v=s2p-dfb3915fadb0";
+import { normalizeBusinessType } from "./business-types.js?v=s2p-dfb3915fadb0";
+import { $, esc, inr, dmy, notify, sessionBusinessId } from "./counter-ui.js?v=s2p-dfb3915fadb0";
+import { todayIST, computeBill } from "./hospital-core.js?v=s2p-dfb3915fadb0";
 
-const state = { businessId: "", role: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
+const state = { businessId: "", role: "", hospitalRole: "", business: null, doctors: [], patients: [], visits: [], bills: [], busy: false, searchSeq: 0, searchTimer: null };
 
 // POST when a body is given, otherwise GET. Patients, visits and receipts are only ever read through the API
 // (limited by role and logged); the browser has no direct access to them.
@@ -36,9 +37,11 @@ onAuthStateChanged(auth, async user => {
     const data = await (await fetch(`${getBackendBaseUrl()}/api/platform/me/businesses`, { headers: { Authorization: `Bearer ${token}` } })).json();
     const mine = (data.businesses || []).find(b => b.id === state.businessId);
     if (!mine || normalizeBusinessType(mine.businessType) !== "hospital") return location.replace("./my-businesses.html");
-    state.role = mine.role; state.business = mine;
-    $("phName").textContent = mine.name || "Hospital"; $("phRole").textContent = mine.role;
-    for (const need of ["manage", "bill"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !can(mine.role, `hospital.${need}`); });
+    state.role = mine.role; state.hospitalRole = mine.hospitalRole || ""; state.business = mine;
+    $("phName").textContent = mine.name || "Hospital"; $("phRole").textContent = hospitalRoleName(mine.role, mine.hospitalRole);
+    for (const need of ["manage", "bill"]) document.querySelectorAll(`[data-need="${need}"]`).forEach(el => { el.hidden = !hospitalCan(mine.role, mine.hospitalRole, `hospital.${need}`); });
+    // Only the owner and administrators manage people; the server checks it again.
+    document.querySelectorAll('[data-need="team"]').forEach(el => { el.hidden = !["owner", "admin"].includes(mine.role); });
     $("qDate").value = todayIST(); $("qDate").min = todayIST();
     subscribe();
   } catch { notify("Could not load your hospital. Check your connection and reload."); }
@@ -57,7 +60,7 @@ async function loadVisits() {
   catch (error) { notify(`Could not load the queue: ${error.message}`); }
 }
 async function loadBills() {
-  if (!can(state.role, "hospital.bill")) return;
+  if (!hospitalCan(state.role, state.hospitalRole, "hospital.bill")) return;
   try { state.bills = (await api("/bills")).bills; renderReceipts(); }
   catch (error) { notify(`Could not load receipts: ${error.message}`); }
 }
@@ -69,7 +72,18 @@ async function runSearch() {
   catch (error) { if (seq === state.searchSeq) notify(error.message); }
 }
 
+// Team management uses the platform's own member routes; the server decides who may.
+async function platformApi(path, body, method) {
+  const token = await auth.currentUser.getIdToken();
+  const response = await fetch(`${getBackendBaseUrl()}/api/platform/businesses/${encodeURIComponent(state.businessId)}${path}`, { method: method || (body === undefined ? "GET" : "POST"), headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+const team = initTeam({ $, esc, notify, api: (path, body, method) => platformApi(path, body, method), guarded, getBusiness: () => state.business, hospitalRoleName });
+
 function showTab(name) {
+  if (name === "team" && state.businessId) team.load();
   document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
 }
@@ -86,7 +100,7 @@ function renderQueue() {
   const want = $("qDoctor").value, list = state.visits.filter(v => !want || v.doctorId === want).sort((a, b) => a.doctorName.localeCompare(b.doctorName) || a.token - b.token);
   const count = s => list.filter(v => v.status === s).length;
   $("qKpis").innerHTML = [["Waiting", count("waiting")], ["With doctor", count("in-consult")], ["Done", count("done")], ["Cancelled / no-show", count("cancelled") + count("no-show")]].map(([l, v]) => `<div class="ph-kpi"><b>${v}</b><span>${l}</span></div>`).join("");
-  const canBill = can(state.role, "hospital.bill");
+  const canBill = hospitalCan(state.role, state.hospitalRole, "hospital.bill");
   $("qRows").innerHTML = list.map(v => {
     const [tone, label] = TAG[v.status] || ["", v.status], btn = (act, t, ghost = true) => `<button class="ph-btn ${ghost ? "ghost " : ""}small" type="button" data-act="${act}" data-id="${esc(v.id)}">${t}</button>`;
     return `<tr><td><strong>#${esc(v.token)}</strong><br><small>Dr ${esc(v.doctorName)}</small></td><td>${esc(v.patientName)}<br><small>${esc(v.uhid)}</small></td><td><span class="ph-tag ${tone}">${label}</span></td><td>${v.billId ? `<span class="ph-tag ok">paid</span><br><small>${esc(v.receiptNo)}</small>` : inr(v.fee)}</td>
@@ -133,7 +147,7 @@ function showReceipt(b) {
 /* ================= patients ================= */
 function renderPatients() {
   if ($("pFilter").value.trim().length < 2) { $("pRows").innerHTML = '<tr><td colspan="4" class="ph-muted">Search to find a patient. The full list is never loaded. Each search is recorded.</td></tr>'; return; }
-  const canManage = can(state.role, "hospital.manage");
+  const canManage = hospitalCan(state.role, state.hospitalRole, "hospital.manage");
   $("pRows").innerHTML = state.patients.map(p => `<tr><td><strong>${esc(p.name)}</strong> <small>${esc(p.uhid)}</small></td><td>${esc(p.age !== "" && p.age != null ? `${p.age} y` : p.dob ? dmy(p.dob) : "—")} · ${esc(p.gender)}</td><td>${esc(p.phone)}</td><td><button class="ph-btn small" type="button" data-visit="${esc(p.id)}">Book visit</button> <button class="ph-btn ghost small" type="button" data-edit="${esc(p.id)}">Edit</button>${canManage ? ` <button class="ph-btn ghost small" type="button" data-export="${esc(p.id)}">Export</button> <button class="ph-btn danger small" type="button" data-erase="${esc(p.id)}">Erase details</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="ph-muted">No match. Search finds the start of a name, a phone number or a UHID.</td></tr>';
 }
 $("pFilter").addEventListener("input", () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(runSearch, 350); });
@@ -172,7 +186,7 @@ $("vForm").addEventListener("submit", event => { event.preventDefault(); guarded
 function renderReceipts() {
   const today = todayIST(), day = state.bills.filter(b => b.date === today && b.status !== "void"), sum = l => l.reduce((n, b) => n + Number(b.total || 0), 0);
   $("phToday").innerHTML = [["Receipts", day.length], ["Collected", inr(sum(day))], ["Cash", inr(sum(day.filter(b => b.payment?.mode === "cash")))], ["UPI / card", inr(sum(day.filter(b => b.payment?.mode !== "cash")))]].map(([l, v]) => `<div class="ph-kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
-  const canVoid = can(state.role, "hospital.void");
+  const canVoid = hospitalCan(state.role, state.hospitalRole, "hospital.void");
   $("rRows").innerHTML = state.bills.map(b => `<tr><td>${esc(b.receiptNo)}</td><td>${dmy(b.date)}</td><td>${esc(b.patientName)} <small>${esc(b.uhid)}</small></td><td>Dr ${esc(b.doctorName)}</td><td>${esc(b.payment?.mode)}</td><td>${inr(b.total)}</td><td>${b.status === "void" ? '<span class="ph-tag bad">void</span>' : '<span class="ph-tag ok">paid</span>'}</td><td><button class="ph-btn ghost small" type="button" data-view="${esc(b.id)}">View</button> ${canVoid && b.status !== "void" ? `<button class="ph-btn ghost small" type="button" data-void="${esc(b.id)}">Void</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="ph-muted">No receipts yet.</td></tr>';
 }
 $("rRows").addEventListener("click", event => {

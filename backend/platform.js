@@ -20,7 +20,7 @@
    its own.
 ========================================================= */
 import express from "express";
-import { can, normalizeRole, ASSIGNABLE_ROLES, LAB_ROLES, LAB_BASE_ROLE } from "../public/js/rbac.js";
+import { can, normalizeRole, ASSIGNABLE_ROLES, LAB_ROLES, LAB_BASE_ROLE, HOSPITAL_ROLES, HOSPITAL_BASE_ROLE } from "../public/js/rbac.js";
 import { resolveAccess, isSuperAdminUser, isStagingEnabled, INACTIVE_MEMBER, clean, lower, membershipId } from "./access.js";
 import { getProduct, isLaunched, productForBusinessType } from "../public/js/products-catalog.js";
 import { normalizeBusinessType } from "../public/js/business-types.js";
@@ -98,6 +98,7 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
           createdAsProduct: Boolean(b.productId),            // false for businesses that existed before the platform
           role: access.role,
           labRole: access.labRole || "",
+          hospitalRole: access.hospitalRole || "",
           status: b.status || "active",
           subscriptionStatus: b.subscriptionStatus || "",
           billingState: b.billingState || "",
@@ -186,7 +187,7 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
       const ctx = await requireAccess(req, res, "members.manage");
       if (!ctx) return;
       const snap = await ctx.db.collection("memberships").where("businessId", "==", ctx.businessId).get();
-      res.json({ success: true, members: snap.docs.map(doc => { const d = doc.data(); return { uid: d.uid, email: d.email || "", role: d.role, labRole: d.labRole || "", branchIds: d.branchIds || [], status: d.status || "active" }; }) });
+      res.json({ success: true, members: snap.docs.map(doc => { const d = doc.data(); return { uid: d.uid, email: d.email || "", role: d.role, labRole: d.labRole || "", hospitalRole: d.hospitalRole || "", branchIds: d.branchIds || [], status: d.status || "active" }; }) });
     } catch (error) {
       console.error("platform list members failed:", error.message);
       res.status(500).json({ success: false, error: "Could not load members." });
@@ -210,7 +211,16 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
         labRole = labRoleInput;
       }
       if (isLab && !labRole && !["admin", "manager", "cashier", "staff"].includes(role)) return res.status(400).json({ success: false, error: "Choose a laboratory role for this person." });
-      const platformRole = labRole ? LAB_BASE_ROLE[labRole] : role;
+      // A hospital person may be given a hospital role (doctor, nurse, ...), stored beside a platform role the same way.
+      const isHospital = normalizeBusinessType(ctx.business.businessType) === "hospital";
+      const hospitalRoleInput = lower(req.body?.hospitalRole);
+      let hospitalRole = "";
+      if (hospitalRoleInput) {
+        if (!isHospital) return res.status(400).json({ success: false, error: "Hospital roles are only for hospital businesses." });
+        if (!HOSPITAL_ROLES.includes(hospitalRoleInput)) return res.status(400).json({ success: false, error: "Choose a valid hospital role." });
+        hospitalRole = hospitalRoleInput;
+      }
+      const platformRole = labRole ? LAB_BASE_ROLE[labRole] : hospitalRole ? HOSPITAL_BASE_ROLE[hospitalRole] : role;
       if (!ASSIGNABLE_ROLES.includes(platformRole) || lower(req.body?.role) === "owner") return res.status(400).json({ success: false, error: "Choose a valid role." });
       // Only an owner may hand out the admin role.
       if (platformRole === "admin" && ctx.role !== "owner") return res.status(403).json({ success: false, error: "Only the owner can add an administrator." });
@@ -230,11 +240,11 @@ export function createPlatformRouter({ getFirestore, getAuth, FieldValue, verify
       const legacyRef = ctx.db.doc(`restaurants/${ctx.businessId}/users/${emailKey(email)}`);
       const existing = await legacyRef.get();
       if (existing.exists && existing.data().uid && existing.data().uid !== target.uid) return res.status(409).json({ success: false, error: "That e-mail is already used by a different staff record." });
-      await ctx.db.doc(`memberships/${membershipId(target.uid, ctx.businessId)}`).set({ uid: target.uid, email, businessId: ctx.businessId, role: platformRole, ...(labRole ? { labRole } : {}), branchIds, status: "active", source: "owner-portal", addedBy: req.user.uid, createdAt: now, updatedAt: now });
+      await ctx.db.doc(`memberships/${membershipId(target.uid, ctx.businessId)}`).set({ uid: target.uid, email, businessId: ctx.businessId, role: platformRole, ...(labRole ? { labRole } : {}), ...(hospitalRole ? { hospitalRole } : {}), branchIds, status: "active", source: "owner-portal", addedBy: req.user.uid, createdAt: now, updatedAt: now });
       // The existing dashboards and Firestore rules recognise staff by this record.
       await legacyRef.set({ uid: target.uid, name: clean(req.body?.name, 80) || email.split("@")[0], email, role: platformRole, restaurantId: ctx.businessId, status: "active", updatedAt: now }, { merge: true });
-      await audit(ctx.db, ctx.businessId, "member_added", req, ctx.role, { email, role: platformRole, ...(labRole ? { labRole } : {}), branchIds });
-      res.status(201).json({ success: true, member: { uid: target.uid, email, role: platformRole, labRole, branchIds } });
+      await audit(ctx.db, ctx.businessId, "member_added", req, ctx.role, { email, role: platformRole, ...(labRole ? { labRole } : {}), ...(hospitalRole ? { hospitalRole } : {}), branchIds });
+      res.status(201).json({ success: true, member: { uid: target.uid, email, role: platformRole, labRole, hospitalRole, branchIds } });
     } catch (error) {
       console.error("platform add member failed:", error.message);
       res.status(500).json({ success: false, error: "Could not add the member." });
